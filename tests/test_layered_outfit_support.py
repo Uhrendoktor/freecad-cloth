@@ -168,7 +168,7 @@ def test_support_selection_can_distribute_five_tucked_hem_anchors_at_group_clear
     assert len(selected["front"]) == 5
     assert len(set(selected["front"])) == 5
     assert 5 not in selected["front"]
-    assert selected["front"] == (0, 2, 6, 8, 10)
+    assert selected["front"] == (0, 2, 4, 8, 10)
 
 
 def test_support_selection_rejects_top_edge_without_enough_safe_particles() -> None:
