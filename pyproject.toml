@@ -49,7 +49,7 @@ dev = [
   "PySide6-stubs==6.7.3.0",
   "hypothesis==6.168.3",
   "vulture==2.16",
-  "crosshair-tool==0.0.112",
+  "crosshair-tool==0.0.114",
   "defusedxml>=0.7.1,<1",
   "ast-grep-cli==0.45.3",
   "ty==0.0.91",
