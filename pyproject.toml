@@ -51,7 +51,7 @@ dev = [
   "vulture==2.16",
   "crosshair-tool==0.0.112",
   "defusedxml>=0.7.1,<1",
-  "ast-grep-cli==0.45.3",
+  "ast-grep-cli==0.51.3",
   "ty==0.0.91",
   "matplotlib>=3.9,<4",
 ]
