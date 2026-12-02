@@ -58,8 +58,6 @@ SEAM_EDGE_A = 1
 SEAM_EDGE_B = 3
 SEAM_BOTTOM_EDGE = 0
 SEAM_TOP_EDGE = 2
-SHIRT_RIGHT_SHOULDER_EDGE = 3
-SHIRT_LEFT_SHOULDER_EDGE = 5
 MINIMUM_PIECES = 10
 MINIMUM_SEAMS = 16
 MINIMUM_CONTACTS = 1
@@ -1725,7 +1723,9 @@ def run_acceptance() -> None:
                 raise RuntimeError(
                     "shirt %s shoulder support solver panel identity is missing" % panel_side
                 )
-            boundary_chains = base.panel_boundary_edges.get(panel_name, ())
+            panel_particle_set = {
+                int(index) for index in base.panel_indices.get(panel_name, ())
+            }
             target_y_at_support = shirt_front_y if panel_side == "front" else shirt_back_y
             depth_slope = (
                 shirt_front_depth_slope if panel_side == "front" else shirt_back_depth_slope
@@ -1733,22 +1733,29 @@ def run_acceptance() -> None:
             target_y = target_y_at_support + depth_slope * (
                 shirt_shoulder_support_target_z - shirt_support_target_z
             )
-            shoulder_edge_by_side = {
-                "left": SHIRT_LEFT_SHOULDER_EDGE,
-                "right": SHIRT_RIGHT_SHOULDER_EDGE,
+            shoulder_seam_by_side = {
+                "left": "Shirt-Left-Shoulder",
+                "right": "Shirt-Right-Shoulder",
             }
             for shoulder_side, direction in (("left", -1.0), ("right", 1.0)):
                 target_x = float(center_x) + direction * 0.42 * float(shoulder_width)
                 support_name = "shirt-%s-%s-shoulder" % (panel_side, shoulder_side)
-                edge_index = shoulder_edge_by_side[shoulder_side]
-                if len(boundary_chains) <= edge_index:
-                    raise RuntimeError(
-                        "shirt %s shoulder boundary edge %d is missing"
-                        % (panel_side, edge_index)
-                    )
+                seam_id = shoulder_seam_by_side[shoulder_side]
+                seam_pairs = base.seam_stitch_pairs.get(seam_id, ())
                 shoulder_boundary_chain = tuple(
-                    int(index) for index in boundary_chains[edge_index]
+                    dict.fromkeys(
+                        int(particle)
+                        for pair in seam_pairs
+                        for particle in pair
+                        if int(particle) in panel_particle_set
+                    )
                 )
+                if len(shoulder_boundary_chain) < 2:
+                    raise RuntimeError(
+                        "shirt %s %s semantic shoulder seam %s has fewer than two "
+                        "solver boundary particles"
+                        % (panel_side, shoulder_side, seam_id)
+                    )
                 shoulder_target_position = (
                     target_x,
                     float(target_y),
