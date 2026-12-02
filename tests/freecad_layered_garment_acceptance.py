@@ -1928,7 +1928,7 @@ def run_acceptance() -> None:
             )
             shoulder_candidate_diagnostics[support_name] = {
                 "anchor_role": shirt_shoulder_support_roles_by_chain[support_name],
-                "target_mm": [float(value) for value in target],
+                "target_mm": [float(value) for value in support_target],
                 "boundary_particle_count": len(chain),
                 "eligible_count": sum(
                     record["exterior"]
