@@ -74,6 +74,11 @@ MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_SUPPORT_TARGET_BELOW_SHOULDER_MM = 30.0
 SHIRT_SHOULDER_SUPPORT_ABOVE_SHOULDER_MM = 20.0
+# The front shoulder edge wraps from the neckline-side root (X ~= 0.24
+# shoulder widths) to an armhole point outside the front torso surface.
+# The back shoulder support remains at the measured outer shoulder (0.42).
+FRONT_SHOULDER_ROOT_SUPPORT_X_RATIO = 0.24
+BACK_SHOULDER_SUPPORT_X_RATIO = 0.42
 MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM = 30.0
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
@@ -1714,6 +1719,7 @@ def run_acceptance() -> None:
         resolved_seams_by_id = {str(seam.id): seam for seam in resolved_pattern.seams}
         shirt_shoulder_support_chains: dict[str, tuple[int, ...]] = {}
         shirt_shoulder_support_targets_by_chain: dict[str, tuple[float, float, float]] = {}
+        shirt_shoulder_support_roles_by_chain: dict[str, str] = {}
         shirt_shoulder_support_target_z = shoulder_z + SHIRT_SHOULDER_SUPPORT_ABOVE_SHOULDER_MM
         for panel_side in ("front", "back"):
             panel_name = panel_name_by_piece.get(str(shirt[panel_side].Name))
@@ -1729,12 +1735,25 @@ def run_acceptance() -> None:
             target_y = target_y_at_support + depth_slope * (
                 shirt_shoulder_support_target_z - shirt_support_target_z
             )
+            shoulder_support_x_ratio = (
+                FRONT_SHOULDER_ROOT_SUPPORT_X_RATIO
+                if panel_side == "front"
+                else BACK_SHOULDER_SUPPORT_X_RATIO
+            )
+            shoulder_support_role = (
+                "front-shoulder-root-stabilizer"
+                if panel_side == "front"
+                else SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE
+            )
             shoulder_seam_by_side = {
                 "left": "Shirt-Left-Shoulder",
                 "right": "Shirt-Right-Shoulder",
             }
             for shoulder_side, direction in (("left", -1.0), ("right", 1.0)):
-                target_x = float(center_x) + direction * 0.42 * float(shoulder_width)
+                target_x = (
+                    float(center_x)
+                    + direction * shoulder_support_x_ratio * float(shoulder_width)
+                )
                 support_name = "shirt-%s-%s-shoulder" % (panel_side, shoulder_side)
                 seam_id = shoulder_seam_by_side[shoulder_side]
                 seam = resolved_seams_by_id.get(seam_id)
@@ -1794,6 +1813,7 @@ def run_acceptance() -> None:
                 )
                 shirt_shoulder_support_chains[support_name] = shoulder_boundary_chain
                 shirt_shoulder_support_targets_by_chain[support_name] = shoulder_target_position
+                shirt_shoulder_support_roles_by_chain[support_name] = shoulder_support_role
 
         shirt_hem_support_chains: dict[str, tuple[int, ...]] = {}
         for side in ("front", "back"):
@@ -1908,6 +1928,8 @@ def run_acceptance() -> None:
                 key=lambda record: (record["target_deviation_mm"], record["particle_index"])
             )
             shoulder_candidate_diagnostics[support_name] = {
+                "anchor_role": shirt_shoulder_support_roles_by_chain[support_name],
+                "target_mm": [float(value) for value in target],
                 "boundary_particle_count": len(chain),
                 "eligible_count": sum(
                     record["exterior"]
@@ -2128,7 +2150,7 @@ def run_acceptance() -> None:
         shirt_shoulder_support_records = [
             {
                 "panel_id": panel_name,
-                "anchor_role": SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE,
+                "anchor_role": shirt_shoulder_support_roles_by_chain[panel_name],
                 "support_id": panel_name,
                 "particle_index": int(index),
                 "target_mm": [
