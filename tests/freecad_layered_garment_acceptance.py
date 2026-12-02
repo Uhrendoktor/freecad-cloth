@@ -1750,9 +1750,8 @@ def run_acceptance() -> None:
                 "right": "Shirt-Right-Shoulder",
             }
             for shoulder_side, direction in (("left", -1.0), ("right", 1.0)):
-                target_x = (
-                    float(center_x)
-                    + direction * shoulder_support_x_ratio * float(shoulder_width)
+                target_x = float(center_x) + direction * shoulder_support_x_ratio * float(
+                    shoulder_width
                 )
                 support_name = "shirt-%s-%s-shoulder" % (panel_side, shoulder_side)
                 seam_id = shoulder_seam_by_side[shoulder_side]
