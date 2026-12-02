@@ -1540,24 +1540,27 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
                 f"cloth-pbd-inter-cloth-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
             )
             self._emit_stitch_gap_diagnostic("after-inter-cloth")
-        # Cross-cloth response can push fabric back toward the avatar, so preserve
-        # the authoritative body shell after the garment-group projection.
-        stage_started = time.perf_counter()
-        if diagnostics:
-            _emit_diagnostic("cloth-pbd-final-body-projection-start")
-        self._project_collision_positions(stage="post-inter-cloth")
-        if diagnostics:
-            _emit_diagnostic(
-                f"cloth-pbd-final-body-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
-            )
-            self._emit_stitch_gap_diagnostic("after-final-body")
-        stage_started = time.perf_counter()
-        self._resolve_inter_cloth_body_contacts()
-        if diagnostics:
-            _emit_diagnostic(
-                f"cloth-pbd-residual-measure-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
-            )
-            self._emit_stitch_gap_diagnostic("after-body-reconciliation")
+        if len(self._inter_cloth_groups) >= 2:
+            # Cross-cloth response can push fabric back toward the avatar, so preserve
+            # the authoritative body shell after the garment-group projection. A
+            # single-garment scene has no cross-cloth correction and needs only the
+            # initial body projection.
+            stage_started = time.perf_counter()
+            if diagnostics:
+                _emit_diagnostic("cloth-pbd-final-body-projection-start")
+            self._project_collision_positions(stage="post-inter-cloth")
+            if diagnostics:
+                _emit_diagnostic(
+                    f"cloth-pbd-final-body-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
+                )
+                self._emit_stitch_gap_diagnostic("after-final-body")
+            stage_started = time.perf_counter()
+            self._resolve_inter_cloth_body_contacts()
+            if diagnostics:
+                _emit_diagnostic(
+                    f"cloth-pbd-residual-measure-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
+                )
+                self._emit_stitch_gap_diagnostic("after-body-reconciliation")
         self._time += float(dt)
 
     def reset(self) -> None:

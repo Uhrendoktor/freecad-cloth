@@ -2,6 +2,8 @@
 """Regression contracts for the solver-neutral cloth backend boundary."""
 
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -10,7 +12,10 @@ from freecad_cloth.simulation.cloth_backend import (
     ClothSimulationBackend,
     validate_pinned_stitch_pairs,
 )
-from freecad_cloth.simulation.PositionBasedDynamicsBackend import _pbd_collision_sdf_cache_key
+from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
+    PositionBasedDynamicsBackend,
+    _pbd_collision_sdf_cache_key,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_BACKEND_METHODS = {
@@ -27,6 +32,84 @@ SURFACE_THICKNESS_MM = 0.5
 CHANGED_SURFACE_THICKNESS_MM = 1.0
 GRID_RESOLUTION = (16, 16, 16)
 CHANGED_GRID_RESOLUTION = (16, 16, 17)
+
+
+class _StepHarness:
+    """Record the body/inter-cloth stages requested by the PBD step method."""
+
+    def __init__(
+        self,
+        inter_cloth_groups: dict[str, tuple[tuple[int, int, int], ...]],
+    ) -> None:
+        """Initialize a minimal native-step harness.
+
+        Args:
+            inter_cloth_groups: Independent garment groups visible to the step.
+        """
+        self._pbd = SimpleNamespace(
+            TimeManager=SimpleNamespace(
+                getCurrent=lambda: SimpleNamespace(setTimeStepSize=lambda _value: None)
+            ),
+            TimeStepController=SimpleNamespace(MAX_ITERATIONS=1, MAX_ITERATIONS_V=2),
+        )
+        self._sim = SimpleNamespace(
+            getTimeStep=lambda: SimpleNamespace(
+                setValueUInt=lambda _parameter, _value: None,
+                step=lambda _model: None,
+            )
+        )
+        self._model = object()
+        self._collision_surface = None
+        self._inter_cloth_groups = inter_cloth_groups
+        self._inter_cloth_metrics = None
+        self._inter_cloth_metrics_before_body_projection = None
+        self._time = 0.0
+        self.collision_projection_stages: list[str] = []
+        self.inter_cloth_projection_calls = 0
+        self.residual_reconciliation_calls = 0
+
+    def _project_collision_positions(self, *, stage: str = "unspecified") -> None:
+        """Record one mannequin collision projection stage."""
+        self.collision_projection_stages.append(stage)
+
+    def _project_inter_cloth_positions(self) -> None:
+        """Record the inter-cloth stage without changing the fake particle state."""
+        self.inter_cloth_projection_calls += 1
+
+    def _resolve_inter_cloth_body_contacts(self) -> None:
+        """Record the bounded final cloth/body reconciliation stage."""
+        self.residual_reconciliation_calls += 1
+
+
+def test_single_garment_step_uses_only_one_body_projection() -> None:
+    """Avoid repeating mannequin projection when no independent cloth groups exist."""
+    backend = _StepHarness({})
+    PositionBasedDynamicsBackend.step(cast("PositionBasedDynamicsBackend", backend))
+
+    assert backend.collision_projection_stages == ["pre-inter-cloth"], (
+        "A single-garment scene must not repeat its unchanged mannequin projection."
+    )
+    assert backend.inter_cloth_projection_calls == 1, (
+        "The inter-cloth stage must still clear its per-step metrics."
+    )
+    assert backend.residual_reconciliation_calls == 0, (
+        "Single-garment scenes must not run inter-cloth residual reconciliation."
+    )
+
+
+def test_layered_step_keeps_final_body_projection_and_reconciliation() -> None:
+    """Preserve the final mannequin pass for independently simulated garments."""
+    backend = _StepHarness({"shirt": (), "skirt": ()})
+    PositionBasedDynamicsBackend.step(cast("PositionBasedDynamicsBackend", backend))
+
+    assert backend.collision_projection_stages == [
+        "pre-inter-cloth",
+        "post-inter-cloth",
+    ], "Layered garments must retain the final mannequin-clearance projection."
+    assert backend.inter_cloth_projection_calls == 1
+    assert backend.residual_reconciliation_calls == 1, (
+        "Layered garments must retain the post-body residual reconciliation."
+    )
 
 
 def test_backend_boundary_is_small_and_solver_neutral() -> None:
