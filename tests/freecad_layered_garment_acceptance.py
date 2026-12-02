@@ -1909,7 +1909,7 @@ def run_acceptance() -> None:
         }
         shoulder_candidate_diagnostics = {}
         for support_name, chain in shirt_shoulder_support_chains.items():
-            target = shirt_shoulder_support_targets_by_chain[support_name]
+            support_target = shirt_shoulder_support_targets_by_chain[support_name]
             records = [
                 {
                     "particle_index": int(index),
@@ -1918,7 +1918,7 @@ def run_acceptance() -> None:
                     "clearance_mm": float(clearance_by_particle[index]),
                     "target_deviation_mm": math.dist(
                         tuple(float(value) for value in initial_positions[index]),
-                        target,
+                        support_target,
                     ),
                 }
                 for index in chain
