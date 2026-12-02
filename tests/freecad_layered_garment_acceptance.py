@@ -1739,7 +1739,9 @@ def run_acceptance() -> None:
                 seam_id = shoulder_seam_by_side[shoulder_side]
                 seam = resolved_seams_by_id.get(seam_id)
                 if seam is None:
-                    raise RuntimeError("semantic shoulder seam is missing from PatternIR: " + seam_id)
+                    raise RuntimeError(
+                        "semantic shoulder seam is missing from PatternIR: " + seam_id
+                    )
                 piece_id = str(shirt[panel_side].PieceId)
                 if seam.piece_a == piece_id:
                     edge_id = str(seam.edge_a)
@@ -1758,15 +1760,13 @@ def run_acceptance() -> None:
                 )
                 if len(boundary_indices) != 1:
                     raise RuntimeError(
-                        "semantic shoulder edge %s must resolve exactly once in PatternIR"
-                        % edge_id
+                        "semantic shoulder edge %s must resolve exactly once in PatternIR" % edge_id
                     )
                 boundary_chains = base.panel_boundary_edges.get(panel_name, ())
                 boundary_index = boundary_indices[0]
                 if len(boundary_chains) <= boundary_index:
                     raise RuntimeError(
-                        "solver panel %s is missing PatternIR boundary %s"
-                        % (panel_name, edge_id)
+                        "solver panel %s is missing PatternIR boundary %s" % (panel_name, edge_id)
                     )
                 shoulder_boundary_chain = tuple(
                     int(index) for index in boundary_chains[boundary_index]
@@ -1911,7 +1911,9 @@ def run_acceptance() -> None:
                 "boundary_particle_count": len(chain),
                 "eligible_count": sum(
                     record["exterior"]
-                    and SHIRT_BODY_CLEARANCE_MM <= record["clearance_mm"] <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM
+                    and SHIRT_BODY_CLEARANCE_MM
+                    <= record["clearance_mm"]
+                    <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM
                     and record["target_deviation_mm"]
                     <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM
                     for record in records
