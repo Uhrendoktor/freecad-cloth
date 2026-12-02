@@ -58,6 +58,8 @@ SEAM_EDGE_A = 1
 SEAM_EDGE_B = 3
 SEAM_BOTTOM_EDGE = 0
 SEAM_TOP_EDGE = 2
+SHIRT_RIGHT_SHOULDER_EDGE = 3
+SHIRT_LEFT_SHOULDER_EDGE = 5
 MINIMUM_PIECES = 10
 MINIMUM_SEAMS = 16
 MINIMUM_CONTACTS = 1
@@ -73,9 +75,12 @@ MAXIMUM_SHIRT_SUPPORT_HEIGHT_OFFSET_MM = 35.0
 MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_SUPPORT_TARGET_BELOW_SHOULDER_MM = 30.0
-SHIRT_SHOULDER_SUPPORT_BELOW_SHOULDER_MM = 15.0
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_X_OFFSET_MM = 55.0
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_HEIGHT_OFFSET_MM = 45.0
+SHIRT_SHOULDER_SUPPORT_ABOVE_SHOULDER_MM = 20.0
+MAXIMUM_SHIRT_SHOULDER_SUPPORT_X_OFFSET_MM = 35.0
+MAXIMUM_SHIRT_SHOULDER_SUPPORT_HEIGHT_OFFSET_MM = 30.0
+MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM = 30.0
+MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
+SKIRT_WAISTBAND_STITCH_SAMPLES = 32
 SHIRT_SUPPORT_ANCHOR_ROLE = "torso-centerline-stabilizer"
 SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE = "shoulder-side-stabilizer"
 SHIRT_HEM_SUPPORT_ANCHOR_ROLE = "tucked-hem-stabilizer"
@@ -1558,6 +1563,10 @@ def run_acceptance() -> None:
         ]
         scene.QualityPreset = "Fast"
         scene.ParticleDistance = 24.0
+        # The 260–439 mm skirt/waistband joins need dense correspondence. The
+        # sampler selects existing boundary particles, so 32 requests the full
+        # available edge resolution rather than the previous eight-pair cap.
+        scene.StitchSamples = SKIRT_WAISTBAND_STITCH_SAMPLES
         # Ten interlocked pattern panels need more than the six-iteration
         # smoke setting to keep authored XPBD seam joins within the 12 mm
         # acceptance bound under gravity; keep timestep and physical limits fixed.
@@ -1614,6 +1623,37 @@ def run_acceptance() -> None:
             for seam in (shirt_seams + skirt_seams + waistband_seams + waistband_join_seams)
         }:
             raise RuntimeError("solver stitch provenance does not match the authored sixteen seams")
+        expected_skirt_waistband_seams = {
+            str(seam.SeamId) for seam in waistband_join_seams
+        }
+        skirt_waistband_stitch_pair_counts = {
+            seam_id: len(base.seam_stitch_pairs[seam_id])
+            for seam_id in sorted(expected_skirt_waistband_seams)
+        }
+        if set(skirt_waistband_stitch_pair_counts) != {
+            "Skirt-Waistband-front",
+            "Skirt-Waistband-right",
+            "Skirt-Waistband-back",
+            "Skirt-Waistband-left",
+        }:
+            raise RuntimeError("the skirt/waistband interface must retain all four semantic joins")
+        under_sampled = {
+            seam_id: count
+            for seam_id, count in skirt_waistband_stitch_pair_counts.items()
+            if count < MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS
+        }
+        if under_sampled:
+            raise RuntimeError(
+                "skirt-to-waistband seams require at least %d stitch pairs each; got %s"
+                % (
+                    MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS,
+                    json.dumps(under_sampled, sort_keys=True),
+                )
+            )
+        _log(
+            "skirt-waistband-stitch-pair-counts="
+            + json.dumps(skirt_waistband_stitch_pair_counts, sort_keys=True)
+        )
         # Two upper-torso centerline stabilizers suspend the front and back panels
         # above the waist. Keeping the anchors on actual PatternIR particles lets
         # the shoulder/side seams settle without allowing the shirt to slide down.
@@ -1676,18 +1716,39 @@ def run_acceptance() -> None:
 
         shirt_shoulder_support_chains: dict[str, tuple[int, ...]] = {}
         shirt_shoulder_support_targets_by_chain: dict[str, tuple[float, float, float]] = {}
-        shirt_shoulder_support_target_z = shoulder_z - SHIRT_SHOULDER_SUPPORT_BELOW_SHOULDER_MM
+        shirt_shoulder_support_target_z = (
+            shoulder_z + SHIRT_SHOULDER_SUPPORT_ABOVE_SHOULDER_MM
+        )
         for panel_side in ("front", "back"):
             panel_name = panel_name_by_piece.get(str(shirt[panel_side].Name))
             if panel_name is None:
                 raise RuntimeError(
                     "shirt %s shoulder support solver panel identity is missing" % panel_side
                 )
-            panel_particles = tuple(int(index) for index in base.panel_indices.get(panel_name, ()))
-            target_y = shirt_front_y if panel_side == "front" else shirt_back_y
+            boundary_chains = base.panel_boundary_edges.get(panel_name, ())
+            target_y_at_support = shirt_front_y if panel_side == "front" else shirt_back_y
+            depth_slope = (
+                shirt_front_depth_slope if panel_side == "front" else shirt_back_depth_slope
+            )
+            target_y = target_y_at_support + depth_slope * (
+                shirt_shoulder_support_target_z - shirt_support_target_z
+            )
+            shoulder_edge_by_side = {
+                "left": SHIRT_LEFT_SHOULDER_EDGE,
+                "right": SHIRT_RIGHT_SHOULDER_EDGE,
+            }
             for shoulder_side, direction in (("left", -1.0), ("right", 1.0)):
                 target_x = float(center_x) + direction * 0.42 * float(shoulder_width)
                 support_name = "shirt-%s-%s-shoulder" % (panel_side, shoulder_side)
+                edge_index = shoulder_edge_by_side[shoulder_side]
+                if len(boundary_chains) <= edge_index:
+                    raise RuntimeError(
+                        "shirt %s shoulder boundary edge %d is missing"
+                        % (panel_side, edge_index)
+                    )
+                shoulder_boundary_chain = tuple(
+                    int(index) for index in boundary_chains[edge_index]
+                )
                 shoulder_target_position = (
                     target_x,
                     float(target_y),
@@ -1695,16 +1756,23 @@ def run_acceptance() -> None:
                 )
                 chain = tuple(
                     index
-                    for index in panel_particles
+                    for index in shoulder_boundary_chain
                     if abs(float(initial_positions[index][0]) - target_x)
                     <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_X_OFFSET_MM
-                    and abs(float(initial_positions[index][2]) - shirt_shoulder_support_target_z)
+                    and abs(
+                        float(initial_positions[index][2]) - shirt_shoulder_support_target_z
+                    )
                     <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_HEIGHT_OFFSET_MM
                 )
                 if not chain:
                     raise RuntimeError(
-                        "shirt %s %s shoulder zone has no PatternIR mesh particles"
-                        % (panel_side, shoulder_side)
+                        "shirt %s %s semantic shoulder edge has no PatternIR mesh particles "
+                        "within %.1f mm of its target"
+                        % (
+                            panel_side,
+                            shoulder_side,
+                            MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM,
+                        )
                     )
                 shirt_shoulder_support_chains[support_name] = chain
                 shirt_shoulder_support_targets_by_chain[support_name] = shoulder_target_position
@@ -1808,8 +1876,32 @@ def run_acceptance() -> None:
             initial_positions,
             exterior_by_particle,
             clearance_by_particle,
-            minimum_clearance_mm=MINIMUM_BODY_CLEARANCE_MM,
+            minimum_clearance_mm=SHIRT_BODY_CLEARANCE_MM,
             maximum_clearance_mm=MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
+        )
+        shirt_shoulder_target_deviations = {
+            support_name: math.dist(
+                tuple(float(value) for value in initial_positions[index]),
+                shirt_shoulder_support_targets_by_chain[support_name],
+            )
+            for support_name, index in shirt_shoulder_selected_by_panel.items()
+        }
+        excessive_shoulder_deviation = {
+            support_name: deviation
+            for support_name, deviation in shirt_shoulder_target_deviations.items()
+            if deviation > MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM
+        }
+        if excessive_shoulder_deviation:
+            raise RuntimeError(
+                "semantic shoulder supports exceed %.1f mm target deviation: %s"
+                % (
+                    MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM,
+                    json.dumps(excessive_shoulder_deviation, sort_keys=True),
+                )
+            )
+        _log(
+            "shirt-shoulder-semantic-support-target-deviation-mm="
+            + json.dumps(shirt_shoulder_target_deviations, sort_keys=True)
         )
         shirt_hem_selected_by_panel = select_top_boundary_supports(
             shirt_hem_support_chains,
