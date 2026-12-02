@@ -74,8 +74,6 @@ MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_SUPPORT_TARGET_BELOW_SHOULDER_MM = 30.0
 SHIRT_SHOULDER_SUPPORT_ABOVE_SHOULDER_MM = 20.0
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_X_OFFSET_MM = 35.0
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_HEIGHT_OFFSET_MM = 30.0
 MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM = 30.0
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
@@ -1710,6 +1708,10 @@ def run_acceptance() -> None:
             shirt_support_ideal_targets_by_chain[support_name] = ideal_target
             shirt_support_targets_by_chain[support_name] = ideal_target
 
+        from freecad_cloth.simulation.PatternSimulationAdapter import resolve_simulation_pattern
+
+        resolved_pattern = resolve_simulation_pattern(doc, tuple(pieces)).pattern
+        resolved_seams_by_id = {str(seam.id): seam for seam in resolved_pattern.seams}
         shirt_shoulder_support_chains: dict[str, tuple[int, ...]] = {}
         shirt_shoulder_support_targets_by_chain: dict[str, tuple[float, float, float]] = {}
         shirt_shoulder_support_target_z = shoulder_z + SHIRT_SHOULDER_SUPPORT_ABOVE_SHOULDER_MM
@@ -1735,44 +1737,62 @@ def run_acceptance() -> None:
                 target_x = float(center_x) + direction * 0.42 * float(shoulder_width)
                 support_name = "shirt-%s-%s-shoulder" % (panel_side, shoulder_side)
                 seam_id = shoulder_seam_by_side[shoulder_side]
-                seam_pairs = base.seam_stitch_pairs.get(seam_id, ())
-                shoulder_boundary_chain = tuple(
-                    dict.fromkeys(
-                        int(particle)
-                        for pair in seam_pairs
-                        for particle in pair
-                        if int(particle) in panel_particle_set
-                    )
-                )
-                if len(shoulder_boundary_chain) < 2:
+                seam = resolved_seams_by_id.get(seam_id)
+                if seam is None:
+                    raise RuntimeError("semantic shoulder seam is missing from PatternIR: " + seam_id)
+                piece_id = str(shirt[panel_side].PieceId)
+                if seam.piece_a == piece_id:
+                    edge_id = str(seam.edge_a)
+                elif seam.piece_b == piece_id:
+                    edge_id = str(seam.edge_b)
+                else:
                     raise RuntimeError(
-                        "shirt %s %s semantic shoulder seam %s has fewer than two "
-                        "solver boundary particles" % (panel_side, shoulder_side, seam_id)
+                        "semantic shoulder seam %s does not reference shirt piece %s"
+                        % (seam_id, piece_id)
+                    )
+                piece_ir = resolved_pattern.piece(piece_id)
+                boundary_indices = tuple(
+                    index
+                    for index, boundary in enumerate(piece_ir.boundaries)
+                    if str(boundary.id) == edge_id
+                )
+                if len(boundary_indices) != 1:
+                    raise RuntimeError(
+                        "semantic shoulder edge %s must resolve exactly once in PatternIR"
+                        % edge_id
+                    )
+                boundary_chains = base.panel_boundary_edges.get(panel_name, ())
+                boundary_index = boundary_indices[0]
+                if len(boundary_chains) <= boundary_index:
+                    raise RuntimeError(
+                        "solver panel %s is missing PatternIR boundary %s"
+                        % (panel_name, edge_id)
+                    )
+                shoulder_boundary_chain = tuple(
+                    int(index) for index in boundary_chains[boundary_index]
+                )
+                seam_pairs = base.seam_stitch_pairs.get(seam_id, ())
+                sampled_seam_particles = {
+                    int(particle)
+                    for pair in seam_pairs
+                    for particle in pair
+                    if int(particle) in panel_particle_set
+                }
+                if (
+                    len(shoulder_boundary_chain) < 2
+                    or not sampled_seam_particles
+                    or not sampled_seam_particles.issubset(set(shoulder_boundary_chain))
+                ):
+                    raise RuntimeError(
+                        "semantic shoulder seam %s does not map to its complete PatternIR boundary"
+                        % seam_id
                     )
                 shoulder_target_position = (
                     target_x,
                     float(target_y),
                     float(shirt_shoulder_support_target_z),
                 )
-                chain = tuple(
-                    index
-                    for index in shoulder_boundary_chain
-                    if abs(float(initial_positions[index][0]) - target_x)
-                    <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_X_OFFSET_MM
-                    and abs(float(initial_positions[index][2]) - shirt_shoulder_support_target_z)
-                    <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_HEIGHT_OFFSET_MM
-                )
-                if not chain:
-                    raise RuntimeError(
-                        "shirt %s %s semantic shoulder edge has no PatternIR mesh particles "
-                        "within %.1f mm of its target"
-                        % (
-                            panel_side,
-                            shoulder_side,
-                            MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM,
-                        )
-                    )
-                shirt_shoulder_support_chains[support_name] = chain
+                shirt_shoulder_support_chains[support_name] = shoulder_boundary_chain
                 shirt_shoulder_support_targets_by_chain[support_name] = shoulder_target_position
 
         shirt_hem_support_chains: dict[str, tuple[int, ...]] = {}
@@ -1868,6 +1888,40 @@ def run_acceptance() -> None:
             )
             for index, clearance in clearance_by_particle.items()
         }
+        shoulder_candidate_diagnostics = {}
+        for support_name, chain in shirt_shoulder_support_chains.items():
+            target = shirt_shoulder_support_targets_by_chain[support_name]
+            records = [
+                {
+                    "particle_index": int(index),
+                    "position_mm": [float(value) for value in initial_positions[index]],
+                    "exterior": exterior_by_particle.get(index) is True,
+                    "clearance_mm": float(clearance_by_particle[index]),
+                    "target_deviation_mm": math.dist(
+                        tuple(float(value) for value in initial_positions[index]),
+                        target,
+                    ),
+                }
+                for index in chain
+            ]
+            records.sort(
+                key=lambda record: (record["target_deviation_mm"], record["particle_index"])
+            )
+            shoulder_candidate_diagnostics[support_name] = {
+                "boundary_particle_count": len(chain),
+                "eligible_count": sum(
+                    record["exterior"]
+                    and SHIRT_BODY_CLEARANCE_MM <= record["clearance_mm"] <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM
+                    and record["target_deviation_mm"]
+                    <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM
+                    for record in records
+                ),
+                "nearest_candidates": records[:12],
+            }
+        _log(
+            "shirt-shoulder-full-boundary-candidate-diagnostics="
+            + json.dumps(shoulder_candidate_diagnostics, sort_keys=True)
+        )
         shirt_shoulder_selected_by_panel = select_landmark_supports(
             shirt_shoulder_support_chains,
             shirt_shoulder_support_targets_by_chain,
