@@ -441,6 +441,7 @@ def compare_stitch_group_cache_profile_sets(
         "rejection_reasons": rejection_reasons,
     }
 
+
 def main() -> int:
     """Load four production profiles and compare the selected PBD experiment."""
     parser = argparse.ArgumentParser()
