@@ -659,7 +659,7 @@ def test_production_tunic_audit_is_a_blocking_gate() -> None:
     validator = (ROOT / "tools" / "ci" / "validate_realtime_benchmark.py").read_text(
         encoding="utf-8"
     )
-    assert "p95_frame_interval_ms exceeds the 60 FPS budget" in validator
+    assert "p95_frame_interval_ms exceeds the 120 FPS budget" in validator
 
 
 def test_production_tunic_wrapper_dispatches_in_freecad_macro_host() -> None:
