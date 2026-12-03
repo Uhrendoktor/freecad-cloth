@@ -314,7 +314,7 @@ def test_dockerfile_tags_for_shas_batches_graphql_queries() -> None:
             query,
         )
         patch_aliases = re.findall(
-            r'(patch\d+): object\(expression: "([0-9a-f]{40}):docker/freecad-ci/patches/pypbd-stitch-group-cache\.patch"\)',
+            r'(patch\d+): object\(expression: "([0-9a-f]{40}):docker/freecad-ci/patches/pypbd-openmp-team-reuse\.patch"\)',
             query,
         )
         assert bool(aliases), "Expected bool(aliases)."
