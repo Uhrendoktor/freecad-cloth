@@ -333,7 +333,6 @@ def compare_profile_sets(
     }
 
 
-
 def _stitched_reconciliation_total(profile: JsonObject, label: str) -> float:
     """Read the complete per-step stitch-reconciliation stage timing."""
     stages = _as_object(
@@ -361,8 +360,14 @@ def compare_stitch_group_cache_profile_sets(
         raise ValueError("exactly two uncached and two cached profiles are required")
 
     records = [
-        *((profile, "0", f"baseline-{index + 1}") for index, profile in enumerate(baseline_profiles)),
-        *((profile, "1", f"candidate-{index + 1}") for index, profile in enumerate(candidate_profiles)),
+        *(
+            (profile, "0", f"baseline-{index + 1}")
+            for index, profile in enumerate(baseline_profiles)
+        ),
+        *(
+            (profile, "1", f"candidate-{index + 1}")
+            for index, profile in enumerate(candidate_profiles)
+        ),
     ]
     for profile, mode, label in records:
         _validate_profile(
@@ -384,11 +389,15 @@ def compare_stitch_group_cache_profile_sets(
         for index, profile in enumerate(candidate_profiles)
     ]
     baseline_wall = [
-        _finite_number(profile.get("elapsed_production_ms"), f"baseline-{index + 1}.elapsed_production_ms")
+        _finite_number(
+            profile.get("elapsed_production_ms"), f"baseline-{index + 1}.elapsed_production_ms"
+        )
         for index, profile in enumerate(baseline_profiles)
     ]
     candidate_wall = [
-        _finite_number(profile.get("elapsed_production_ms"), f"candidate-{index + 1}.elapsed_production_ms")
+        _finite_number(
+            profile.get("elapsed_production_ms"), f"candidate-{index + 1}.elapsed_production_ms"
+        )
         for index, profile in enumerate(candidate_profiles)
     ]
     (
