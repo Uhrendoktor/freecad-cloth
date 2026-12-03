@@ -1467,6 +1467,18 @@ def run_acceptance() -> None:
             raise RuntimeError(
                 "all four native shirt armhole endpoints must resolve in world space"
             )
+        armhole_target_x_by_panel_and_side = {
+            (str(record["panel"]), str(record["arm_side"])): float(record["world_mm"][0])
+            for record in underarm_records
+            if len(record.get("world_mm", ())) == 3
+        }
+        expected_armhole_target_keys = {
+            (panel_side, arm_side)
+            for panel_side in ("front", "back")
+            for arm_side in ("left", "right")
+        }
+        if set(armhole_target_x_by_panel_and_side) != expected_armhole_target_keys:
+            raise RuntimeError("native armhole endpoint X targets are incomplete")
         shirt_seams = [
             _add_seam(
                 doc,
@@ -1722,8 +1734,11 @@ def run_acceptance() -> None:
                 )
             panel_particles = tuple(int(index) for index in base.panel_indices.get(panel_name, ()))
             target_y = shirt_front_y if panel_side == "front" else shirt_back_y
-            for shoulder_side, direction in (("left", -1.0), ("right", 1.0)):
-                target_x = float(center_x) + direction * 0.42 * float(shoulder_width)
+            for shoulder_side in ("left", "right"):
+                # Front/back armholes are asymmetric after torso shaping. Anchor
+                # laterally to each authored armhole endpoint rather than applying
+                # one shoulder-width fraction to both panel boundaries.
+                target_x = armhole_target_x_by_panel_and_side[(panel_side, shoulder_side)]
                 support_name = "shirt-%s-%s-shoulder" % (panel_side, shoulder_side)
                 shoulder_target_position = (
                     target_x,
