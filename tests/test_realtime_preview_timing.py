@@ -112,21 +112,21 @@ def test_queue_delay_percentile_is_bounded_for_small_sample_windows() -> None:
 def test_qt_high_event_priority_supports_legacy_enum_layout() -> None:
     """Read the Qt 5 top-level HighEventPriority enum value."""
     qt_core = ModuleType("qt_core")
-    setattr(qt_core, "Qt", SimpleNamespace(HighEventPriority=1))
+    qt_core.__dict__["Qt"] = SimpleNamespace(HighEventPriority=1)
     assert _qt_high_event_priority(qt_core) == 1
 
 
 def test_qt_high_event_priority_supports_nested_qt6_enum_layout() -> None:
     """Read the Qt 6 EventPriority.HighEventPriority enum value."""
     qt_core = ModuleType("qt_core")
-    setattr(qt_core, "Qt", SimpleNamespace(EventPriority=SimpleNamespace(HighEventPriority=1)))
+    qt_core.__dict__["Qt"] = SimpleNamespace(EventPriority=SimpleNamespace(HighEventPriority=1))
     assert _qt_high_event_priority(qt_core) == 1
 
 
 def test_qt_high_event_priority_rejects_missing_enum_value() -> None:
     """Fail explicitly rather than silently falling back to normal event priority."""
     qt_core = ModuleType("qt_core")
-    setattr(qt_core, "Qt", SimpleNamespace())
+    qt_core.__dict__["Qt"] = SimpleNamespace()
     try:
         _qt_high_event_priority(qt_core)
     except RuntimeError as exc:
