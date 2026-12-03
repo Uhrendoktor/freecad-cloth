@@ -47,6 +47,8 @@ type _MeshProjectCallable = Callable[
     [MeshCollisionProjector, npt.NDArray[np.float64]],
     _ProjectionResult,
 ]
+
+
 class _StitchedPairsCallable(Protocol):
     """Preserve the optional cached-topology keyword through benchmark instrumentation."""
 
