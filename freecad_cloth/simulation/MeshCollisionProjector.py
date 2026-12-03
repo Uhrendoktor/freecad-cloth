@@ -8,11 +8,11 @@ keeps cloth particles outside a closed collision mesh after each native substep.
 
 from __future__ import annotations
 
-from pydantic.dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
+from pydantic.dataclasses import dataclass
 from scipy.spatial import KDTree
 
 from freecad_cloth.shared.Collision import CollisionSurface
