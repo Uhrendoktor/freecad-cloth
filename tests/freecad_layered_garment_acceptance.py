@@ -1745,7 +1745,9 @@ def run_acceptance() -> None:
                     )
                 shirt_shoulder_support_chains[support_name] = chain
                 shirt_shoulder_support_targets_by_chain[support_name] = shoulder_target_position
-                shirt_shoulder_support_roles_by_chain[support_name] = SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE
+                shirt_shoulder_support_roles_by_chain[support_name] = (
+                    SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE
+                )
 
         shirt_hem_support_chains: dict[str, tuple[int, ...]] = {}
         for side in ("front", "back"):
