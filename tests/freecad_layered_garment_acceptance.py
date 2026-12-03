@@ -1889,6 +1889,31 @@ def run_acceptance() -> None:
             minimum_clearance_mm=SHIRT_BODY_CLEARANCE_MM,
             maximum_clearance_mm=MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
         )
+        _log(
+            "shirt-shoulder-selected-support-clearance-diagnostics="
+            + json.dumps(
+                {
+                    support_name: {
+                        "particle_index": int(index),
+                        "position_mm": [
+                            float(value) for value in initial_positions[index]
+                        ],
+                        "target_mm": [
+                            float(value)
+                            for value in shirt_shoulder_support_targets_by_chain[
+                                support_name
+                            ]
+                        ],
+                        "clearance_mm": float(clearance_by_particle[index]),
+                        "exterior": exterior_by_particle.get(index) is True,
+                    }
+                    for support_name, index in sorted(
+                        shirt_shoulder_selected_by_panel.items()
+                    )
+                },
+                sort_keys=True,
+            )
+        )
         shirt_shoulder_target_deviations = {
             support_name: math.dist(
                 tuple(float(value) for value in initial_positions[index]),
