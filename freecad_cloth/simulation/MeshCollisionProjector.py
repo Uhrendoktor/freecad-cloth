@@ -265,7 +265,11 @@ def build_stitch_group_topology(
     Raises:
         ValueError: If the particle count or any stitch index is invalid.
     """
-    if isinstance(particle_count, bool) or not isinstance(particle_count, int) or particle_count < 0:
+    if (
+        isinstance(particle_count, bool)
+        or not isinstance(particle_count, int)
+        or particle_count < 0
+    ):
         msg = "stitch topology particle count must be a non-negative integer"
         raise ValueError(msg)
 
