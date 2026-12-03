@@ -101,12 +101,8 @@ TIMEOUT_MS = int(os.environ.get("CLOTH_REALTIME_TIMEOUT_MS", "20000"))
 DISABLE_GC_DURING_MEASUREMENT = os.environ.get(
     "CLOTH_REALTIME_DISABLE_GC_DURING_MEASUREMENT", "false"
 ).strip().lower() in {"1", "true", "yes", "on"}
-GIL_SWITCH_INTERVAL_RAW = os.environ.get(
-    "CLOTH_REALTIME_GIL_SWITCH_INTERVAL_SECONDS", ""
-).strip()
-GIL_SWITCH_INTERVAL_SECONDS = (
-    float(GIL_SWITCH_INTERVAL_RAW) if GIL_SWITCH_INTERVAL_RAW else None
-)
+GIL_SWITCH_INTERVAL_RAW = os.environ.get("CLOTH_REALTIME_GIL_SWITCH_INTERVAL_SECONDS", "").strip()
+GIL_SWITCH_INTERVAL_SECONDS = float(GIL_SWITCH_INTERVAL_RAW) if GIL_SWITCH_INTERVAL_RAW else None
 if GIL_SWITCH_INTERVAL_SECONDS is not None and (
     not math.isfinite(GIL_SWITCH_INTERVAL_SECONDS) or GIL_SWITCH_INTERVAL_SECONDS <= 0.0
 ):
@@ -936,9 +932,7 @@ def main() -> None:
                     sys.setswitchinterval(GIL_SWITCH_INTERVAL_SECONDS)
                     python_gil_switch_interval_applied_by_benchmark = True
                     python_gil_switch_interval_restore_needed = True
-                python_gil_switch_interval_during_measurement_seconds = (
-                    sys.getswitchinterval()
-                )
+                python_gil_switch_interval_during_measurement_seconds = sys.getswitchinterval()
             callback_cost_ms = 1000.0 * (time.perf_counter() - started_at)
             if tick_count > WARMUP_FRAMES:
                 callback_costs_ms.append(callback_cost_ms)
