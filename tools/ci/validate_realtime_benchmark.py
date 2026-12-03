@@ -575,7 +575,9 @@ def _validate_runtime(metrics: JsonObject, errors: list[str]) -> None:
         errors.append("python_gil_switch_interval_applied_by_benchmark must be a boolean")
     elif gil_requested is None:
         if gil_applied:
-            errors.append("python_gil_switch_interval cannot be applied without an explicit request")
+            errors.append(
+                "python_gil_switch_interval cannot be applied without an explicit request"
+            )
         if (
             gil_before is not None
             and gil_during is not None
