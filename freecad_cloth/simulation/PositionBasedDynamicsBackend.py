@@ -456,6 +456,7 @@ def _pbd_stitch_group_cache_enabled(
         raise ValueError("CLOTH_PBD_STITCH_GROUP_CACHE must be '0' or '1'")
     return value == "1"
 
+
 def _pbd_substeps(environ: Mapping[str, str] | None = None) -> int:
     """Return validated solver substep count from runtime configuration.
 
