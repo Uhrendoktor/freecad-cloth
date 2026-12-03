@@ -49,7 +49,7 @@ class _FrameDispatcher(_PulseSignal, Protocol):
     def snapshot(self) -> dict[str, int | float | str]: ...
 
 
-def _qt_high_event_priority(qt_core: object) -> int:
+def _qt_high_event_priority(qt_core: ModuleType) -> int:
     """Return Qt's high event priority across Qt 5 and Qt 6 enum layouts.
 
     Args:
