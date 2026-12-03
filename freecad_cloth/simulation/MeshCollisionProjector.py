@@ -384,10 +384,11 @@ def project_stitched_pairs(
     for group in topology.groups:
         if len(group) < 2 or pinned.intersection(group):
             continue
-        points = corrected[group]
+        group_indices = np.asarray(group, dtype=np.intp)
+        points = corrected[group_indices]
         if float(np.linalg.norm(points - points[0], axis=1).max()) <= 1e-7:
             continue
-        if bool(np.any(np.linalg.norm(normals[group], axis=1) > 1e-7)):
+        if bool(np.any(np.linalg.norm(normals[group_indices], axis=1) > 1e-7)):
             eligible_groups.append(group)
             shared_points.append(points.mean(axis=0))
             continue
@@ -432,15 +433,17 @@ def project_stitched_pairs(
             np.asarray(near_shell_midpoints, dtype=np.float64)
         )
         for index, group in enumerate(near_shell_groups):
-            corrected[group] = midpoint_points[index]
-            normals[group] = midpoint_normals[index]
+            group_indices = np.asarray(group, dtype=np.intp)
+            corrected[group_indices] = midpoint_points[index]
+            normals[group_indices] = midpoint_normals[index]
 
     if shared_points:
         projected_points, projected_normals = projector.project(
             np.asarray(shared_points, dtype=np.float64)
         )
         for index, group in enumerate(eligible_groups):
-            corrected[group] = projected_points[index]
-            normals[group] = projected_normals[index]
+            group_indices = np.asarray(group, dtype=np.intp)
+            corrected[group_indices] = projected_points[index]
+            normals[group_indices] = projected_normals[index]
 
     return corrected, normals
