@@ -69,8 +69,11 @@ def _qt_high_event_priority(qt_core: ModuleType) -> int:
     if priority is None:
         msg = "Qt binding does not expose HighEventPriority"
         raise RuntimeError(msg)
+    # PySide6 may expose Qt 6 enum wrappers whose integer is stored in .value.
+    # Older PySide bindings expose an integer-compatible enum directly.
+    integer_value = getattr(priority, "value", priority)
     try:
-        return int(priority)
+        return int(integer_value)
     except (TypeError, ValueError) as exc:
         msg = "Qt HighEventPriority is not an integer-compatible enum value"
         raise RuntimeError(msg) from exc
