@@ -1884,7 +1884,7 @@ def run_acceptance() -> None:
             initial_positions,
             exterior_by_particle,
             clearance_by_particle,
-            minimum_clearance_mm=MINIMUM_BODY_CLEARANCE_MM,
+            minimum_clearance_mm=SHIRT_BODY_CLEARANCE_MM,
             maximum_clearance_mm=MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
         )
         shirt_shoulder_target_deviations = {
