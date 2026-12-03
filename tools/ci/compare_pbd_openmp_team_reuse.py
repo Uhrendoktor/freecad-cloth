@@ -170,7 +170,6 @@ def _runtime_signature(
     return tuple(context)
 
 
-
 def _validate_matched_context(
     records: list[tuple[JsonObject, str, str]],
     experiment_environment_key: str = EXPERIMENT_ENVIRONMENT_KEY,
@@ -191,6 +190,7 @@ def _validate_matched_context(
             raise ValueError(
                 f"{label}: execution context differs (runner, OpenMP, or native build)"
             )
+
 
 def _projection_total(profile: JsonObject, label: str) -> float:
     """Read the complete native projection total from one production profile."""
@@ -229,9 +229,7 @@ def _matched_timing_metrics(
             f"{stage_improvement * 100:.2f}%"
         )
     if wall_time_change > 0.0:
-        rejection_reasons.append(
-            f"{wall_regression_label}: {wall_time_change * 100:.2f}%"
-        )
+        rejection_reasons.append(f"{wall_regression_label}: {wall_time_change * 100:.2f}%")
     return (
         baseline_stage_median,
         candidate_stage_median,
