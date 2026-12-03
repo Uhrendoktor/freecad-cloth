@@ -8,7 +8,7 @@ keeps cloth particles outside a closed collision mesh after each native substep.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from pydantic.dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
