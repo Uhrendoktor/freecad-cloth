@@ -117,10 +117,13 @@ def test_qt_high_event_priority_supports_legacy_enum_layout() -> None:
 
 
 def test_qt_high_event_priority_supports_nested_qt6_enum_layout() -> None:
-    """Read the Qt 6 EventPriority.HighEventPriority enum value."""
+    """Read the Qt 6 EventPriority.HighEventPriority enum value wrapper."""
     qt_core = ModuleType("qt_core")
-    qt_core.__dict__["Qt"] = SimpleNamespace(EventPriority=SimpleNamespace(HighEventPriority=1))
-    assert _qt_high_event_priority(qt_core) == 1
+    enum_value = SimpleNamespace(value=-1)
+    qt_core.__dict__["Qt"] = SimpleNamespace(
+        EventPriority=SimpleNamespace(HighEventPriority=enum_value)
+    )
+    assert _qt_high_event_priority(qt_core) == -1
 
 
 def test_qt_high_event_priority_rejects_missing_enum_value() -> None:
