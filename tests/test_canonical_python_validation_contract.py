@@ -489,6 +489,9 @@ def test_workbench_benchmark_matrix_uses_the_dedicated_schema_validator() -> Non
         encoding="utf-8"
     )
     benchmark_job = workflow.split("  benchmark:", maxsplit=1)[1]
+    realtime_action = (
+        ROOT / ".github" / "actions" / "pbd-realtime-diagnostic" / "action.yml"
+    ).read_text(encoding="utf-8")
 
     assert "tools/ci/validate_workbench_benchmark.py artifacts/benchmark.json" in benchmark_job, (
         "canonical CI contract"
