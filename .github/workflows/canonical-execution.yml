@@ -189,11 +189,11 @@ jobs:
         name: Derive immutable PBD image tag
         run: |
           set -euo pipefail
-          if [[ -f docker/freecad-ci/patches/pypbd-stitch-group-cache.patch ]]; then
+          if [[ -f docker/freecad-ci/patches/pypbd-openmp-team-reuse.patch ]]; then
             digest="$(
               {
                 sha256sum docker/freecad-ci/Dockerfile
-                sha256sum docker/freecad-ci/patches/pypbd-stitch-group-cache.patch
+                sha256sum docker/freecad-ci/patches/pypbd-openmp-team-reuse.patch
               } | sha256sum | cut -d' ' -f1
             )"
           else
@@ -423,7 +423,7 @@ jobs:
               exit 1
             fi
           done
-          echo "::notice title=Stitch component topology cache experiment::All four production audits passed; matched profile comparison satisfied the 10% stitch-stage and non-regressing wall-time gates."
+          echo "::notice title=Stitch component topology cache experiment::All four production audits passed; matched profile comparison satisfied the 10% stitch-stage and non-regressing production wall-time gates."
   gui-turntables:
     name: README turntable evidence
     if: ${{ inputs.execution_mode == 'full' }}
