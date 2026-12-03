@@ -446,7 +446,6 @@ def _pbd_collision_config(environ: Mapping[str, str] | None = None) -> PBDCollis
     )
 
 
-
 def _pbd_stitch_group_cache_enabled(
     environ: Mapping[str, str] | None = None,
 ) -> bool:
