@@ -23,7 +23,10 @@ if TYPE_CHECKING:
     import numpy as np
     import numpy.typing as npt
 
-    from freecad_cloth.simulation.MeshCollisionProjector import MeshCollisionProjector
+    from freecad_cloth.simulation.MeshCollisionProjector import (
+        MeshCollisionProjector,
+        StitchGroupTopology,
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -44,16 +47,19 @@ type _MeshProjectCallable = Callable[
     [MeshCollisionProjector, npt.NDArray[np.float64]],
     _ProjectionResult,
 ]
-type _StitchedPairsCallable = Callable[
-    [
-        MeshCollisionProjector,
-        npt.NDArray[np.float64],
-        npt.NDArray[np.float64],
-        Sequence[tuple[int, int]],
-        Sequence[int],
-    ],
-    _ProjectionResult,
-]
+class _StitchedPairsCallable(Protocol):
+    """Preserve the optional cached-topology keyword through benchmark instrumentation."""
+
+    def __call__(
+        self,
+        projector: MeshCollisionProjector,
+        positions_mm: npt.NDArray[np.float64],
+        contact_normals: npt.NDArray[np.float64],
+        stitches: Sequence[tuple[int, int]],
+        pinned_indices: Sequence[int] = (),
+        *,
+        stitch_topology: StitchGroupTopology | None = None,
+    ) -> _ProjectionResult: ...
 
 
 def _add_tunic_preview_fixture(doc: object, scene: object) -> None:
@@ -398,6 +404,8 @@ def main() -> None:
             contact_normals: npt.NDArray[np.float64],
             stitches: Sequence[tuple[int, int]],
             pinned_indices: Sequence[int] = (),
+            *,
+            stitch_topology: StitchGroupTopology | None = None,
         ) -> _ProjectionResult:
             started_at = time.perf_counter()
             inside_stitched_reconciliation[0] = True
@@ -409,6 +417,7 @@ def main() -> None:
                     contact_normals,
                     stitches,
                     pinned_indices,
+                    stitch_topology=stitch_topology,
                 )
             finally:
                 inside_stitched_reconciliation[0] = False
