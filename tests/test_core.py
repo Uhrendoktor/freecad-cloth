@@ -1,9 +1,13 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 import ast
+import hashlib
 import json
 import re
 import sys
+import urllib.request
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -125,10 +129,13 @@ if __name__ == "__main__":
 
 
 
-def test_temporary_full_tree_object_annotation_inventory_report() -> None:
+def test_temporary_full_tree_object_annotation_inventory_report(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Emit the frozen-main AST inventory without changing product source files."""
     root = Path(__file__).resolve().parents[1]
     source_sha = "6927205dd1119c6a80ee39227e9e439a7d83355a"
+    frozen_test_core_blob_sha = "4615c793d743390c318b84c895eb8790a7daedaf"
     paths = sorted(
         path.relative_to(root).as_posix()
         for path in root.rglob("*")
@@ -139,7 +146,22 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
     runtime_examples = []
     for relative in paths:
         path = root / relative
-        source = path.read_text(encoding="utf-8")
+        if relative == "tests/test_core.py":
+            url = (
+                "https://raw.githubusercontent.com/Uhrendoktor/freecad-cloth/"
+                f"{source_sha}/tests/test_core.py"
+            )
+            with urllib.request.urlopen(url, timeout=30) as response:
+                frozen_bytes = response.read()
+            blob_header = f"blob {len(frozen_bytes)}\\0".encode("utf-8")
+            actual_blob_sha = hashlib.sha1(blob_header + frozen_bytes).hexdigest()
+            assert actual_blob_sha == frozen_test_core_blob_sha, (
+                "frozen tests/test_core.py blob changed: "
+                f"{actual_blob_sha} != {frozen_test_core_blob_sha}"
+            )
+            source = frozen_bytes.decode("utf-8")
+        else:
+            source = path.read_text(encoding="utf-8")
         lines = source.splitlines()
         try:
             tree = ast.parse(source, filename=relative, type_comments=True)
@@ -197,8 +219,7 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
                     ):
                         syntax_contexts.append("type alias value")
                 elif isinstance(candidate, ast.TypeAlias) and (
-                    candidate.value.lineno == line_number
-                    and ast.unparse(candidate.name) == subject
+                    candidate.value.lineno == line_number and ast.unparse(candidate.name) == subject
                 ):
                     syntax_contexts.append("PEP 695 type alias value")
             if not syntax_contexts:
@@ -269,9 +290,9 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
         "target_source_sha": source_sha,
         "tracked_tree_enumeration_method": "rglob over the clean git-archive checkout",
         "reporting_harness_branch": "agent/issue-3010-full-tree-ast-report-2026-12-09",
-        "reporting_harness_overlay": (
-            "tests/test_core.py (test-only instrumentation; no product source changes)"
-        ),
+        "reporting_harness_overlay": "tests/test_core.py (test-only instrumentation)",
+        "frozen_test_core_blob_sha": frozen_test_core_blob_sha,
+        "baseline_source_overrides": ["tests/test_core.py"],
         "tracked_python_source_and_stub_file_count": len(paths),
         "annotation_finding_count": len(findings),
         "parse_error_count": len(parse_errors),
@@ -282,8 +303,9 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
     output = root / "artifacts" / "object-annotation-inventory.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print("FULL_TREE_OBJECT_ANNOTATION_INVENTORY_BEGIN")
-    print(json.dumps(report, indent=2, sort_keys=True))
-    print("FULL_TREE_OBJECT_ANNOTATION_INVENTORY_END")
+    with capsys.disabled():
+        print("FULL_TREE_OBJECT_ANNOTATION_INVENTORY_BEGIN", flush=True)
+        print(json.dumps(report, indent=2, sort_keys=True), flush=True)
+        print("FULL_TREE_OBJECT_ANNOTATION_INVENTORY_END", flush=True)
     assert len(paths) == 348, f"expected frozen inventory of 348 files, found {len(paths)}"
     assert not parse_errors, f"AST parse errors: {parse_errors!r}"
