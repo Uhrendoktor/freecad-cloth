@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
 def test_agent_context_contract_stays_compact_and_current_first() -> None:
     text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert len(text.splitlines()) <= 110
@@ -13,16 +14,19 @@ def test_agent_context_contract_stays_compact_and_current_first() -> None:
     )
     assert "read the smallest set of files needed" in text
 
+
 def test_issue_agent_metadata_is_not_project_state() -> None:
     text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "YAML front matter or agent-routing fields" in text
     assert "not repository state" in text
+
 
 def test_repository_has_one_canonical_roadmap_and_no_duplicate_packaging_proposal() -> None:
     root_roadmap = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
     assert root_roadmap.count("docs/developers/ROADMAP.md") == 1
     assert "2026 Supervisor Replan" not in root_roadmap
     assert not (ROOT / "PACKAGING_PROPOSAL.md").exists()
+
 
 def test_planning_template_is_durable_and_live_task_state_stays_in_github() -> None:
     docs_readme = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
@@ -45,12 +49,14 @@ def test_planning_template_is_durable_and_live_task_state_stays_in_github() -> N
     for heading in headings:
         assert f"## {heading}" in plan
 
+
 def test_agent_instructions_use_the_governing_github_task_record() -> None:
     text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "governing GitHub issue or pull request" in text
     assert "AGENT_STATUS.md" not in text
     assert "TOOL_STATE.md" not in text
     assert not re.search(r"#[0-9]+", text)
+
 
 def test_architecture_distinguishes_persisted_authority_from_headless_value_types() -> None:
     """Architecture distinguishes persisted authority from headless value types."""
@@ -61,6 +67,7 @@ def test_architecture_distinguishes_persisted_authority_from_headless_value_type
     assert "persisted" in model.lower()
     assert "in-memory/headless" in model.lower()
 
+
 def test_packaging_metadata_has_explicit_authority_split() -> None:
     architecture = (ROOT / "docs" / "developers" / "ARCHITECTURE.md").read_text(encoding="utf-8")
     manifest = (ROOT / "package.xml").read_text(encoding="utf-8")
@@ -70,6 +77,7 @@ def test_packaging_metadata_has_explicit_authority_split() -> None:
     assert "Do not assume their version values or content entries must match." in architecture
     assert "<classname>ClothPatternWorkbench</classname>" in manifest
     assert 'version = "0.1.0.dev0"' in pyproject
+
 
 def test_historical_planning_docs_do_not_present_closed_issues_as_active_work() -> None:
     feature_matrix = (ROOT / "docs" / "developers" / "FEATURE_MATRIX.md").read_text(
@@ -83,6 +91,7 @@ def test_historical_planning_docs_do_not_present_closed_issues_as_active_work() 
     assert "Those issues are closed" in library
     assert "not a live task list" in benchmark
 
+
 def test_live_coordination_documents_do_not_hardcode_a_specific_issue() -> None:
     paths = (
         ROOT / "docs" / "developers" / "DEVELOPMENT.md",
@@ -93,6 +102,7 @@ def test_live_coordination_documents_do_not_hardcode_a_specific_issue() -> None:
         assert not re.search(r"#[0-9]+", text)
         assert "governing GitHub issue or pull request" in text
 
+
 def test_agent_guidelines_point_to_the_canonical_prompt_schema() -> None:
     path = ROOT / "docs" / "agents" / "WORKFLOW_GUIDELINES.md"
     text = path.read_text(encoding="utf-8")
@@ -100,6 +110,7 @@ def test_agent_guidelines_point_to_the_canonical_prompt_schema() -> None:
     assert "1. Objective." not in text
     assert "2. Current evidence and exact commit/head." not in text
     assert "7. Falsifier or stop condition." not in text
+
 
 def test_path_specific_agent_instructions_are_narrow_and_scoped() -> None:
     root = ROOT / ".github" / "instructions"
@@ -121,12 +132,14 @@ def test_path_specific_agent_instructions_are_narrow_and_scoped() -> None:
     assert "merge-validation.yml" in workflows
     assert "only event-driven workflow" not in workflows
 
+
 def test_documentation_indexes_keep_one_ui_decision_source() -> None:
     style = (ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md").read_text(encoding="utf-8")
     developer_index = (ROOT / "docs" / "developers" / "README.md").read_text(encoding="utf-8")
     assert "[UI/UX review](UI_UX_REVIEW.md)" in style
     assert "Feature-by-feature UX audit" not in style
     assert "[UI/UX review](UI_UX_REVIEW.md)" in developer_index
+
 
 def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None:
     development = (ROOT / "docs" / "developers" / "DEVELOPMENT.md").read_text(encoding="utf-8")
@@ -148,6 +161,7 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
     assert "## Composite action boundaries" in development
     assert "Canonical CI structure" not in development
     assert "[UI style guide](UI_STYLE_GUIDE.md)" in development
+
 
 def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> None:
     agent_index = (ROOT / "docs" / "agents" / "README.md").read_text(encoding="utf-8")
@@ -174,6 +188,7 @@ def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> No
         ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md"
     ).read_text(encoding="utf-8")
 
+
 def test_obsolete_repository_agent_state_and_activation_records_are_removed() -> None:
     assert not (ROOT / "AGENT_STATUS.md").exists()
     assert not (ROOT / "TOOL_STATE.md").exists()
@@ -181,6 +196,7 @@ def test_obsolete_repository_agent_state_and_activation_records_are_removed() ->
     assert not (ROOT / ".agent" / "activations").exists()
     patch = ROOT / ".agent" / "rebase-patches" / "PR-2842-f62b45-sewing-network-gui.patch"
     assert patch.is_file()
+
 
 def test_dead_screenshot_runner_and_stack_inspection_are_removed() -> None:
     pattern_commands = (ROOT / "freecad_cloth" / "pattern" / "PatternCommands.py").read_text(
@@ -192,6 +208,7 @@ def test_dead_screenshot_runner_and_stack_inspection_are_removed() -> None:
     assert "freecad_screenshot.py" not in pattern_commands
     assert "inspect.stack" not in sitecustomize
     assert "freecad_screenshot.py" not in sitecustomize
+
 
 def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
     research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(encoding="utf-8")
@@ -206,6 +223,7 @@ def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
     assert "drops faces that reference helper vertices" in research
     assert "height-normalized only" in research
     assert not (ROOT / "docs" / "developers" / "avatar_geometry.md").exists()
+
 
 def test_package_map_and_dependency_direction_have_one_canonical_source() -> None:
     architecture = (ROOT / "docs" / "developers" / "ARCHITECTURE.md").read_text(
@@ -243,7 +261,6 @@ def test_library_evaluation_delegates_numeric_contracts_to_math_validation() -> 
     assert "do not introduce ordinary stdlib dataclasses" in math_validation
     assert "scipy.spatial.cKDTree" in math_validation
     assert "CrossHair" in math_validation
-
 
 
 def test_validation_uses_the_canonical_release_gate_checklist() -> None:
