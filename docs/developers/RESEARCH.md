@@ -106,43 +106,15 @@ Particle distance/resolution is a real quality/performance control. Material dat
 
 ## Avatar strategy
 
-Use one target-neutral interface:
-
-```text
-                 DrapeTarget
-                /           \
-      Human Mannequin     FreeCAD Geometry
-      AvatarService        Shape/Body/Mesh
-                \           /
-                 CollisionSurface
-                       |
-                   Simulation
-```
-
-The deterministic native mannequin is the release baseline for the documented release slice. A higher-fidelity generated/imported human body is a later provider, not a prerequisite and not a new solver path. Current implementation status must be taken from the current repository, not this design summary.
+Avatar providers produce the neutral `CollisionSurface` contract and landmarks; `DrapeTarget` owns persistent target identity and validity. Visual and collision geometry may differ. The deterministic native mannequin remains the baseline, while higher-fidelity or imported providers must use the same target/solver boundary rather than creating a parallel simulation model. See [Architecture](ARCHITECTURE.md) and [Data model](DATA_MODEL.md) for the persistence and dependency contract.
 
 ## UI/UX model
 
-Every task panel should answer, in order:
+The reusable task-panel hierarchy, reversible-edit rules, accessibility guidance and viewport conventions live in the [UI style guide](UI_STYLE_GUIDE.md). The current per-window design decisions and remaining implementation gaps live in the [UI/UX review](UI_UX_REVIEW.md). Persistent document authority remains defined by [Architecture](ARCHITECTURE.md) and [Data model](DATA_MODEL.md).
 
-1. What am I editing and is it valid?
-2. What is the next primary action?
-3. What reversible/inspection actions are available?
-4. Which persistent parameters can I change?
-5. How do I recover from stale or invalid state?
+## Product maturity and sequencing
 
-Use Preview → Apply for multi-parameter fitting changes. Keep selection highlights, transient previews and task-panel state separate from persistent document authority.
-
-## Release order
-
-### Prototype
-Prove the boundaries with a small multi-piece garment, transactional sewing, deterministic arrangement, one mannequin and one generic target, preview mesh, CPU reference drape, save/reload and invalidation.
-
-### MVP
-Harden semantic references/topology repair, curved correspondence, 1:N/M:N/free sewing, arrangement points, mannequin measurements/poses, generic targets, material/quality presets, pinning and production-oriented 2D output.
-
-### Production
-Add higher-fidelity avatar providers, richer collision targeting, fit/stress/strain/pressure maps, grading/nesting/manufacturing validation, advanced construction and optional solver benchmarks.
+The cross-feature Prototype → MVP → Production capability matrix is maintained in [Feature matrix](FEATURE_MATRIX.md). Release priorities, closeout gates and deferred scope are maintained in the [Roadmap](ROADMAP.md). Keep this research file focused on product concepts and technical rationale rather than maintaining a second release plan.
 
 ## FreeCAD mapping
 

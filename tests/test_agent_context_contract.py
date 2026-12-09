@@ -175,6 +175,17 @@ def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> No
     assert "MakeHuman provider supplies a posed, landmark-aware rigged target" in research
     assert "FreeCAD geometry provider accepts imported geometry as a surface" in research
     assert "clad-body" in research and "stomach_cm" in research
+    assert "## Product maturity and sequencing" in research
+    assert "## Release order" not in research
+    assert "## UI/UX model" in research
+    assert "UI style guide" in research
+    assert "Feature matrix" in research and "Roadmap" in research
+    assert "## Avatar-specific implementation decisions" in (
+        ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md"
+    ).read_text(encoding="utf-8")
+    assert "Avatar editor interaction pattern" not in (
+        ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md"
+    ).read_text(encoding="utf-8")
 
 
 def test_obsolete_repository_agent_state_and_activation_records_are_removed() -> None:

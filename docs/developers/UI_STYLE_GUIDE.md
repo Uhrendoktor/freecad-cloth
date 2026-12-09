@@ -51,17 +51,9 @@ The references are design inputs, not templates to copy wholesale. The useful pa
 7. **Reuse familiar controls.** Native labels, spin boxes, combo boxes, checkboxes, tables and checkable tool buttons are preferred over bespoke widgets. Introduce a specialized control only where it materially improves interaction, such as a 3D dragger.
 8. **Use one visual vocabulary.** Shared spacing, headings, status blocks, primary-action emphasis and disclosure behavior should feel consistent without forcing the whole FreeCAD application into a Cloth theme.
 
-## Avatar editor interaction pattern
+## Avatar-specific implementation decisions
 
-The avatar editor is the compact reference implementation for linked panel/viewport editing:
-
-- Keep every canonical measurement available as a labeled numeric field, arranged in a two-up grid at normal task-panel widths. Use the model's authoritative LIMITS for the field range.
-- Offer a continuous body-profile slider, named starting profiles, and direct percentage entry. A preset is a convenience, not a replacement for the continuous value or the individual anthropometric measurements.
-- Build viewport dimension handles from the fitted skeleton landmarks, not fixed fractions of total height. Circumference rings scale from the live measurement value; dashed X-ray guides preserve the hidden path while solid front segments depth-test against the mannequin. Use nested spherical 3D grips in a Coin annotation layer rather than square point sprites.
-- Keep the numeric field and viewport handle linked in both directions. Hovering a handle highlights its field, clicking it focuses and reveals the field, and focusing a field emphasizes the matching handle. Tooltips/hover labels carry the detailed explanation; labels remain visible on the controls themselves.
-- Pose Mode presents X, Y, and Z rotations together. Each axis ring has its own scoped transform branch, uses the conventional red/green/blue identity, and highlights the matching numeric control during drag or keyboard entry. Draw the skeleton as outlined capsule shafts and spherical joints in a Coin annotation layer: a dark outer stroke and brighter semantic core keep the rig visible against both dark mannequin surfaces and the viewport. Draw the selected bone last with stronger amber emphasis; keep the optional joint list as a selection fallback.
-
-These rules make the avatar editor denser without hiding its essential editing paths. Advanced provider/scene controls may be disclosed, but no supported measurement or precision rotation may be removed.
+Keep avatar shape/measurement and Pose Mode details in the [UI/UX review](UI_UX_REVIEW.md). This guide owns the reusable interaction patterns—linked panel/viewport controls, labeled precision fields, progressive disclosure and semantic feedback—not a second avatar-window specification.
 
 ## Layout and typography
 
