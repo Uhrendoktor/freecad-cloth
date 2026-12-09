@@ -188,6 +188,36 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
                 owner_name = "<module>"
             else:
                 owner_name = f"{type(owner).__name__} {owner.name}"
+            syntax_contexts = []
+            for candidate in ast.walk(tree):
+                if isinstance(candidate, ast.arg) and candidate.annotation is not None:
+                    if candidate.annotation.lineno == line_number and candidate.arg == subject:
+                        syntax_contexts.append("parameter annotation")
+                elif isinstance(candidate, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if (
+                        candidate.returns is not None
+                        and candidate.returns.lineno == line_number
+                        and subject == f"{candidate.name} return value"
+                    ):
+                        syntax_contexts.append("function return annotation")
+                elif isinstance(candidate, ast.AnnAssign):
+                    target = ast.unparse(candidate.target)
+                    if candidate.annotation.lineno == line_number and target == subject:
+                        syntax_contexts.append("annotated assignment or field")
+                    elif (
+                        candidate.value is not None
+                        and candidate.value.lineno == line_number
+                        and subject == f"{target} type alias"
+                    ):
+                        syntax_contexts.append("type alias value")
+                elif isinstance(candidate, ast.TypeAlias):
+                    if (
+                        candidate.value.lineno == line_number
+                        and ast.unparse(candidate.name) == subject
+                    ):
+                        syntax_contexts.append("PEP 695 type alias value")
+            if not syntax_contexts:
+                syntax_contexts.append("typing constructor or type-comment annotation")
             context = [
                 {"line": index + 1, "text": lines[index]}
                 for index in range(max(0, line_number - 3), min(len(lines), line_number + 2))
@@ -197,6 +227,7 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
                     "path": relative,
                     "line": line_number,
                     "syntactic_subject": subject,
+                    "syntactic_context": sorted(set(syntax_contexts)),
                     "owning_symbol": owner_name,
                     "source_context": context,
                     "diagnostic": diagnostic,
