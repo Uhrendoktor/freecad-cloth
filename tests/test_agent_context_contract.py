@@ -130,24 +130,16 @@ def test_path_specific_agent_instructions_are_narrow_and_scoped() -> None:
 
 
 def test_documentation_indexes_keep_one_ui_decision_source() -> None:
-    style = (ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md").read_text(
-        encoding="utf-8"
-    )
-    developer_index = (ROOT / "docs" / "developers" / "README.md").read_text(
-        encoding="utf-8"
-    )
+    style = (ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md").read_text(encoding="utf-8")
+    developer_index = (ROOT / "docs" / "developers" / "README.md").read_text(encoding="utf-8")
     assert "[UI/UX review](UI_UX_REVIEW.md)" in style
     assert "Feature-by-feature UX audit" not in style
     assert "[UI/UX review](UI_UX_REVIEW.md)" in developer_index
 
 
 def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None:
-    development = (ROOT / "docs" / "developers" / "DEVELOPMENT.md").read_text(
-        encoding="utf-8"
-    )
-    validation = (ROOT / "docs" / "developers" / "VALIDATION.md").read_text(
-        encoding="utf-8"
-    )
+    development = (ROOT / "docs" / "developers" / "DEVELOPMENT.md").read_text(encoding="utf-8")
+    validation = (ROOT / "docs" / "developers" / "VALIDATION.md").read_text(encoding="utf-8")
     for name in (
         "canonical-execution.yml",
         "commit-validation.yml",
@@ -160,9 +152,7 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
 
 
 def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> None:
-    agent_index = (ROOT / "docs" / "agents" / "README.md").read_text(
-        encoding="utf-8"
-    )
+    agent_index = (ROOT / "docs" / "agents" / "README.md").read_text(encoding="utf-8")
     research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(
         encoding="utf-8"
     )
@@ -209,14 +199,12 @@ def test_dead_screenshot_runner_and_stack_inspection_are_removed() -> None:
     assert "freecad_screenshot.py" not in sitecustomize
 
 
-
 def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
-    research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(
-        encoding="utf-8"
-    )
+    research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(encoding="utf-8")
     assert "non-persistent Coin3D subtree" in research
     assert "M:N/free relationships still require explicit Preview" in research
-    assert "geometry-only" in research
+    assert "FreeCAD geometry provider accepts imported geometry as a surface" in research
+    assert "does not import a source rig, skin weights, or animation" in research
     assert "stomach_cm" in research
     assert "Avatar Pose Mode UI research" not in research
     assert "Viewport gizmo visual system audit (2026-10-10)" not in research
