@@ -8,13 +8,11 @@ Every merge to `main` is also a visual-evidence release gate: the publisher rebu
 
 ## One canonical execution path
 
-There is one canonical workflow:
+There is one canonical execution engine:
 
 <code>.github/workflows/canonical-execution.yml</code>
 
-It covers the main non-GUI checks, real FreeCAD/Xvfb acceptance, garment visual generation, GUI interaction contracts, simulation ladders and visual publication.
-
-The wiki intentionally does not invent a second documentation-only workflow.
+The small `commit-validation.yml`, `main-publication.yml`, and `merge-validation.yml` entrypoints delegate to this reusable engine for pull-request feedback, main-branch documentation publication, and merge-queue validation. The engine owns non-GUI checks, real FreeCAD/Xvfb acceptance, GUI interaction contracts, simulation ladders, and evidence publication. The wiki does not introduce a separate documentation-only workflow.
 
 
 ## Review a change in order

@@ -128,6 +128,49 @@ def test_path_specific_agent_instructions_are_narrow_and_scoped() -> None:
     assert "AGENTS.md" not in workflows
 
 
+
+def test_documentation_indexes_keep_one_ui_decision_source() -> None:
+    style = (ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md").read_text(
+        encoding="utf-8"
+    )
+    developer_index = (ROOT / "docs" / "developers" / "README.md").read_text(
+        encoding="utf-8"
+    )
+    assert "[UI/UX review](UI_UX_REVIEW.md)" in style
+    assert "Feature-by-feature UX audit" not in style
+    assert "[UI/UX review](UI_UX_REVIEW.md)" in developer_index
+
+
+def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None:
+    development = (ROOT / "docs" / "developers" / "DEVELOPMENT.md").read_text(
+        encoding="utf-8"
+    )
+    validation = (ROOT / "docs" / "developers" / "VALIDATION.md").read_text(
+        encoding="utf-8"
+    )
+    for name in (
+        "canonical-execution.yml",
+        "commit-validation.yml",
+        "main-publication.yml",
+        "merge-validation.yml",
+    ):
+        assert name in development
+        assert name in validation
+    assert "There is exactly one workflow" not in development
+
+
+def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> None:
+    agent_index = (ROOT / "docs" / "agents" / "README.md").read_text(
+        encoding="utf-8"
+    )
+    research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(
+        encoding="utf-8"
+    )
+    assert "state-file hygiene" not in agent_index
+    assert "current-state records" not in research
+    assert "relevant GitHub issue or pull request" in research
+
+
 def test_obsolete_repository_agent_state_and_activation_records_are_removed() -> None:
     assert not (ROOT / "AGENT_STATUS.md").exists()
     assert not (ROOT / "TOOL_STATE.md").exists()

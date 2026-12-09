@@ -20,6 +20,6 @@ This section is for people changing, testing, reviewing, or maintaining the soft
 - [Backend evaluation](BACKEND_EVALUATION.md), [library evaluation](LIBRARY_EVALUATION.md), and [research notes](RESEARCH.md) describe technical choices and investigation.
 - [Roadmap](ROADMAP.md), [feature matrix](FEATURE_MATRIX.md), and [benchmark-driven improvements](BENCHMARK_DRIVEN_IMPROVEMENTS.md) record planning or historical analysis; they are not live repository status.
 - [CI configuration](CI_CONFIGURATION.md), [simulation review](SIMULATION_REVIEW.md), [visual validation](VALIDATION.md), and [scene understanding](SCENE_UNDERSTANDING_FOR_CLOTH.md) describe testing and review.
-- [UI style guide](UI_STYLE_GUIDE.md) covers interaction and presentation conventions.
+- [UI style guide](UI_STYLE_GUIDE.md) defines reusable interaction and presentation conventions; [UI/UX review](UI_UX_REVIEW.md) owns the window-by-window decisions and remaining host-application validation.
 
 The [FreeCAD user documentation](../users/README.md) is maintained separately. AI-specific guidance belongs in [Agent documentation](../agents/README.md); repository-wide agent instructions remain in the root [`AGENTS.md`](../../AGENTS.md).

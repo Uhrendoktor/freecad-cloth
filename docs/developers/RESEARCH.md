@@ -1,6 +1,6 @@
 # CLO-style research and feature model
 
-This document is a durable design-research summary, not a current implementation or release-status record. Verify implementation claims against the current branch and current-state records.
+This document is a durable design-research summary, not a current implementation or release-status record. Verify implementation claims against the current branch, the relevant GitHub issue or pull request, and exact-head checks.
 
 ## Product boundary
 
