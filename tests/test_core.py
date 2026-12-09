@@ -1,4 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
+import ast
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -123,10 +126,6 @@ if __name__ == "__main__":
 
 def test_temporary_full_tree_object_annotation_inventory_report() -> None:
     """Emit the frozen-main AST inventory without changing product source files."""
-    import ast
-    import json
-    import re
-
     from tools.check_documentation_contract import object_annotation_violations
 
     root = Path(__file__).resolve().parents[1]
@@ -277,6 +276,7 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
         "schema": "freecad-cloth.object-annotation-inventory",
         "schema_version": 1,
         "target_source_sha": source_sha,
+        "tracked_tree_enumeration_method": "rglob over the clean git-archive checkout",
         "reporting_harness_branch": "agent/issue-3010-full-tree-ast-report-2026-12-09",
         "reporting_harness_overlay": (
             "tests/test_core.py (test-only instrumentation; no product source changes)"
