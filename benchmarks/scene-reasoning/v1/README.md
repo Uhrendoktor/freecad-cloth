@@ -6,7 +6,7 @@ This is an offline, artifact-only benchmark seed. It compares three evidence con
 2. `scene_map_only`: the CAD-derived `layered-outfit-manifest.json` from that artifact.
 3. `combined`: the exact same six images plus the exact same manifest.
 
-The dataset currently contains **one matched triplet**, a metric-pass / visual-quality-reject counterexample. It is an additional diagnostic case, not a completed representative sample of the six required case families. The separate shoulder-seam divergence example is retained as supplementary evidence because its final manifest and FCStd are missing. All six required case families remain explicitly marked `not_seeded`; see `dataset.json`. The benchmark status is `seeded_partial_not_accepted`.
+The dataset currently contains **two matched triplets**: (1) a metric-pass / visual-quality-reject layered outfit, and (2) a technically passing two-panel tunic whose fit heuristic returns `review_required`. The tunic is an uncertain fit-review case, not a confirmed positive garment-fit result. Together these provide useful diagnostic coverage but do not complete the six required case families: five remain `not_seeded`, and the valid-drape/topology/seam/fit-measurement family is only `partial`; see `dataset.json`. The separate shoulder-seam divergence example remains supplementary because its final manifest and FCStd are missing. The benchmark status remains `seeded_partial_not_accepted`.
 
 ## Provenance
 
@@ -22,7 +22,30 @@ The scene map reports ten pattern pieces, sixteen semantic seams, two garment gr
 
 Supplementary case `layered-outfit-shoulder-seam-divergence` uses run #46917880782, artifact #15626856486, source `9ccafb9380878b3e598380a8fbac58d157397ded`, and ZIP SHA-256 `4c447d9a5b41eeef02870a7a26d580f0fd14d198acf0bf3e0be4c590b42929fc`. At step 60, shirt left/right shoulder seam gaps are 45.268 mm / 31.024 mm against a 12 mm limit. It is not a matched case because no final CAD manifest or FCStd exists; the dataset refuses to pretend otherwise.
 
-## Download and verify the matched artifact
+
+Matched case `two-panel-tunic-technical-pass-fit-review-required` uses the same source commit and run, but a separate GUI acceptance artifact:
+
+- Source commit: `529e3eb0390f0bafbad100d6e2dba61565488cd0`.
+- GitHub Actions run: [#47140833728](https://github.com/Uhrendoktor/freecad-cloth/actions/runs/47140833728), attempt 1.
+- Artifact ID: `15746165441`, name `tunic-visual-audit`.
+- Artifact ZIP SHA-256: `547bd7dbb0b374746d0fa577bba0cebbee0e1eb277d35180dc3feee7213eeb64`.
+- Scene report: `docs/images/generated/scene-understanding.json`, SHA-256 `551ddf90c918dd6b3297499ac59e6f02dce803afdeeac2aeb09ef5e0898345f2`.
+
+This structured CAD-derived report includes two valid 318-point PatternIR/draft boundaries, sixteen edge IDs, four named semantic seams, six orthographic draped images, panel world-space bounds, seam correspondence gaps and the fit-review measurements. The paired production profile completed 90/90 scene steps and 360/360 backend steps; all seven production gates passed. Maximum seam correspondence gap is 0.000129 mm and both panel meshes are finite, connected and have zero reported penetrating vertices.
+
+The fit-review heuristic nevertheless reports a 120.101 mm cloth-top overrun above a bounding-box-derived shoulder reference, greater than its 88.306 mm review threshold. The producer marks the case `review_required`; the report says the shoulder reference is not an anatomical landmark, no independent visual-fit adjudication was performed, and save/reload was not observed. It is therefore labelled technical pass / visual fit not assessed / verdict uncertain—not a positive fit claim.
+
+Download artifact `tunic-visual-audit` from run #47140833728 and verify it independently:
+
+```bash
+sha256sum tunic-visual-audit.zip
+unzip tunic-visual-audit.zip -d /tmp/tunic-case
+python tools/ci/scene_reasoning_benchmark.py verify-assets \
+  --case-id two-panel-tunic-technical-pass-fit-review-required \
+  --artifact-root /tmp/tunic-case
+```
+
+## Download and verify the layered-outfit artifact
 
 Download artifact `layered-outfit-acceptance` from run #47140833728, then:
 
@@ -67,8 +90,8 @@ Scoring reports stage/status/verdict accuracy, piece/edge/landmark localization 
 
 ## Current limitations
 
-- One matched triplet is a seed, not a comparative evaluation sample. No model response has been run; model version is `not_run`.
-- All six required case families are listed as missing. In particular there are no matched valid/invalid Sketcher pairs, wrong/reversed edge counterfactuals, transform/front-back counterfactuals, garment group contact-vs-clearance pairs, body-vs-inter-cloth failure pairs, or validated positive fit-measurement scenes.
+- Two matched triplets are a seed, not a comparative evaluation sample. No model response has been run; model version is `not_run`.
+- Five required case families are not seeded: valid/invalid Sketcher pairs, wrong/reversed edge counterfactuals, transform/front-back counterfactuals, garment-group contact-vs-clearance pairs, and body-vs-inter-cloth failure pairs. The sixth family is partial: the tunic case has valid topology/seams and a quantified fit-review warning, but not confirmed fit acceptance.
 - Image reordering, unfamiliar viewpoints and changed-world-relation counterfactuals are not yet seeded.
 - The supplementary shoulder-seam failure has images/logs but no complete CAD map; it is excluded from matched condition scoring.
 - No model capability claim or aggregate benchmark result is supported by this seed.
