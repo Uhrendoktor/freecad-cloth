@@ -121,7 +121,7 @@ if __name__ == "__main__":
 
 
 
-def test_temporary_full_tree_object_annotation_inventory_report():
+def test_temporary_full_tree_object_annotation_inventory_report() -> None:
     """Emit the frozen-main AST inventory without changing product source files."""
     import ast
     import json
@@ -201,7 +201,11 @@ def test_temporary_full_tree_object_annotation_inventory_report():
             )
         for node in ast.walk(tree):
             kind = None
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "object":
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "object"
+            ):
                 kind = "runtime object() constructor"
             elif (
                 isinstance(node, ast.Attribute)
@@ -233,7 +237,11 @@ def test_temporary_full_tree_object_annotation_inventory_report():
                         "line": line_number,
                         "kind": kind,
                         "owning_symbol": (
-                            f"{type(owner).__name__} {owner.name}" if owner is not None else "<module>"
+                            (
+                                f"{type(owner).__name__} {owner.name}"
+                                if owner is not None
+                                else "<module>"
+                            )
                         ),
                         "source_line": lines[line_number - 1],
                     }
