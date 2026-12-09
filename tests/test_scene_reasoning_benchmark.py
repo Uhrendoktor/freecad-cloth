@@ -31,6 +31,7 @@ def dataset() -> JsonObject:
 
 def test_frozen_dataset_satisfies_schema_and_condition_matching(dataset: JsonObject) -> None:
     assert validate_dataset(dataset) == ()
+    assert len(dataset["matched_cases"]) == 2
     case = dataset["matched_cases"][0]
     assert set(case["evidence_conditions"]) == set(CONDITIONS)
     assert case["provenance"]["model_version"] == "not_run"
@@ -184,3 +185,27 @@ def test_response_schema_rejects_missing_or_unsupported_fields(dataset: JsonObje
     errors = validate_response(response, dataset["answer_schema"])
     assert any("missing fields" in error for error in errors)
     assert any("outside the declared enum" in error for error in errors)
+
+
+def test_tunic_case_is_matched_but_remains_fit_review_required(dataset: JsonObject) -> None:
+    """Preserve valid technical evidence without converting a fit warning into a pass."""
+    case = next(
+        item for item in dataset["matched_cases"]
+        if item["case_id"] == "two-panel-tunic-technical-pass-fit-review-required"
+    )
+    assert set(case["evidence_conditions"]) == set(CONDITIONS)
+    truth = case["ground_truth"]
+    assert truth["technical_status"] == "pass"
+    assert truth["visual_quality_status"] == "not_assessed"
+    assert truth["verdict"] == "uncertain"
+    assert truth["first_failed_stage"] == "none"
+    assert truth["metrics"]["shoulder_overrun_mm"] > truth["metrics"]["shoulder_review_threshold_mm"]
+    assert truth["adjudication"]["fit_assessment_state"] == "review_required"
+    assert truth["adjudication"]["save_reload"] == "not_observed"
+
+
+def test_valid_drape_case_family_is_partial_not_complete(dataset: JsonObject) -> None:
+    """Do not count heuristic review-required geometry as confirmed positive fit."""
+    coverage = dataset["case_family_coverage"]["valid_drape_topology_seams_and_fit_measurements"]
+    assert coverage["status"] == "partial"
+    assert "review_required" in coverage["note"]
