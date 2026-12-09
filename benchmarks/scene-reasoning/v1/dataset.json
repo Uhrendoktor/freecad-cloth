@@ -84,8 +84,8 @@
       "note": "The seed has no body-penetration counterfactual paired with inter-cloth clearance failure."
     },
     "valid_drape_topology_seams_and_fit_measurements": {
-      "status": "not_seeded",
-      "note": "The technical drape/seam data pass, but calibrated fit measurements are absent and visual review rejects production-fit acceptance."
+      "status": "partial",
+      "note": "A matched two-panel tunic case now provides valid PatternIR/draft topology, four seam measurements and 90/360 production evidence, but its shoulder fit heuristic returns review_required; no independent visual-fit adjudication or save/reload was observed, so a confirmed positive fit case remains missing."
     }
   },
   "matched_cases": [
@@ -348,6 +348,236 @@
           "A visual reject does not imply a technical solver stage failed; first_failed_stage is none."
         ]
       }
+    },
+    {
+      "case_id": "two-panel-tunic-technical-pass-fit-review-required",
+      "family": "valid_drape_topology_seams_and_fit_measurements",
+      "matched_case": true,
+      "scene_id": "two-panel-tunic-source-529e3eb0",
+      "prompt_id": "cad-scene-diagnosis-v1",
+      "answer_schema_id": "scene-reasoning-answer-v1",
+      "description": "The canonical two-panel tunic completes 90 scene steps and 360 backend steps; native PatternIR/draft topology is valid, four semantic seams remain within 0.000129 mm correspondence gap and solver panel metrics are structurally plausible. A fit bounds heuristic flags the upper cloth extent 120.101 mm above its estimated shoulder level (threshold 88.306 mm), so the producer marks review_required. This is an uncertain fit-review case, not a confirmed positive garment-fit result.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "529e3eb0390f0bafbad100d6e2dba61565488cd0",
+        "workflow": "Commit validation",
+        "workflow_run_id": 47140833728,
+        "workflow_attempt": 1,
+        "artifact_name": "tunic-visual-audit",
+        "artifact_id": 15746165441,
+        "artifact_sha256": "547bd7dbb0b374746d0fa577bba0cebbee0e1eb277d35180dc3feee7213eeb64",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3",
+        "units": "mm",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "evidence_conditions": {
+        "images_only": {
+          "scene_id": "two-panel-tunic-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-front.png",
+              "kind": "image",
+              "sha256": "417db97f75840b2cacccbdd655a5660309165cf30581b945dc264942188bd16d",
+              "size_bytes": 148437
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-rear.png",
+              "kind": "image",
+              "sha256": "c5c74663d61e074b8e2b8ae49bf2648fea7d8689f79e79b4f1c3bea110487678",
+              "size_bytes": 149145
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-left.png",
+              "kind": "image",
+              "sha256": "046afbe3132f6394a66fefccd5125bf1e662d58a2255ca2b1f9022f99c9b0be6",
+              "size_bytes": 135880
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-right.png",
+              "kind": "image",
+              "sha256": "b3eebcd8efc0ad6f5230b10dc7d2ade9663c41857ad41d08e120482a1f0d198a",
+              "size_bytes": 136968
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-top.png",
+              "kind": "image",
+              "sha256": "8cff50725920ccb5071a304ee9c848a08c458743f9c276b812514df0206ec364",
+              "size_bytes": 131976
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-bottom.png",
+              "kind": "image",
+              "sha256": "0e73b9efe14a06610a061e3427d1675569407a3867125ef506cef091f9abefb3",
+              "size_bytes": 128997
+            }
+          ]
+        },
+        "scene_map_only": {
+          "scene_id": "two-panel-tunic-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "docs/images/generated/scene-understanding.json",
+              "kind": "scene_map",
+              "sha256": "551ddf90c918dd6b3297499ac59e6f02dce803afdeeac2aeb09ef5e0898345f2",
+              "size_bytes": 87958
+            }
+          ]
+        },
+        "combined": {
+          "scene_id": "two-panel-tunic-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-front.png",
+              "kind": "image",
+              "sha256": "417db97f75840b2cacccbdd655a5660309165cf30581b945dc264942188bd16d",
+              "size_bytes": 148437
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-rear.png",
+              "kind": "image",
+              "sha256": "c5c74663d61e074b8e2b8ae49bf2648fea7d8689f79e79b4f1c3bea110487678",
+              "size_bytes": 149145
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-left.png",
+              "kind": "image",
+              "sha256": "046afbe3132f6394a66fefccd5125bf1e662d58a2255ca2b1f9022f99c9b0be6",
+              "size_bytes": 135880
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-right.png",
+              "kind": "image",
+              "sha256": "b3eebcd8efc0ad6f5230b10dc7d2ade9663c41857ad41d08e120482a1f0d198a",
+              "size_bytes": 136968
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-top.png",
+              "kind": "image",
+              "sha256": "8cff50725920ccb5071a304ee9c848a08c458743f9c276b812514df0206ec364",
+              "size_bytes": 131976
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-bottom.png",
+              "kind": "image",
+              "sha256": "0e73b9efe14a06610a061e3427d1675569407a3867125ef506cef091f9abefb3",
+              "size_bytes": 128997
+            },
+            {
+              "path": "docs/images/generated/scene-understanding.json",
+              "kind": "scene_map",
+              "sha256": "551ddf90c918dd6b3297499ac59e6f02dce803afdeeac2aeb09ef5e0898345f2",
+              "size_bytes": 87958
+            }
+          ]
+        }
+      },
+      "ground_truth": {
+        "first_failed_stage": "none",
+        "technical_status": "pass",
+        "visual_quality_status": "not_assessed",
+        "verdict": "uncertain",
+        "piece_ids": [
+          "pattern-piece-1",
+          "pattern-piece-2"
+        ],
+        "edge_ids": [
+          "pattern-piece-1:edge:0",
+          "pattern-piece-1:edge:7",
+          "pattern-piece-1:edge:6",
+          "pattern-piece-1:edge:5",
+          "pattern-piece-1:edge:4",
+          "pattern-piece-1:edge:3",
+          "pattern-piece-1:edge:2",
+          "pattern-piece-1:edge:1",
+          "pattern-piece-2:edge:0",
+          "pattern-piece-2:edge:7",
+          "pattern-piece-2:edge:6",
+          "pattern-piece-2:edge:5",
+          "pattern-piece-2:edge:4",
+          "pattern-piece-2:edge:3",
+          "pattern-piece-2:edge:2",
+          "pattern-piece-2:edge:1"
+        ],
+        "landmark_ids": [],
+        "group_relations": {},
+        "coordinates_mm": {
+          "VisualTunicFront:panel_min_world": [
+            -322.52972412109375,
+            -40.55747604370117,
+            905.8385009765625
+          ],
+          "VisualTunicFront:panel_max_world": [
+            302.5091552734375,
+            220.61679077148438,
+            1467.601318359375
+          ],
+          "VisualTunicBack:panel_min_world": [
+            -322.52972412109375,
+            -141.06983947753906,
+            869.5887451171875
+          ],
+          "VisualTunicBack:panel_max_world": [
+            302.5091552734375,
+            51.51211929321289,
+            1467.601318359375
+          ],
+          "hem_reference_world": [
+            0,
+            0,
+            920
+          ],
+          "shoulder_reference_world": [
+            0,
+            0,
+            1347.5
+          ]
+        },
+        "metrics": {
+          "maximum_seam_correspondence_gap_mm": 0.000129,
+          "front_panel_target_vertex_clearance_mm": 5.086902429133848,
+          "back_panel_target_vertex_clearance_mm": 5.035401054989164,
+          "penetrating_vertex_count": 0,
+          "front_panel_connected_components": 1,
+          "back_panel_connected_components": 1,
+          "shoulder_overrun_mm": 120.101,
+          "shoulder_review_threshold_mm": 88.306,
+          "hem_overrun_mm": 50.411,
+          "hem_reference_z_mm": 920,
+          "shoulder_reference_z_mm": 1347.5,
+          "scene_steps_completed": 90,
+          "backend_steps_completed": 360,
+          "elapsed_production_ms": 294254.221
+        },
+        "cross_view_consistent": true,
+        "adjudication": {
+          "type": "machine_generated_CAD_scene_report_plus_production_gate_results",
+          "report_schema": "freecad-cloth.scene-understanding",
+          "result": "review_required",
+          "last_completed_stage": "drape",
+          "failed_stage": null,
+          "fit_assessment_state": "review_required",
+          "fit_method": "final panel world-space Z bounds compared with declared hem and bounding-box-derived shoulder reference",
+          "shoulder_reference_source": "avatar bounding-box heuristic, not an anatomical landmark",
+          "independent_visual_fit_review": "not_performed",
+          "save_reload": "not_observed",
+          "reason": "All seven production acceptance gates pass and native pattern/seam/mesh evidence is structurally plausible, but the fit heuristic reports the cloth top 120.101 mm above its shoulder reference, exceeding the 88.306 mm review threshold. The source report explicitly requires front/rear/left/right review before acceptance.",
+          "cross_view_consistency_source": "Six orthographic views are captured from the same frozen scene; camera-order/reordering robustness is not assessed."
+        },
+        "limitations": [
+          "This is not a confirmed positive fit case; fit review remains unresolved.",
+          "Shoulder reference is a mannequin bounding-box heuristic, not an anatomical landmark.",
+          "No save/reload evidence was observed in this run.",
+          "Non-penetration and seam coherence do not certify body coverage or attachment.",
+          "The report's scene map contains CAD-derived boundaries and simulation diagnostics, not a native scene file."
+        ]
+      }
     }
   ],
   "supplementary_cases": [
@@ -459,8 +689,9 @@
     "human_adjudication_required": true
   },
   "limitations": [
-    "Only one matched triplet is seeded, and it is an extra metric-pass/visual-reject diagnostic case rather than one of the six required positive/contrastive families.",
-    "The supplementary shoulder divergence case lacks a final scene map and is not included in the matched triplet.",
+    "Two matched triplets are seeded: one technical metric-pass / visual-quality-reject layered outfit, and one technically passing two-panel tunic whose heuristic fit review remains unresolved.",
+    "The supplementary shoulder divergence case lacks a final scene map and is not included in the matched triplets.",
+    "Five of the six required case families are not seeded; the valid-drape/topology/seam/fit-measurement family is only partial because the tunic case requires human fit review.",
     "No model response has been collected; model_version is not_run.",
     "No per-category comparative results or model-capability claim is available."
   ]
