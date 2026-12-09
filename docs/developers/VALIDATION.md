@@ -6,13 +6,9 @@ The project treats validation as both an engineering problem and a human-vision 
 
 Every merge to `main` is also a visual-evidence release gate: the publisher rebuilds the documented image set from the merge source and verifies provenance before the run succeeds.
 
-## One canonical execution path
+## Canonical execution path
 
-There is one canonical execution engine:
-
-<code>.github/workflows/canonical-execution.yml</code>
-
-The small `commit-validation.yml`, `main-publication.yml`, and `merge-validation.yml` entrypoints delegate to this reusable engine for pull-request feedback, main-branch documentation publication, and merge-queue validation. The engine owns non-GUI checks, real FreeCAD/Xvfb acceptance, GUI interaction contracts, simulation ladders, and evidence publication. The wiki does not introduce a separate documentation-only workflow.
+The reusable engine, entrypoints, runner routing and composite-action boundaries are defined in the [Development guide's CI contract](DEVELOPMENT.md#non-negotiable-ci-contract). All evidence in this document is produced by that path; do not add a separate documentation-only validation workflow.
 
 
 ## Review a change in order

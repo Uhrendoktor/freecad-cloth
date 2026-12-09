@@ -85,7 +85,7 @@ A passing utility script is not a substitute for public workbench acceptance.
 
 ## UI/UX contract
 
-Task panels follow **Context → Primary action → Secondary actions → Parameters → Recovery**.
+Reusable task-panel hierarchy and presentation conventions are in the [UI style guide](UI_STYLE_GUIDE.md); per-window behavior is in the [UI/UX review](UI_UX_REVIEW.md).
 
 Persistent state belongs in FreeCAD document objects/properties. Selection and previews are transient. Multi-step sewing stages selection before commit; `Enter` completes a stage, `Delete` undoes the latest stage, and `Esc` cancels. Invalid candidates must be visibly rejected.
 
@@ -119,11 +119,9 @@ Runtime rules:
 
 The critical path is normally dominated by the slowest visual/simulation job after the readiness/image prerequisites, followed by the publication job. Changes that reduce repeated image transfers, package installation, or unnecessary setup are preferred before more invasive parallelism changes.
 
-### Canonical CI structure
+### Composite action boundaries
 
-The repository intentionally has one event-driven workflow, `.github/workflows/canonical-execution.yml`. It coordinates jobs and acceptance dependencies; it does not own Docker lifecycle code.
-
-CI implementation is split into three reusable composite actions:
+The reusable engine and its entrypoints are described above. Three composite actions own narrowly scoped execution responsibilities:
 
 - `.github/actions/freecad-container/action.yml` owns the container boundary and common environment.
 - `.github/actions/freecad-test/action.yml` owns canonical checkout, bounded FreeCAD launch, optional preflight/validation, and evidence upload.
