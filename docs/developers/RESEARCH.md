@@ -158,7 +158,7 @@ The current direct-pick shortcut is for 1:1 seams. M:N/free relationships still 
 
 ### Avatar onboarding and provider semantics
 
-- The built-in MakeHuman provider supplies a posed, landmark-aware rigged target. The FreeCAD geometry provider accepts imported geometry as a surface; it does not import a source rig, skin weights, or animation. UI copy must not imply that arbitrary OBJ/FBX geometry becomes poseable.
+- The built-in MakeHuman provider supplies a posed, landmark-aware rigged target. The FreeCAD geometry provider is geometry-only: it accepts imported geometry as a surface, but does not import a source rig, skin weights, or animation. UI copy must not imply that arbitrary OBJ/FBX geometry becomes poseable.
 - A T-pose is useful for shoulder-span and garment-placement inspection. Existing Standing, Sewing and Sitting presets remain supported.
 - The tunic is the recommended human-scale learning journey; the blanket remains a deliberately simpler collision/pinning diagnostic.
 - The task-specific sewing, pose, fitting and simulation clips are separate acceptance fixtures, not one continuous session in a single saved tunic document. Documentation must keep that limitation explicit until an integrated fixture verifies persistent document, PatternPiece and Seam identity across the stages.
