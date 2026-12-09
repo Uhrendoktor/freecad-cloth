@@ -7,7 +7,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools.check_documentation_contract import object_annotation_violations
 from freecad_cloth.pattern import PatternCommands as _PatMod
 from freecad_cloth.pattern.PatternGeometry import (
     LineSegment,
@@ -18,6 +17,7 @@ from freecad_cloth.pattern.PatternGeometry import (
 from freecad_cloth.pattern.PatternModel import PatternPiece, Seam
 from freecad_cloth.sewing import SewingCommands as _SewMod
 from freecad_cloth.simulation import SimulationCommands as _SimMod
+from tools.check_documentation_contract import object_annotation_violations
 
 
 def test_pattern_piece_validation():
