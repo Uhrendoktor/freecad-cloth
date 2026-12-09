@@ -269,3 +269,22 @@ def test_validation_uses_the_canonical_release_gate_checklist() -> None:
     assert "## Required gates" in release_gates
     assert "## Visual evidence rule" in release_gates
     assert "[Simulation review](SIMULATION_REVIEW.md)" in validation
+
+
+
+def test_dependency_policy_has_one_version_source_per_tool_class() -> None:
+    policy = (ROOT / "docs" / "developers" / "DEPENDENCY_MANAGEMENT.md").read_text(
+        encoding="utf-8"
+    )
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    precommit = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    assert "Do not maintain a second version matrix here." in policy
+    assert "`pyproject.toml`" in policy
+    assert "`.pre-commit-config.yaml`" in policy
+    assert "`.github/workflows/`" in policy
+    assert "Current maintained toolchain pins" not in policy
+    assert "0.0.112" not in policy and "0.0.91" not in policy
+    assert "ruff==0.17.6" in pyproject
+    assert "crosshair-tool==0.0.114" in pyproject
+    assert "ty==0.0.109" in pyproject
+    assert "rev: v0.17.2" in precommit
