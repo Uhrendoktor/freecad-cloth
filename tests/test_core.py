@@ -278,7 +278,9 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
         "schema_version": 1,
         "target_source_sha": source_sha,
         "reporting_harness_branch": "agent/issue-3010-full-tree-ast-report-2026-12-09",
-        "reporting_harness_overlay": "tests/test_core.py (test-only instrumentation; no product source changes)",
+        "reporting_harness_overlay": (
+            "tests/test_core.py (test-only instrumentation; no product source changes)"
+        ),
         "tracked_python_source_and_stub_file_count": len(paths),
         "annotation_finding_count": len(findings),
         "parse_error_count": len(parse_errors),
