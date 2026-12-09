@@ -238,3 +238,18 @@ def test_library_evaluation_delegates_numeric_contracts_to_math_validation() -> 
     assert "do not introduce ordinary stdlib dataclasses" in math_validation
     assert "scipy.spatial.cKDTree" in math_validation
     assert "CrossHair" in math_validation
+
+
+
+def test_validation_uses_the_canonical_release_gate_checklist() -> None:
+    validation = (ROOT / "docs" / "developers" / "VALIDATION.md").read_text(
+        encoding="utf-8"
+    )
+    release_gates = (ROOT / "docs" / "developers" / "RELEASE_GATES.md").read_text(
+        encoding="utf-8"
+    )
+    assert "[Release gates](RELEASE_GATES.md)" in validation
+    assert "A release should be considered visually auditable when:" not in validation
+    assert "## Required gates" in release_gates
+    assert "## Visual evidence rule" in release_gates
+    assert "[Simulation review](SIMULATION_REVIEW.md)" in validation
