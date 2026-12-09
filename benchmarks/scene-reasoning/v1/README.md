@@ -86,7 +86,7 @@ python tools/ci/scene_reasoning_benchmark.py score \
   --response /tmp/response.json --output /tmp/score.json
 ```
 
-Scoring reports stage/status/verdict accuracy, piece/edge/landmark localization precision/recall/F1, group-relation accuracy, coordinate RMSE in mm, metric RMSE, cross-view consistency, unsupported-claim rate, and false-pass/false-fail flags. It is deterministic and offline.
+Scoring reports stage/status/verdict accuracy, piece/edge/landmark localization precision/recall/F1, group-relation accuracy and key coverage, coordinate/metric key coverage (including missing and unexpected keys), complete-map coordinate RMSE in mm and metric RMSE, matched-key diagnostic RMSE for incomplete maps, cross-view consistency, unsupported-claim rate, and false-pass/false-fail flags. Incomplete coordinate or metric maps do not receive a complete-map RMSE. It is deterministic and offline.
 
 ## Current limitations
 

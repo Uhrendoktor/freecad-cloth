@@ -169,8 +169,49 @@ def test_exact_case_response_scores_per_category(dataset: JsonObject) -> None:
     assert result["entity_localization"]["piece_ids"]["f1"] == 1.0
     assert result["coordinate_rmse_mm"] == 0.0
     assert result["group_relation_accuracy"] == 1.0
+    assert result["coordinate_key_coverage"]["f1"] == 1.0
+    assert result["metric_key_coverage"]["f1"] == 1.0
+    assert result["group_relation_key_coverage"]["f1"] == 1.0
     assert result["verdict_exact"] is True
     assert result["false_pass"] is False
+
+
+def test_response_score_penalizes_missing_and_unexpected_mapping_keys(dataset: JsonObject) -> None:
+    """Do not let partial geometry or metric maps receive complete-response scores."""
+    truth = dataset["matched_cases"][0]["ground_truth"]
+    response: JsonObject = {
+        "group_relations": truth["group_relations"],
+        "coordinates_mm": truth["coordinates_mm"],
+        "metrics": truth["metrics"],
+    }
+    assert isinstance(response["group_relations"], dict)
+    assert isinstance(response["coordinates_mm"], dict)
+    assert isinstance(response["metrics"], dict)
+    response["group_relations"].pop("shirt|body")
+    response["group_relations"]["unexpected|body"] = "no_penetration"
+    response["coordinates_mm"].pop("shoulder_left")
+    response["coordinates_mm"]["unexpected_landmark"] = [0.0, 0.0, 0.0]
+    response["metrics"].pop("maximum_seam_gap_mm")
+    response["metrics"]["unexpected_metric"] = 0.0
+
+    result = score_response(truth, response)
+    relation_coverage = result["group_relation_key_coverage"]
+    coordinate_coverage = result["coordinate_key_coverage"]
+    metric_coverage = result["metric_key_coverage"]
+    assert isinstance(relation_coverage, dict)
+    assert isinstance(coordinate_coverage, dict)
+    assert isinstance(metric_coverage, dict)
+    assert result["group_relation_accuracy"] == pytest.approx(0.5)
+    assert relation_coverage["missing_keys"] == ["shirt|body"]
+    assert relation_coverage["unexpected_keys"] == ["unexpected|body"]
+    assert coordinate_coverage["missing_keys"] == ["shoulder_left"]
+    assert coordinate_coverage["unexpected_keys"] == ["unexpected_landmark"]
+    assert result["coordinate_rmse_mm"] is None
+    assert result["coordinate_matched_rmse_mm"] == 0.0
+    assert metric_coverage["missing_keys"] == ["maximum_seam_gap_mm"]
+    assert metric_coverage["unexpected_keys"] == ["unexpected_metric"]
+    assert result["metric_rmse"] is None
+    assert result["metric_matched_rmse"] == 0.0
 
 
 def test_metric_pass_visual_reject_is_not_a_false_pass(dataset: JsonObject) -> None:

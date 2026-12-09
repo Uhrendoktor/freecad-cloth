@@ -539,6 +539,42 @@ def _set_scores(expected: Sequence[str], actual: Sequence[str]) -> dict[str, flo
     return {"precision": precision, "recall": recall, "f1": f1}
 
 
+def _mapping_key_scores(
+    expected: Mapping[str, JsonValue], actual: Mapping[str, JsonValue]
+) -> JsonObject:
+    """Report key coverage, including missing and unexpected response entries.
+
+    Args:
+        expected: Ground-truth mapping whose keys must be represented.
+        actual: Response mapping being evaluated against the ground truth.
+
+    Returns:
+        Expected/actual key counts, missing and unexpected keys, and precision/recall/F1.
+    """
+    expected_keys, actual_keys = set(expected), set(actual)
+    matched_count = len(expected_keys & actual_keys)
+    if not expected_keys and not actual_keys:
+        precision = recall = f1 = 1.0
+    else:
+        precision = matched_count / len(actual_keys) if actual_keys else 0.0
+        recall = matched_count / len(expected_keys) if expected_keys else 0.0
+        f1 = (
+            2 * precision * recall / (precision + recall)
+            if precision + recall
+            else 0.0
+        )
+    return {
+        "expected_count": len(expected_keys),
+        "actual_count": len(actual_keys),
+        "matched_count": matched_count,
+        "missing_keys": sorted(expected_keys - actual_keys),
+        "unexpected_keys": sorted(actual_keys - expected_keys),
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+    }
+
+
 def score_response(
     ground_truth: Mapping[str, JsonValue], response: Mapping[str, JsonValue]
 ) -> JsonObject:
@@ -556,19 +592,34 @@ def score_response(
         for field in ("piece_ids", "edge_ids", "landmark_ids")
     }
 
-    expected_relations = ground_truth.get("group_relations", {})
-    actual_relations = response.get("group_relations", {})
-    relation_keys = set(expected_relations)
+    expected_relations_value = ground_truth.get("group_relations", {})
+    actual_relations_value = response.get("group_relations", {})
+    expected_relations = (
+        expected_relations_value if isinstance(expected_relations_value, dict) else {}
+    )
+    actual_relations = actual_relations_value if isinstance(actual_relations_value, dict) else {}
+    relation_key_coverage = _mapping_key_scores(expected_relations, actual_relations)
+    relation_keys = set(expected_relations) | set(actual_relations)
     relation_correct = sum(
-        actual_relations.get(key) == value for key, value in expected_relations.items()
+        key in expected_relations
+        and key in actual_relations
+        and actual_relations[key] == expected_relations[key]
+        for key in relation_keys
     )
     group_relation_accuracy = relation_correct / len(relation_keys) if relation_keys else 1.0
 
-    expected_coordinates = ground_truth.get("coordinates_mm", {})
-    actual_coordinates = response.get("coordinates_mm", {})
+    expected_coordinates_value = ground_truth.get("coordinates_mm", {})
+    actual_coordinates_value = response.get("coordinates_mm", {})
+    expected_coordinates = (
+        expected_coordinates_value if isinstance(expected_coordinates_value, dict) else {}
+    )
+    actual_coordinates = (
+        actual_coordinates_value if isinstance(actual_coordinates_value, dict) else {}
+    )
+    coordinate_key_coverage = _mapping_key_scores(expected_coordinates, actual_coordinates)
     coordinate_errors: dict[str, float] = {}
     for name, expected in expected_coordinates.items():
-        actual = actual_coordinates.get(name) if isinstance(actual_coordinates, Mapping) else None
+        actual = actual_coordinates.get(name)
         if (
             isinstance(expected, Sequence)
             and not isinstance(expected, (str, bytes))
@@ -577,39 +628,53 @@ def score_response(
             and not isinstance(actual, (str, bytes))
             and len(actual) == 3
             and all(
-                isinstance(value, (int, float)) and math.isfinite(value)
+                isinstance(value, (int, float)) and math.isfinite(float(value))
                 for value in (*expected, *actual)
             )
         ):
             coordinate_errors[name] = math.sqrt(
                 sum((float(a) - float(e)) ** 2 for a, e in zip(actual, expected, strict=True))
             )
-    coordinate_rmse = (
+    coordinate_matched_rmse = (
         math.sqrt(
             sum(error * error for error in coordinate_errors.values()) / len(coordinate_errors)
         )
         if coordinate_errors
         else None
     )
+    coordinate_complete = (
+        set(expected_coordinates) == set(actual_coordinates)
+        and len(coordinate_errors) == len(expected_coordinates)
+    )
+    coordinate_rmse = coordinate_matched_rmse if coordinate_complete else None
 
-    expected_metrics = ground_truth.get("metrics", {})
-    actual_metrics = response.get("metrics", {})
+    expected_metrics_value = ground_truth.get("metrics", {})
+    actual_metrics_value = response.get("metrics", {})
+    expected_metrics = (
+        expected_metrics_value if isinstance(expected_metrics_value, dict) else {}
+    )
+    actual_metrics = actual_metrics_value if isinstance(actual_metrics_value, dict) else {}
+    metric_key_coverage = _mapping_key_scores(expected_metrics, actual_metrics)
     metric_errors: dict[str, float] = {}
-    if isinstance(expected_metrics, Mapping) and isinstance(actual_metrics, Mapping):
-        for name, expected in expected_metrics.items():
-            actual = actual_metrics.get(name)
-            if (
-                isinstance(expected, (int, float))
-                and isinstance(actual, (int, float))
-                and math.isfinite(float(expected))
-                and math.isfinite(float(actual))
-            ):
-                metric_errors[name] = float(actual) - float(expected)
-    metric_rmse = (
+    for name, expected in expected_metrics.items():
+        actual = actual_metrics.get(name)
+        if (
+            isinstance(expected, (int, float))
+            and isinstance(actual, (int, float))
+            and math.isfinite(float(expected))
+            and math.isfinite(float(actual))
+        ):
+            metric_errors[name] = float(actual) - float(expected)
+    metric_matched_rmse = (
         math.sqrt(sum(error * error for error in metric_errors.values()) / len(metric_errors))
         if metric_errors
         else None
     )
+    metric_complete = (
+        set(expected_metrics) == set(actual_metrics)
+        and len(metric_errors) == len(expected_metrics)
+    )
+    metric_rmse = metric_matched_rmse if metric_complete else None
 
     claims = response.get("claims", [])
     unsupported = response.get("unsupported_claims", [])
@@ -631,9 +696,14 @@ def score_response(
         "false_fail": expected_verdict == "accept" and actual_verdict == "reject",
         "entity_localization": set_scores,
         "group_relation_accuracy": group_relation_accuracy,
+        "group_relation_key_coverage": relation_key_coverage,
+        "coordinate_key_coverage": coordinate_key_coverage,
         "coordinate_errors_mm": coordinate_errors,
+        "coordinate_matched_rmse_mm": coordinate_matched_rmse,
         "coordinate_rmse_mm": coordinate_rmse,
+        "metric_key_coverage": metric_key_coverage,
         "metric_errors": metric_errors,
+        "metric_matched_rmse": metric_matched_rmse,
         "metric_rmse": metric_rmse,
         "cross_view_consistent_exact": response.get("cross_view_consistent")
         == ground_truth.get("cross_view_consistent"),
