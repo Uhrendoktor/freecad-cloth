@@ -126,22 +126,15 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
     import ast
     import json
     import re
-    import subprocess
 
     from tools.check_documentation_contract import object_annotation_violations
 
     root = Path(__file__).resolve().parents[1]
     source_sha = "6927205dd1119c6a80ee39227e9e439a7d83355a"
-    tracked = subprocess.run(
-        ["git", "ls-files", "-z"],
-        cwd=root,
-        check=True,
-        capture_output=True,
-    ).stdout
     paths = sorted(
-        value.decode("utf-8")
-        for value in tracked.split(b"\0")
-        if value.endswith((b".py", b".pyi"))
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.is_file() and path.suffix in {".py", ".pyi"}
     )
     findings = []
     parse_errors = []
@@ -284,9 +277,8 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
         "schema": "freecad-cloth.object-annotation-inventory",
         "schema_version": 1,
         "target_source_sha": source_sha,
-        "reporting_head_sha": subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
-        ).stdout.strip(),
+        "reporting_harness_branch": "agent/issue-3010-full-tree-ast-report-2026-12-09",
+        "reporting_harness_overlay": "tests/test_core.py (test-only instrumentation; no product source changes)",
         "tracked_python_source_and_stub_file_count": len(paths),
         "annotation_finding_count": len(findings),
         "parse_error_count": len(parse_errors),
