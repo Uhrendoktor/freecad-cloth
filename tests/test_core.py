@@ -163,7 +163,10 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
             if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
         ]
         for diagnostic in object_annotation_violations(source, relative):
-            match = re.match(r"^(.+?):(\d+): (.+?): generic object type annotations are prohibited;", diagnostic)
+            match = re.match(
+                r"^(.+?):(\\d+): (.+?): generic object type annotations are prohibited;",
+                diagnostic,
+            )
             if match is None:
                 findings.append(
                     {"path": relative, "line": None, "subject": None, "diagnostic": diagnostic}
