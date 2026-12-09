@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.check_documentation_contract import object_annotation_violations
 from freecad_cloth.pattern import PatternCommands as _PatMod
 from freecad_cloth.pattern.PatternGeometry import (
     LineSegment,
@@ -126,8 +127,6 @@ if __name__ == "__main__":
 
 def test_temporary_full_tree_object_annotation_inventory_report() -> None:
     """Emit the frozen-main AST inventory without changing product source files."""
-    from tools.check_documentation_contract import object_annotation_violations
-
     root = Path(__file__).resolve().parents[1]
     source_sha = "6927205dd1119c6a80ee39227e9e439a7d83355a"
     paths = sorted(
