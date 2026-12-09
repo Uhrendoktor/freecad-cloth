@@ -147,4 +147,3 @@ def test_dead_screenshot_runner_and_stack_inspection_are_removed() -> None:
     assert "freecad_screenshot.py" not in pattern_commands
     assert "inspect.stack" not in sitecustomize
     assert "freecad_screenshot.py" not in sitecustomize
-
