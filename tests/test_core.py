@@ -153,7 +153,7 @@ def test_temporary_full_tree_object_annotation_inventory_report(
             )
             with urllib.request.urlopen(url, timeout=30) as response:
                 frozen_bytes = response.read()
-            blob_header = f"blob {len(frozen_bytes)}\\0".encode("utf-8")
+            blob_header = f"blob {len(frozen_bytes)}\0".encode("utf-8")
             actual_blob_sha = hashlib.sha1(blob_header + frozen_bytes).hexdigest()
             assert actual_blob_sha == frozen_test_core_blob_sha, (
                 "frozen tests/test_core.py blob changed: "
