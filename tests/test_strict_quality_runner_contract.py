@@ -180,6 +180,7 @@ def test_quality_command_inventory_includes_every_strict_gate() -> None:
         "tests/test_changed_python_types.py",
         "tests/test_command_runner.py",
         "tests/test_documentation_contract.py",
+        "tests/test_agent_context_contract.py",
         "tests/test_explicit_any_annotations.py",
         "tests/test_garment_document_contract.py",
         "tests/test_no_source_rewriting.py",
