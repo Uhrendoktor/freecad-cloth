@@ -173,9 +173,7 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
 
 def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> None:
     agent_index = (ROOT / "docs" / "agents" / "README.md").read_text(encoding="utf-8")
-    research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(
-        encoding="utf-8"
-    )
+    research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(encoding="utf-8")
     assert "state-file hygiene" not in agent_index
     assert "current-state records" not in research
     assert "relevant GitHub issue or pull request" in research
