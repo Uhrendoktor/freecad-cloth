@@ -46,11 +46,10 @@ Native Sketcher geometry
 
 ## Dependency direction
 
-The architecture should read in one direction:
-
-<strong>FreeCAD UI / commands → document adapters → semantic garment model → DrapeTarget / simulation inputs → PBD runtime → diagnostics</strong>
-
-The solver does not define garment semantics. The GUI does not define persistence. Generated images do not define product truth.
+Package-level dependency direction and layer ownership are defined in
+[Architecture](ARCHITECTURE.md). The data-model rules are narrower: the solver does not define
+garment semantics, the GUI does not define persistence, and generated images do not define
+product truth.
 
 ## Why this matters
 
@@ -86,14 +85,6 @@ PositionBasedDynamics is the production physics runtime.
 
 <code>freecad_cloth.simulation.ClothSolver</code> is an input/model assembly layer, not a second user-selectable solver. It must not become a competing integration or time-integration engine.
 
-## Package map
+## Code ownership
 
-| Area | Main code |
-| --- | --- |
-| Pattern | <code>freecad_cloth/pattern/</code> |
-| Sewing | <code>freecad_cloth/sewing/</code> |
-| Avatar/fitting | <code>freecad_cloth/avatar/</code> |
-| Simulation | <code>freecad_cloth/simulation/</code> |
-| Shared diagnostics / document adapters | <code>freecad_cloth/common/</code> and <code>freecad_cloth/shared/</code> |
-
-For the full engineering contract, see [Architecture](ARCHITECTURE.md) and [Project structure](PROJECT_STRUCTURE.md).
+For the canonical package map and module ownership, see [Architecture](ARCHITECTURE.md). Concrete canonical filenames and FreeCAD loader layouts are documented in [Project structure](PROJECT_STRUCTURE.md).

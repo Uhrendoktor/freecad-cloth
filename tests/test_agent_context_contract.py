@@ -189,3 +189,23 @@ def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
     assert "stomach_cm" in research
     assert "Avatar Pose Mode UI research" not in research
     assert "Viewport gizmo visual system audit (2026-10-10)" not in research
+
+def test_package_map_and_dependency_direction_have_one_canonical_source() -> None:
+    architecture = (ROOT / "docs" / "developers" / "ARCHITECTURE.md").read_text(
+        encoding="utf-8"
+    )
+    project = (ROOT / "docs" / "developers" / "PROJECT_STRUCTURE.md").read_text(
+        encoding="utf-8"
+    )
+    data_model = (ROOT / "docs" / "developers" / "DATA_MODEL.md").read_text(
+        encoding="utf-8"
+    )
+    assert "## Package boundaries" in architecture
+    assert "## Dependency direction" in architecture
+    assert "freecad_cloth/" in architecture
+    assert "[Architecture](ARCHITECTURE.md)" in project
+    assert "## Canonical implementation modules" in project
+    assert "## Loader layouts" in project
+    assert "| Area | Main code |" not in data_model
+    assert "## Package map" not in data_model
+    assert "[Architecture](ARCHITECTURE.md)" in data_model
