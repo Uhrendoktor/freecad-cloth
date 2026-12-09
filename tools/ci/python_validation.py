@@ -160,6 +160,7 @@ GROUPS = {
         "tests/test_explicit_any_annotations.py",
         "tests/test_pydantic_models_policy.py",
         "tests/test_strict_quality_runner_contract.py",
+        "tests/test_scene_reasoning_benchmark.py",
     ),
 }
 
