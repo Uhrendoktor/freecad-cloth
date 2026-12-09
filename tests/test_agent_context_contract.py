@@ -232,15 +232,9 @@ def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
 
 
 def test_package_map_and_dependency_direction_have_one_canonical_source() -> None:
-    architecture = (ROOT / "docs" / "developers" / "ARCHITECTURE.md").read_text(
-        encoding="utf-8"
-    )
-    project = (ROOT / "docs" / "developers" / "PROJECT_STRUCTURE.md").read_text(
-        encoding="utf-8"
-    )
-    data_model = (ROOT / "docs" / "developers" / "DATA_MODEL.md").read_text(
-        encoding="utf-8"
-    )
+    architecture = (ROOT / "docs" / "developers" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    project = (ROOT / "docs" / "developers" / "PROJECT_STRUCTURE.md").read_text(encoding="utf-8")
+    data_model = (ROOT / "docs" / "developers" / "DATA_MODEL.md").read_text(encoding="utf-8")
     assert "## Package boundaries" in architecture
     assert "## Dependency direction" in architecture
     assert "freecad_cloth/" in architecture
@@ -253,9 +247,7 @@ def test_package_map_and_dependency_direction_have_one_canonical_source() -> Non
 
 
 def test_library_evaluation_delegates_numeric_contracts_to_math_validation() -> None:
-    library = (ROOT / "docs" / "developers" / "LIBRARY_EVALUATION.md").read_text(
-        encoding="utf-8"
-    )
+    library = (ROOT / "docs" / "developers" / "LIBRARY_EVALUATION.md").read_text(encoding="utf-8")
     math_validation = (ROOT / "docs" / "developers" / "MATH_VALIDATION.md").read_text(
         encoding="utf-8"
     )
@@ -270,12 +262,8 @@ def test_library_evaluation_delegates_numeric_contracts_to_math_validation() -> 
 
 
 def test_validation_uses_the_canonical_release_gate_checklist() -> None:
-    validation = (ROOT / "docs" / "developers" / "VALIDATION.md").read_text(
-        encoding="utf-8"
-    )
-    release_gates = (ROOT / "docs" / "developers" / "RELEASE_GATES.md").read_text(
-        encoding="utf-8"
-    )
+    validation = (ROOT / "docs" / "developers" / "VALIDATION.md").read_text(encoding="utf-8")
+    release_gates = (ROOT / "docs" / "developers" / "RELEASE_GATES.md").read_text(encoding="utf-8")
     assert "[Release gates](RELEASE_GATES.md)" in validation
     assert "A release should be considered visually auditable when:" not in validation
     assert "## Required gates" in release_gates
