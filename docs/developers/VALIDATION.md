@@ -6,15 +6,9 @@ The project treats validation as both an engineering problem and a human-vision 
 
 Every merge to `main` is also a visual-evidence release gate: the publisher rebuilds the documented image set from the merge source and verifies provenance before the run succeeds.
 
-## One canonical execution path
+## Canonical execution path
 
-There is one canonical workflow:
-
-<code>.github/workflows/canonical-execution.yml</code>
-
-It covers the main non-GUI checks, real FreeCAD/Xvfb acceptance, garment visual generation, GUI interaction contracts, simulation ladders and visual publication.
-
-The wiki intentionally does not invent a second documentation-only workflow.
+The reusable engine, entrypoints, runner routing and composite-action boundaries are defined in the [Development guide's CI contract](DEVELOPMENT.md#non-negotiable-ci-contract). All evidence in this document is produced by that path; do not add a separate documentation-only validation workflow.
 
 
 ## Review a change in order
@@ -70,19 +64,9 @@ The simple collision ladder is progressive. Review stops at the first failing ru
 
 The final garment review also requires multiple side views because visual plausibility from one angle is not sufficient.
 
-## Release gates
+## Release gate reference
 
-A release should be considered visually auditable when:
-
-- current evidence exists for each major user-facing workflow;
-- the evidence corresponds to current code;
-- generated images are not stale leftovers from an older UI;
-- simulation motion contains real state progression;
-- final garments are inspected from six sides;
-- diagnostics operate on valid/current state;
-- known capability boundaries are written down.
-
-See [Release gates](RELEASE_GATES.md) and [Simulation review](SIMULATION_REVIEW.md).
+Repository-wide completion criteria, required engineering/visual evidence, and feature-boundary statements are maintained in [Release gates](RELEASE_GATES.md). This page explains how to inspect visual and automated evidence; simulation-specific human review is defined in [Simulation review](SIMULATION_REVIEW.md).
 
 ## Why this wiki exists
 

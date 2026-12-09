@@ -20,8 +20,8 @@ For non-trivial agent work, use the seven-field prompt contract in the root `AGE
 
 Keep prompts bounded, omit historical conversations and large logs, and give links or identifiers so the agent can inspect only the relevant evidence.
 
-## Agent state
+## Task state and evidence
 
-Keep `AGENT_STATUS.md` and `TOOL_STATE.md` compact. They are current-state summaries, not historical experiment logs.
+Keep task progress, decisions, diagnostics, and review evidence in the governing GitHub issue or pull request. Do not add permanent agent status files or activity histories to the repository. Verify every status claim against the exact branch commit and its checks.
 
 The human development environment, CI gates, and contribution procedures are described in the [developer guide](../developers/DEVELOPMENT.md).

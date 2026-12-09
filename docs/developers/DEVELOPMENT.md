@@ -1,6 +1,6 @@
 # Development guide
 
-This guide covers human development and validation workflows. AI-agent execution, task-prompt, and state-file guidance lives in [Agent workflow guidelines](../agents/WORKFLOW_GUIDELINES.md); the root [`AGENTS.md`](../../AGENTS.md) remains authoritative.
+This guide covers human development and validation workflows. AI-agent execution and task-prompt guidance lives in [Agent workflow guidelines](../agents/WORKFLOW_GUIDELINES.md); the root [AGENTS.md](../../AGENTS.md) remains authoritative. Durable task progress and review evidence belong in the governing GitHub issue or pull request, not in repository status files.
 
 ## Python runtime baseline
 
@@ -49,7 +49,7 @@ Every module in `freecad_cloth/` and `tools/` has a module docstring. Public dom
 
 ## Non-negotiable CI contract
 
-There is exactly one workflow: `.github/workflows/canonical-execution.yml`.
+There is one reusable workflow engine: `.github/workflows/canonical-execution.yml`. Three thin entrypoints delegate to it: `commit-validation.yml` for pull-request/scheduled/manual validation, `main-publication.yml` for main-branch documentation publication, and `merge-validation.yml` for merge-queue validation. Keep trigger routing in those wrappers and job definitions in the shared engine; do not add a parallel validation engine.
 
 ### Runner routing
 
@@ -85,7 +85,7 @@ A passing utility script is not a substitute for public workbench acceptance.
 
 ## UI/UX contract
 
-Task panels follow **Context → Primary action → Secondary actions → Parameters → Recovery**.
+Reusable task-panel hierarchy and presentation conventions are in the [UI style guide](UI_STYLE_GUIDE.md); per-window behavior is in the [UI/UX review](UI_UX_REVIEW.md).
 
 Persistent state belongs in FreeCAD document objects/properties. Selection and previews are transient. Multi-step sewing stages selection before commit; `Enter` completes a stage, `Delete` undoes the latest stage, and `Esc` cancels. Invalid candidates must be visibly rejected.
 
@@ -101,7 +101,7 @@ Simulation presents target validity before Run/Step. `Run` is primary, `Step` is
 
 ## Simulation review evidence
 
-Simulation changes are governed by [SIMULATION_REVIEW.md](SIMULATION_REVIEW.md) and the current coordination ledger named in `AGENT_STATUS.md`. Actual rendered screenshots are the primary human-review evidence; logs, metrics and artifact archives are secondary.
+Simulation changes are governed by [SIMULATION_REVIEW.md](SIMULATION_REVIEW.md) and the governing GitHub issue or pull request. Actual rendered screenshots are the primary human-review evidence; logs, metrics and artifact archives are secondary.
 
 A simulation change is not considered visually reviewed until a human records what the rendered geometry does and the screenshots correspond to the exact commit under discussion. Fork PRs do not receive write credentials for evidence publication; contributors must attach the rendered evidence manually in the governing PR/issue.
 ## CI runtime and performance
@@ -119,11 +119,9 @@ Runtime rules:
 
 The critical path is normally dominated by the slowest visual/simulation job after the readiness/image prerequisites, followed by the publication job. Changes that reduce repeated image transfers, package installation, or unnecessary setup are preferred before more invasive parallelism changes.
 
-### Canonical CI structure
+### Composite action boundaries
 
-The repository intentionally has one event-driven workflow, `.github/workflows/canonical-execution.yml`. It coordinates jobs and acceptance dependencies; it does not own Docker lifecycle code.
-
-CI implementation is split into three reusable composite actions:
+The reusable engine and its entrypoints are described above. Three composite actions own narrowly scoped execution responsibilities:
 
 - `.github/actions/freecad-container/action.yml` owns the container boundary and common environment.
 - `.github/actions/freecad-test/action.yml` owns canonical checkout, bounded FreeCAD launch, optional preflight/validation, and evidence upload.

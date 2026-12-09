@@ -4,7 +4,7 @@ This section contains material specific to AI-agent workflows or agent-produced 
 
 ## Authoritative instructions
 
-- [Agent workflow guidelines](WORKFLOW_GUIDELINES.md) — current-state-first execution, bounded task prompts, review discipline, and state-file hygiene.
+- [Agent workflow guidelines](WORKFLOW_GUIDELINES.md) — current-state-first execution, bounded task prompts, review discipline, and GitHub-owned task-state handling.
 
 - [Repository-wide agent contract](../../AGENTS.md) — primary instructions, source-of-truth precedence, task scope, and verification.
 - [Copilot instructions](../../.github/copilot-instructions.md) — repository guidance for GitHub Copilot.

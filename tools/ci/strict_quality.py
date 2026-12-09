@@ -279,6 +279,7 @@ def quality_commands(python: Path, tracked_files: tuple[str, ...]) -> tuple[Qual
                 "tests/test_changed_python_types.py",
                 "tests/test_command_runner.py",
                 "tests/test_documentation_contract.py",
+                "tests/test_agent_context_contract.py",
                 "tests/test_explicit_any_annotations.py",
                 "tests/test_garment_document_contract.py",
                 "tests/test_no_source_rewriting.py",
