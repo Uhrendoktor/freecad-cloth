@@ -88,6 +88,15 @@ def test_historical_planning_docs_do_not_present_closed_issues_as_active_work() 
         encoding="utf-8"
     )
     assert "not an implementation checklist" in feature_matrix
+
+    assert "# Feature capability matrix" in feature_matrix
+    assert "[UI style guide](UI_STYLE_GUIDE.md)" in feature_matrix
+    assert "[UI/UX review](UI_UX_REVIEW.md)" in feature_matrix
+    assert "[Architecture](ARCHITECTURE.md)" in feature_matrix
+    assert "[Roadmap](ROADMAP.md)" in feature_matrix
+    assert "## UI/UX principles" not in feature_matrix
+    assert "## Conceptual maturity sequencing" not in feature_matrix
+    assert "### Prototype" not in feature_matrix
     assert "Those issues are closed" in library
     assert "not a live task list" in benchmark
 
