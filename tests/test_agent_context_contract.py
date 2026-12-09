@@ -148,7 +148,6 @@ def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> No
     assert "[UI style guide](UI_STYLE_GUIDE.md)" in research
     assert "[UI/UX review](UI_UX_REVIEW.md)" in research
     assert "MakeHuman provider supplies a posed, landmark-aware rigged target" in research
-    assert "FreeCAD geometry provider accepts imported geometry as a surface" in research
     assert "clad-body" in research and "stomach_cm" in research
     assert "## Product maturity and sequencing" in research
     assert "## Release order" not in research
@@ -185,7 +184,7 @@ def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
     research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(encoding="utf-8")
     assert "non-persistent Coin3D subtree" in research
     assert "M:N/free relationships still require explicit Preview" in research
-    assert "FreeCAD geometry provider accepts imported geometry as a surface" in research
+    assert "geometry-only: it accepts imported geometry as a surface" in research
     assert "does not import a source rig, skin weights, or animation" in research
     assert "stomach_cm" in research
     assert "Avatar Pose Mode UI research" not in research
