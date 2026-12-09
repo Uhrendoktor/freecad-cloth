@@ -87,7 +87,7 @@ def test_historical_planning_docs_do_not_present_closed_issues_as_active_work() 
     benchmark = (ROOT / "docs" / "developers" / "BENCHMARK_DRIVEN_IMPROVEMENTS.md").read_text(
         encoding="utf-8"
     )
-    assert "not an implementation checklist" in feature_matrix
+    assert "not a live implementation-status record" in feature_matrix
 
     assert "# Feature capability matrix" in feature_matrix
     assert "[UI style guide](UI_STYLE_GUIDE.md)" in feature_matrix
@@ -160,10 +160,7 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
         "merge-validation.yml",
     ):
         assert name in development
-    assert (
-        "[Development guide's CI contract](DEVELOPMENT.md#non-negotiable-ci-contract)"
-        in validation
-    )
+    assert "[Development guide's CI contract](DEVELOPMENT.md#non-negotiable-ci-contract)" in validation
     assert "commit-validation.yml" not in validation
     assert "one reusable workflow engine" in development
     assert "one event-driven workflow" not in development
