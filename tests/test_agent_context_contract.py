@@ -189,6 +189,10 @@ def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
     assert "stomach_cm" in research
     assert "Avatar Pose Mode UI research" not in research
     assert "Viewport gizmo visual system audit (2026-10-10)" not in research
+    assert "HM08 base OBJ exposes its visible body vertices at indices `0..13379`" in research
+    assert "drops faces that reference helper vertices" in research
+    assert "height-normalized only" in research
+    assert not (ROOT / "docs" / "developers" / "avatar_geometry.md").exists()
 
 def test_package_map_and_dependency_direction_have_one_canonical_source() -> None:
     architecture = (ROOT / "docs" / "developers" / "ARCHITECTURE.md").read_text(

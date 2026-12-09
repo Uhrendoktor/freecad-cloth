@@ -163,6 +163,10 @@ The current direct-pick shortcut is for 1:1 seams. M:N/free relationships still 
 - The tunic is the recommended human-scale learning journey; the blanket remains a deliberately simpler collision/pinning diagnostic.
 - The task-specific sewing, pose, fitting and simulation clips are separate acceptance fixtures, not one continuous session in a single saved tunic document. Documentation must keep that limitation explicit until an integrated fixture verifies persistent document, PatternPiece and Seam identity across the stages.
 
+### HM08 source-geometry boundary
+
+The pinned MakeHuman HM08 base OBJ exposes its visible body vertices at indices `0..13379`; helper geometry follows that range. The provider retains exactly the canonical body vertex range and drops faces that reference helper vertices. The range is taken from MPFB2 HM08 mesh metadata. The default mannequin is height-normalized only; body measurements and pose are subsequent transforms.
+
 The detailed UI rationale and dated competitor references were consolidated into the two canonical UI documents above. This file remains focused on product-level garment workflow research, geometry/solver boundaries and distinctive implementation findings.
 
 ## Parametric mannequin shape editor
