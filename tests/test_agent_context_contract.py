@@ -209,3 +209,20 @@ def test_package_map_and_dependency_direction_have_one_canonical_source() -> Non
     assert "| Area | Main code |" not in data_model
     assert "## Package map" not in data_model
     assert "[Architecture](ARCHITECTURE.md)" in data_model
+
+
+def test_library_evaluation_delegates_numeric_contracts_to_math_validation() -> None:
+    library = (ROOT / "docs" / "developers" / "LIBRARY_EVALUATION.md").read_text(
+        encoding="utf-8"
+    )
+    math_validation = (ROOT / "docs" / "developers" / "MATH_VALIDATION.md").read_text(
+        encoding="utf-8"
+    )
+    assert "[Math validation](MATH_VALIDATION.md)" in library
+    assert "Numerical validation and complexity audit" not in library
+    assert "Implemented geometry-library accelerations" not in library
+    assert "tools/ci/check_pydantic_models.py" in math_validation
+    assert "FREECAD_SERIALIZATION_EXCEPTIONS" in math_validation
+    assert "do not introduce ordinary stdlib dataclasses" in math_validation
+    assert "scipy.spatial.cKDTree" in math_validation
+    assert "CrossHair" in math_validation
