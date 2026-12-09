@@ -42,7 +42,10 @@ def test_prompt_hash_is_exact_utf8_digest(dataset: JsonObject) -> None:
 
 
 def test_condition_payload_uses_same_prompt_and_answer_schema(dataset: JsonObject) -> None:
-    payloads = [build_condition_payload(dataset, "layered-outfit-metric-pass-visual-reject", name) for name in CONDITIONS]
+    payloads = [
+        build_condition_payload(dataset, "layered-outfit-metric-pass-visual-reject", name)
+        for name in CONDITIONS
+    ]
     assert {payload["prompt_sha256"] for payload in payloads} == {dataset["prompt_sha256"]}
     assert {payload["answer_schema_id"] for payload in payloads} == {dataset["answer_schema"]["id"]}
     assert [payload["condition"] for payload in payloads] == list(CONDITIONS)
@@ -50,16 +53,27 @@ def test_condition_payload_uses_same_prompt_and_answer_schema(dataset: JsonObjec
 
 def test_combined_condition_reuses_exact_isolated_assets(dataset: JsonObject) -> None:
     case = dataset["matched_cases"][0]
-    images = {(asset["path"], asset["sha256"]) for asset in case["evidence_conditions"]["images_only"]["assets"]}
-    scene_map = {(asset["path"], asset["sha256"]) for asset in case["evidence_conditions"]["scene_map_only"]["assets"]}
-    combined = {(asset["path"], asset["sha256"]) for asset in case["evidence_conditions"]["combined"]["assets"]}
+    images = {
+        (asset["path"], asset["sha256"])
+        for asset in case["evidence_conditions"]["images_only"]["assets"]
+    }
+    scene_map = {
+        (asset["path"], asset["sha256"])
+        for asset in case["evidence_conditions"]["scene_map_only"]["assets"]
+    }
+    combined = {
+        (asset["path"], asset["sha256"])
+        for asset in case["evidence_conditions"]["combined"]["assets"]
+    }
     assert images | scene_map == combined
 
 
 def test_incomplete_matched_case_is_rejected(dataset: JsonObject) -> None:
     broken = copy.deepcopy(dataset)
     del broken["matched_cases"][0]["evidence_conditions"]["scene_map_only"]
-    assert any("exactly the three evidence conditions" in error for error in validate_dataset(broken))
+    assert any(
+        "exactly the three evidence conditions" in error for error in validate_dataset(broken)
+    )
 
 
 def test_changed_prompt_without_updated_hash_is_rejected(dataset: JsonObject) -> None:
@@ -80,7 +94,9 @@ def test_unseeded_case_families_are_reported_not_hidden(dataset: JsonObject) -> 
     assert dataset["benchmark_status"] == "seeded_partial_not_accepted"
 
 
-def test_asset_hash_verification_detects_missing_and_corrupt_files(dataset: JsonObject, tmp_path: Path) -> None:
+def test_asset_hash_verification_detects_missing_and_corrupt_files(
+    dataset: JsonObject, tmp_path: Path
+) -> None:
     case = dataset["matched_cases"][0]
     asset = case["evidence_conditions"]["scene_map_only"]["assets"][0]
     missing = verify_case_assets(dataset, case["case_id"], tmp_path)
@@ -92,7 +108,9 @@ def test_asset_hash_verification_detects_missing_and_corrupt_files(dataset: Json
     assert any("SHA-256 mismatch" in error for error in corrupt)
 
 
-def test_asset_hash_verification_accepts_exact_extracted_file(dataset: JsonObject, tmp_path: Path) -> None:
+def test_asset_hash_verification_accepts_exact_extracted_file(
+    dataset: JsonObject, tmp_path: Path
+) -> None:
     broken = copy.deepcopy(dataset)
     case = broken["matched_cases"][0]
     image_bytes = b"frozen-image-fixture"
@@ -126,11 +144,22 @@ def test_artifact_archive_hash_verification(tmp_path: Path) -> None:
 def test_exact_case_response_scores_per_category(dataset: JsonObject) -> None:
     ground_truth = dataset["matched_cases"][0]["ground_truth"]
     response = {
-        **{key: ground_truth[key] for key in (
-            "first_failed_stage", "technical_status", "visual_quality_status", "verdict",
-            "piece_ids", "edge_ids", "landmark_ids", "group_relations", "coordinates_mm",
-            "metrics", "cross_view_consistent",
-        )},
+        **{
+            key: ground_truth[key]
+            for key in (
+                "first_failed_stage",
+                "technical_status",
+                "visual_quality_status",
+                "verdict",
+                "piece_ids",
+                "edge_ids",
+                "landmark_ids",
+                "group_relations",
+                "coordinates_mm",
+                "metrics",
+                "cross_view_consistent",
+            )
+        },
         "claims": ["seams are within tolerance"],
         "unsupported_claims": [],
         "rationale": "The response exactly matches the frozen adjudication.",
@@ -171,7 +200,9 @@ def test_false_fail_and_coordinate_error_are_reported(dataset: JsonObject) -> No
 
 def test_unknown_condition_and_case_are_rejected(dataset: JsonObject) -> None:
     with pytest.raises(ValueError, match="unknown evidence condition"):
-        build_condition_payload(dataset, "layered-outfit-metric-pass-visual-reject", "scene-map-plus-images")
+        build_condition_payload(
+            dataset, "layered-outfit-metric-pass-visual-reject", "scene-map-plus-images"
+        )
     with pytest.raises(ValueError, match="unknown matched case"):
         build_condition_payload(dataset, "missing-case", "combined")
 
@@ -199,13 +230,18 @@ def test_tunic_case_is_matched_but_remains_fit_review_required(dataset: JsonObje
     assert truth["visual_quality_status"] == "not_assessed"
     assert truth["verdict"] == "uncertain"
     assert truth["first_failed_stage"] == "none"
-    assert truth["metrics"]["shoulder_overrun_mm"] > truth["metrics"]["shoulder_review_threshold_mm"]
+    assert (
+        truth["metrics"]["shoulder_overrun_mm"]
+        > truth["metrics"]["shoulder_review_threshold_mm"]
+    )
     assert truth["adjudication"]["fit_assessment_state"] == "review_required"
     assert truth["adjudication"]["save_reload"] == "not_observed"
 
 
 def test_valid_drape_case_family_is_partial_not_complete(dataset: JsonObject) -> None:
     """Do not count heuristic review-required geometry as confirmed positive fit."""
-    coverage = dataset["case_family_coverage"]["valid_drape_topology_seams_and_fit_measurements"]
+    coverage = dataset["case_family_coverage"][
+        "valid_drape_topology_seams_and_fit_measurements"
+    ]
     assert coverage["status"] == "partial"
     assert "review_required" in coverage["note"]
