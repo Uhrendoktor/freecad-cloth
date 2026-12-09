@@ -80,7 +80,9 @@ def test_packaging_metadata_has_explicit_authority_split() -> None:
 
 
 def test_historical_planning_docs_do_not_present_closed_issues_as_active_work() -> None:
-    feature_matrix = (ROOT / "docs" / "developers" / "FEATURE_MATRIX.md").read_text(encoding="utf-8")
+    feature_matrix = (ROOT / "docs" / "developers" / "FEATURE_MATRIX.md").read_text(
+        encoding="utf-8"
+    )
     library = (ROOT / "docs" / "developers" / "LIBRARY_EVALUATION.md").read_text(encoding="utf-8")
     benchmark = (ROOT / "docs" / "developers" / "BENCHMARK_DRIVEN_IMPROVEMENTS.md").read_text(
         encoding="utf-8"
