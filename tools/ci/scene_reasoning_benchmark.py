@@ -663,9 +663,9 @@ def score_response(
         if metric_errors
         else None
     )
-    metric_complete = set(expected_metrics) == set(actual_metrics) and len(
-        metric_errors
-    ) == len(expected_metrics)
+    metric_complete = set(expected_metrics) == set(actual_metrics) and len(metric_errors) == len(
+        expected_metrics
+    )
     metric_rmse = metric_matched_rmse if metric_complete else None
 
     claims = response.get("claims", [])
