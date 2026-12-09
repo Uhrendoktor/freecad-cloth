@@ -133,7 +133,10 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
         "merge-validation.yml",
     ):
         assert name in development
-    assert "[Development guide's CI contract](DEVELOPMENT.md#non-negotiable-ci-contract)" in validation
+    assert (
+        "[Development guide's CI contract](DEVELOPMENT.md#non-negotiable-ci-contract)"
+        in validation
+    )
     assert "commit-validation.yml" not in validation
     assert "one reusable workflow engine" in development
     assert "one event-driven workflow" not in development
