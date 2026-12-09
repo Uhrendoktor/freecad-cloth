@@ -371,3 +371,22 @@ def test_tool_inventory_has_unique_descriptions_and_existing_paths() -> None:
             condition="**Goal:**" in description and "**Why useful:**" in description,
             message=f"{inventory_path.name} has incomplete description for {relative_path}",
         )
+    required_support_helpers = {
+        "tools/ci/check_changed_python_types.py",
+        "tools/ci/check_docker_workspace_transfer.py",
+        "tools/ci/check_explicit_any_annotations.py",
+        "tools/ci/compare_pbd_openmp_team_reuse.py",
+        "tools/ci/find_validated_visual_run.py",
+        "tools/ci/guarded_rebase_conflict_entrypoint.sh",
+        "tools/ci/pbd_constraint_group_profile.py",
+        "tools/ci/repository_paths.py",
+        "tools/ci/resolve_guarded_rebase_conflicts.sh",
+        "tools/ci/run_strict_quality.sh",
+        "tools/ci/run_ui_targeted_tests.sh",
+        "tools/ci/strict_quality.py",
+        "tools/ci/validate_layered_outfit.py",
+    }
+    _require(
+        condition=required_support_helpers.issubset(set(listed_paths)),
+        message=f"{inventory_path.name} omits a maintained CI support helper",
+    )

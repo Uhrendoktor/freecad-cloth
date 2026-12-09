@@ -37,3 +37,19 @@ This inventory lists the maintained tools, CI programs, AST rules, and tool-owne
 - `tools/crosshair_contracts.py` — **Goal:** Expose pure production functions for symbolic contract checking. **Why useful:** Finds edge cases beyond example-based tests while keeping symbolic execution bounded.
 - `tools/merge_workbench_benchmark.py` — **Goal:** Merge workbench benchmark into one canonical result. **Why useful:** Prevents parallel workflow outputs from diverging or being interpreted inconsistently.
 - `tools/plot_workbench_benchmark.py` — **Goal:** Plot workbench benchmark from saved benchmark data. **Why useful:** Makes performance trends reviewable without rerunning the workload or editing results manually.
+
+## Supporting CI helpers
+
+- `tools/ci/check_changed_python_types.py` — **Goal:** Compare changed Python annotations with the merge-base baseline. **Why useful:** Stops new missing-annotation and generic-object debt from entering changed code.
+- `tools/ci/check_docker_workspace_transfer.py` — **Goal:** Probe Docker workspace copy-in/copy-out on local runners. **Why useful:** Detects runner/container mount regressions before validation work is lost.
+- `tools/ci/check_explicit_any_annotations.py` — **Goal:** Find explicit Any references across Python type syntax. **Why useful:** Catches aliases, forward references and type comments that function-annotation lint does not cover.
+- `tools/ci/compare_pbd_openmp_team_reuse.py` — **Goal:** Compare matched production profiles for the opt-in PBD team-reuse experiment. **Why useful:** Validates equivalence, physical gates and timing before an optimization claim is accepted.
+- `tools/ci/find_validated_visual_run.py` — **Goal:** Find full-validation evidence for the exact main publication tree. **Why useful:** Prevents documentation publication from using stale artifacts from a different source tree.
+- `tools/ci/guarded_rebase_conflict_entrypoint.sh` — **Goal:** Resolve one fingerprinted historical rebase conflict at the workflow boundary. **Why useful:** Keeps the guarded resolver narrow and fails closed on unexpected conflict sets.
+- `tools/ci/pbd_constraint_group_profile.py` — **Goal:** Summarize native PBD constraint-group sizes without changing solver state. **Why useful:** Provides reproducible topology evidence for the OpenMP experiment and scheduling decisions.
+- `tools/ci/repository_paths.py` — **Goal:** Bootstrap the repository root for standalone CI script imports. **Why useful:** Prevents individual scripts from duplicating fragile sys.path setup.
+- `tools/ci/resolve_guarded_rebase_conflicts.sh` — **Goal:** Resolve only explicitly fingerprinted guarded-rebase conflicts. **Why useful:** Preserves current-main work and rejects unrecognized conflict shapes rather than guessing.
+- `tools/ci/run_strict_quality.sh` — **Goal:** Run strict quality checks inside the pinned FreeCAD image using an exact-head Git bundle. **Why useful:** Keeps developer checks consistent and avoids broken linked-worktree metadata in Docker.
+- `tools/ci/run_ui_targeted_tests.sh` — **Goal:** Run the bounded UI regression module set in the pinned container. **Why useful:** Provides focused UI feedback without running solver and full GUI acceptance suites.
+- `tools/ci/strict_quality.py` — **Goal:** Define and execute the canonical strict-quality command inventory. **Why useful:** Centralizes pinned formatting, lint, type, architecture and policy checks.
+- `tools/ci/validate_layered_outfit.py` — **Goal:** Validate layered-outfit scene, geometry and contact evidence independently. **Why useful:** Prevents malformed or visually unsupported multi-piece artifacts from being treated as production acceptance.
