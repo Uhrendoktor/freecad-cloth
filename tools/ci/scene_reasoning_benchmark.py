@@ -558,11 +558,7 @@ def _mapping_key_scores(
     else:
         precision = matched_count / len(actual_keys) if actual_keys else 0.0
         recall = matched_count / len(expected_keys) if expected_keys else 0.0
-        f1 = (
-            2 * precision * recall / (precision + recall)
-            if precision + recall
-            else 0.0
-        )
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     return {
         "expected_count": len(expected_keys),
         "actual_count": len(actual_keys),
@@ -642,17 +638,14 @@ def score_response(
         if coordinate_errors
         else None
     )
-    coordinate_complete = (
-        set(expected_coordinates) == set(actual_coordinates)
-        and len(coordinate_errors) == len(expected_coordinates)
-    )
+    coordinate_complete = set(expected_coordinates) == set(actual_coordinates) and len(
+        coordinate_errors
+    ) == len(expected_coordinates)
     coordinate_rmse = coordinate_matched_rmse if coordinate_complete else None
 
     expected_metrics_value = ground_truth.get("metrics", {})
     actual_metrics_value = response.get("metrics", {})
-    expected_metrics = (
-        expected_metrics_value if isinstance(expected_metrics_value, dict) else {}
-    )
+    expected_metrics = expected_metrics_value if isinstance(expected_metrics_value, dict) else {}
     actual_metrics = actual_metrics_value if isinstance(actual_metrics_value, dict) else {}
     metric_key_coverage = _mapping_key_scores(expected_metrics, actual_metrics)
     metric_errors: dict[str, float] = {}
@@ -670,10 +663,9 @@ def score_response(
         if metric_errors
         else None
     )
-    metric_complete = (
-        set(expected_metrics) == set(actual_metrics)
-        and len(metric_errors) == len(expected_metrics)
-    )
+    metric_complete = set(expected_metrics) == set(actual_metrics) and len(
+        metric_errors
+    ) == len(expected_metrics)
     metric_rmse = metric_matched_rmse if metric_complete else None
 
     claims = response.get("claims", [])
