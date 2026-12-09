@@ -180,9 +180,9 @@ def test_response_score_penalizes_missing_and_unexpected_mapping_keys(dataset: J
     """Do not let partial geometry or metric maps receive complete-response scores."""
     truth = dataset["matched_cases"][0]["ground_truth"]
     response: JsonObject = {
-        "group_relations": truth["group_relations"],
-        "coordinates_mm": truth["coordinates_mm"],
-        "metrics": truth["metrics"],
+        "group_relations": copy.deepcopy(truth["group_relations"]),
+        "coordinates_mm": copy.deepcopy(truth["coordinates_mm"]),
+        "metrics": copy.deepcopy(truth["metrics"]),
     }
     assert isinstance(response["group_relations"], dict)
     assert isinstance(response["coordinates_mm"], dict)
