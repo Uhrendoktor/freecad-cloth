@@ -115,6 +115,11 @@ def test_path_specific_agent_instructions_are_narrow_and_scoped() -> None:
         assert len(text.splitlines()) <= 16
     assert "AGENTS.md" not in simulation
     assert "AGENTS.md" not in workflows
+    assert "single reusable execution engine" in workflows
+    assert "commit-validation.yml" in workflows
+    assert "main-publication.yml" in workflows
+    assert "merge-validation.yml" in workflows
+    assert "only event-driven workflow" not in workflows
 
 def test_documentation_indexes_keep_one_ui_decision_source() -> None:
     style = (ROOT / "docs" / "developers" / "UI_STYLE_GUIDE.md").read_text(encoding="utf-8")
