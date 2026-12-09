@@ -221,7 +221,8 @@ def test_response_schema_rejects_missing_or_unsupported_fields(dataset: JsonObje
 def test_tunic_case_is_matched_but_remains_fit_review_required(dataset: JsonObject) -> None:
     """Preserve valid technical evidence without converting a fit warning into a pass."""
     case = next(
-        item for item in dataset["matched_cases"]
+        item
+        for item in dataset["matched_cases"]
         if item["case_id"] == "two-panel-tunic-technical-pass-fit-review-required"
     )
     assert set(case["evidence_conditions"]) == set(CONDITIONS)
@@ -231,8 +232,7 @@ def test_tunic_case_is_matched_but_remains_fit_review_required(dataset: JsonObje
     assert truth["verdict"] == "uncertain"
     assert truth["first_failed_stage"] == "none"
     assert (
-        truth["metrics"]["shoulder_overrun_mm"]
-        > truth["metrics"]["shoulder_review_threshold_mm"]
+        truth["metrics"]["shoulder_overrun_mm"] > truth["metrics"]["shoulder_review_threshold_mm"]
     )
     assert truth["adjudication"]["fit_assessment_state"] == "review_required"
     assert truth["adjudication"]["save_reload"] == "not_observed"
@@ -240,8 +240,6 @@ def test_tunic_case_is_matched_but_remains_fit_review_required(dataset: JsonObje
 
 def test_valid_drape_case_family_is_partial_not_complete(dataset: JsonObject) -> None:
     """Do not count heuristic review-required geometry as confirmed positive fit."""
-    coverage = dataset["case_family_coverage"][
-        "valid_drape_topology_seams_and_fit_measurements"
-    ]
+    coverage = dataset["case_family_coverage"]["valid_drape_topology_seams_and_fit_measurements"]
     assert coverage["status"] == "partial"
     assert "review_required" in coverage["note"]
