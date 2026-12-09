@@ -164,7 +164,7 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
         ]
         for diagnostic in object_annotation_violations(source, relative):
             match = re.match(
-                r"^(.+?):(\\d+): (.+?): generic object type annotations are prohibited;",
+                r"^(.+?):(\d+): (.+?): generic object type annotations are prohibited;",
                 diagnostic,
             )
             if match is None:
@@ -265,7 +265,7 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
     }
     output = root / "artifacts" / "object-annotation-inventory.json"
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print("FULL_TREE_OBJECT_ANNOTATION_INVENTORY_BEGIN")
     print(json.dumps(report, indent=2, sort_keys=True))
     print("FULL_TREE_OBJECT_ANNOTATION_INVENTORY_END")
