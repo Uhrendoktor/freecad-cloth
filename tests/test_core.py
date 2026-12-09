@@ -144,9 +144,7 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
         try:
             tree = ast.parse(source, filename=relative, type_comments=True)
         except SyntaxError as exc:
-            parse_errors.append(
-                {"path": relative, "line": exc.lineno or 1, "message": str(exc)}
-            )
+            parse_errors.append({"path": relative, "line": exc.lineno or 1, "message": str(exc)})
             continue
         symbols = [
             node
@@ -175,10 +173,7 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
                 key=lambda node: getattr(node, "end_lineno", node.lineno) - node.lineno,
                 default=None,
             )
-            if owner is None:
-                owner_name = "<module>"
-            else:
-                owner_name = f"{type(owner).__name__} {owner.name}"
+            owner_name = "<module>" if owner is None else f"{type(owner).__name__} {owner.name}"
             syntax_contexts = []
             for candidate in ast.walk(tree):
                 if isinstance(candidate, ast.arg) and candidate.annotation is not None:
@@ -201,12 +196,11 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
                         and subject == f"{target} type alias"
                     ):
                         syntax_contexts.append("type alias value")
-                elif isinstance(candidate, ast.TypeAlias):
-                    if (
-                        candidate.value.lineno == line_number
-                        and ast.unparse(candidate.name) == subject
-                    ):
-                        syntax_contexts.append("PEP 695 type alias value")
+                elif isinstance(candidate, ast.TypeAlias) and (
+                    candidate.value.lineno == line_number
+                    and ast.unparse(candidate.name) == subject
+                ):
+                    syntax_contexts.append("PEP 695 type alias value")
             if not syntax_contexts:
                 syntax_contexts.append("typing constructor or type-comment annotation")
             context = [
@@ -262,11 +256,9 @@ def test_temporary_full_tree_object_annotation_inventory_report() -> None:
                         "line": line_number,
                         "kind": kind,
                         "owning_symbol": (
-                            (
-                                f"{type(owner).__name__} {owner.name}"
-                                if owner is not None
-                                else "<module>"
-                            )
+                            f"{type(owner).__name__} {owner.name}"
+                            if owner is not None
+                            else "<module>"
                         ),
                         "source_line": lines[line_number - 1],
                     }
