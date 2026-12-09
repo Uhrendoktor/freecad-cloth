@@ -52,4 +52,4 @@ Do not pull a visible CLO feature forward merely because it exists in CLO. Stabi
 
 The P0 release-closeout was completed in September 2026 at a specific merged-main state. Its detailed run IDs, artifact hashes, screenshot dimensions and historical PR references are intentionally not repeated here.
 
-Those historical artifacts remain useful evidence when reconstructing that release event, but they are not current repository state. For current state use `AGENT_STATUS.md`, `TOOL_STATE.md`, and the exact current branch/commit.
+Those historical artifacts remain useful evidence when reconstructing that release event, but they are not current repository state. For current state, verify the exact branch and commit together with the relevant GitHub issue or pull request.

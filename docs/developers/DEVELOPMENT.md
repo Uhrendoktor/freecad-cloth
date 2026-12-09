@@ -1,6 +1,6 @@
 # Development guide
 
-This guide covers human development and validation workflows. AI-agent execution, task-prompt, and state-file guidance lives in [Agent workflow guidelines](../agents/WORKFLOW_GUIDELINES.md); the root [`AGENTS.md`](../../AGENTS.md) remains authoritative.
+This guide covers human development and validation workflows. AI-agent execution and task-prompt guidance lives in [Agent workflow guidelines](../agents/WORKFLOW_GUIDELINES.md); the root [AGENTS.md](../../AGENTS.md) remains authoritative. Durable task progress and review evidence belong in the governing GitHub issue or pull request, not in repository status files.
 
 ## Python runtime baseline
 
@@ -101,7 +101,7 @@ Simulation presents target validity before Run/Step. `Run` is primary, `Step` is
 
 ## Simulation review evidence
 
-Simulation changes are governed by [SIMULATION_REVIEW.md](SIMULATION_REVIEW.md) and the current coordination ledger named in `AGENT_STATUS.md`. Actual rendered screenshots are the primary human-review evidence; logs, metrics and artifact archives are secondary.
+Simulation changes are governed by [SIMULATION_REVIEW.md](SIMULATION_REVIEW.md) and the governing GitHub issue or pull request. Actual rendered screenshots are the primary human-review evidence; logs, metrics and artifact archives are secondary.
 
 A simulation change is not considered visually reviewed until a human records what the rendered geometry does and the screenshots correspond to the exact commit under discussion. Fork PRs do not receive write credentials for evidence publication; contributors must attach the rendered evidence manually in the governing PR/issue.
 ## CI runtime and performance

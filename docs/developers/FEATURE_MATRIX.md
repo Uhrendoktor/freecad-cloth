@@ -1,4 +1,4 @@
-> Planning matrix only: this document describes sequencing and desired capability boundaries. It is not a live implementation-status record. Verify current behavior against the current branch, `AGENT_STATUS.md`, and `TOOL_STATE.md`.
+> Planning matrix only: this document describes sequencing and desired capability boundaries. It is not a live implementation-status record. Verify current behavior against the current branch, focused tests, and the governing GitHub issue or pull request.
 
 # Feature matrix and UI/UX roadmap
 

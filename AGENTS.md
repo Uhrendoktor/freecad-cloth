@@ -5,7 +5,7 @@ This repository uses a small, current-state-first agent contract. Do not reconst
 ## Source of truth and priority
 
 1. The checked-out branch and its current HEAD are the implementation truth. Verify the target HEAD before making state claims.
-2. `AGENT_STATUS.md` and `TOOL_STATE.md` are compact live coordination records. Reconcile their recorded SHA/state with the actual branch before relying on them.
+2. The governing GitHub issue or pull request is the durable task-state record. Verify status claims against the actual branch HEAD and exact-head checks; do not rely on copied status files.
 3. Use the canonical docs only for the topic they govern:
    - `docs/developers/ARCHITECTURE.md` — data authority, dependencies, invalidation.
    - `docs/developers/PROJECT_STRUCTURE.md` — file/module ownership.
@@ -31,7 +31,7 @@ Do not:
 
 Instead, read the smallest set of files needed for the task. Search GitHub narrowly by exact issue/PR number, file path, symbol, or hypothesis. Prefer current main plus one governing issue/PR over broad history.
 
-For simulation work, use the current coordination ledger named in `AGENT_STATUS.md`. Its child lanes are independent evidence sources, not a substitute for current main. Read a child lane only when its hypothesis matches the task.
+For simulation work, use the governing issue or pull request linked from the task. Child lanes are independent evidence sources, not substitutes for current main. Read a child lane only when its hypothesis matches the task.
 
 ## Task prompt contract
 
@@ -69,7 +69,7 @@ Ruff applies a reviewed, explicit selection of stable correctness, security, imp
 
 Pyright standard mode is limited to the explicitly reviewed production-module paths in `pyrightconfig.json`: the three simulation-core modules and production modules newly introduced by the PR. Those core modules use strict mode. Add future production modules to the include list deliberately. Tests, CI tools, and native FreeCAD acceptance scripts retain their own focused checks rather than being swept into the production type scope.
 
-Keep architecture in `docs/developers/ARCHITECTURE.md`, durable decisions in `docs/DECISIONS.md`, current state in `AGENT_STATUS.md`/`TOOL_STATE.md`, and task evidence in the governing PR/issue.
+Keep architecture in `docs/developers/ARCHITECTURE.md`, durable decisions in `docs/DECISIONS.md`, and task evidence and decisions in the governing GitHub issue or pull request.
 ## Verification
 
 Choose the smallest evidence set that proves the change. Use focused tests for core changes, real FreeCAD coverage for document/API changes, Xvfb for GUI changes, save/reload checks for persistence, deterministic solver checks for simulation changes, and the canonical workflow when its acceptance path is required.
@@ -93,8 +93,6 @@ Tests are part of the repository's production infrastructure. Optimize for trust
 
 For autonomous work, a green run must mean that the product or produced artifact satisfied an independently stated invariant, not merely that the agent emitted a convincing success message.
 
-## State-file hygiene
+## Repository state hygiene
 
-`AGENT_STATUS.md` and `TOOL_STATE.md` are compact summaries. Do not turn them into experiment logs. Put detailed evidence in the governing issue/PR, and update these files only when the live repository state or execution policy changes.
-
-Do not add another permanent "status", "current state", "proposal", or duplicate architecture document when an existing canonical document can hold the information.
+Task progress, decisions, diagnostics, and evidence belong in the governing GitHub issue or pull request. Do not add status documents, agent activity histories, or copied PR timelines. Repository files should contain durable instructions or documented facts only.
