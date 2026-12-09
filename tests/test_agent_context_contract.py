@@ -169,6 +169,12 @@ def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> No
     assert "state-file hygiene" not in agent_index
     assert "current-state records" not in research
     assert "relevant GitHub issue or pull request" in research
+    assert "UI/UX research consolidation" in research
+    assert "[UI style guide](UI_STYLE_GUIDE.md)" in research
+    assert "[UI/UX review](UI_UX_REVIEW.md)" in research
+    assert "MakeHuman provider supplies a posed, landmark-aware rigged target" in research
+    assert "FreeCAD geometry provider accepts imported geometry as a surface" in research
+    assert "clad-body" in research and "stomach_cm" in research
 
 
 def test_obsolete_repository_agent_state_and_activation_records_are_removed() -> None:
@@ -190,3 +196,16 @@ def test_dead_screenshot_runner_and_stack_inspection_are_removed() -> None:
     assert "freecad_screenshot.py" not in pattern_commands
     assert "inspect.stack" not in sitecustomize
     assert "freecad_screenshot.py" not in sitecustomize
+
+
+
+def test_research_keeps_distinct_seam_and_anthropometric_findings() -> None:
+    research = (ROOT / "docs" / "developers" / "RESEARCH.md").read_text(
+        encoding="utf-8"
+    )
+    assert "non-persistent Coin3D subtree" in research
+    assert "M:N/free relationships still require explicit Preview" in research
+    assert "geometry-only" in research
+    assert "stomach_cm" in research
+    assert "Avatar Pose Mode UI research" not in research
+    assert "Viewport gizmo visual system audit (2026-10-10)" not in research
