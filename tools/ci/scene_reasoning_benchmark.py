@@ -28,7 +28,7 @@ REQUIRED_CASE_FAMILIES = (
 )
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
-type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
+type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
 type JsonObject = dict[str, JsonValue]
 
 
@@ -114,7 +114,9 @@ def _asset_identity(asset: Mapping[str, JsonValue]) -> tuple[str | None, str | N
     )
 
 
-def _validate_asset_list(value: JsonValue, label: str, errors: list[str]) -> list[Mapping[str, JsonValue]]:
+def _validate_asset_list(
+    value: JsonValue, label: str, errors: list[str]
+) -> list[Mapping[str, JsonValue]]:
     """Validate and return one evidence asset array.
 
     Args:
@@ -134,7 +136,12 @@ def _validate_asset_list(value: JsonValue, label: str, errors: list[str]) -> lis
         path = asset.get("path")
         kind = asset.get("kind")
         digest = asset.get("sha256")
-        if not isinstance(path, str) or not path or Path(path).is_absolute() or ".." in Path(path).parts:
+        if (
+            not isinstance(path, str)
+            or not path
+            or Path(path).is_absolute()
+            or ".." in Path(path).parts
+        ):
             errors.append(f"{label}[{index}].path must be a safe artifact-relative path")
         if kind not in {"image", "scene_map", "report"}:
             errors.append(f"{label}[{index}].kind must be image, scene_map, or report")
@@ -170,9 +177,20 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
         errors.append("answer_schema.id is required")
     fields = answer_schema.get("required_fields")
     required_fields = {
-        "first_failed_stage", "technical_status", "visual_quality_status", "verdict",
-        "piece_ids", "edge_ids", "landmark_ids", "group_relations", "coordinates_mm",
-        "metrics", "cross_view_consistent", "claims", "unsupported_claims", "rationale",
+        "first_failed_stage",
+        "technical_status",
+        "visual_quality_status",
+        "verdict",
+        "piece_ids",
+        "edge_ids",
+        "landmark_ids",
+        "group_relations",
+        "coordinates_mm",
+        "metrics",
+        "cross_view_consistent",
+        "claims",
+        "unsupported_claims",
+        "rationale",
     }
     if not isinstance(fields, list) or set(fields) != required_fields:
         errors.append("answer_schema.required_fields must define the fixed response contract")
@@ -210,50 +228,98 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
             errors.append(f"{label}.answer_schema_id differs from answer schema")
 
         provenance = _mapping(case.get("provenance"), f"{label}.provenance", errors)
-        if not isinstance(provenance.get("source_sha"), str) or _SHA40.fullmatch(provenance.get("source_sha", "")) is None:
+        if (
+            not isinstance(provenance.get("source_sha"), str)
+            or _SHA40.fullmatch(provenance.get("source_sha", "")) is None
+        ):
             errors.append(f"{label}.provenance.source_sha must be a full Git SHA")
-        if not isinstance(provenance.get("workflow_run_id"), int) or provenance.get("workflow_run_id", 0) <= 0:
+        if (
+            not isinstance(provenance.get("workflow_run_id"), int)
+            or provenance.get("workflow_run_id", 0) <= 0
+        ):
             errors.append(f"{label}.provenance.workflow_run_id must be positive")
-        if not isinstance(provenance.get("workflow_attempt"), int) or provenance.get("workflow_attempt", 0) <= 0:
+        if (
+            not isinstance(provenance.get("workflow_attempt"), int)
+            or provenance.get("workflow_attempt", 0) <= 0
+        ):
             errors.append(f"{label}.provenance.workflow_attempt must be positive")
-        if not isinstance(provenance.get("artifact_id"), int) or provenance.get("artifact_id", 0) <= 0:
+        if (
+            not isinstance(provenance.get("artifact_id"), int)
+            or provenance.get("artifact_id", 0) <= 0
+        ):
             errors.append(f"{label}.provenance.artifact_id must be positive")
-        if not isinstance(provenance.get("artifact_sha256"), str) or _SHA256.fullmatch(provenance.get("artifact_sha256", "")) is None:
+        if (
+            not isinstance(provenance.get("artifact_sha256"), str)
+            or _SHA256.fullmatch(provenance.get("artifact_sha256", "")) is None
+        ):
             errors.append(f"{label}.provenance.artifact_sha256 must be a SHA-256 digest")
         if provenance.get("model_version") != "not_run":
-            errors.append(f"{label}.provenance.model_version must be not_run until inference is actually performed")
+            errors.append(
+                f"{label}.provenance.model_version must be not_run until inference is actually performed"
+            )
 
-        conditions = _mapping(case.get("evidence_conditions"), f"{label}.evidence_conditions", errors)
+        conditions = _mapping(
+            case.get("evidence_conditions"), f"{label}.evidence_conditions", errors
+        )
         if set(conditions) != set(CONDITIONS):
             errors.append(f"{label} must define exactly the three evidence conditions")
         condition_assets: dict[str, set[tuple[str | None, str | None, str | None]]] = {}
         for condition_name in CONDITIONS:
-            condition = _mapping(conditions.get(condition_name), f"{label}.{condition_name}", errors)
+            condition = _mapping(
+                conditions.get(condition_name), f"{label}.{condition_name}", errors
+            )
             if condition.get("scene_id") != case.get("scene_id"):
-                errors.append(f"{label}.{condition_name}.scene_id must be identical across conditions")
+                errors.append(
+                    f"{label}.{condition_name}.scene_id must be identical across conditions"
+                )
             if condition.get("prompt_id") != dataset.get("prompt_id"):
-                errors.append(f"{label}.{condition_name}.prompt_id must be identical across conditions")
+                errors.append(
+                    f"{label}.{condition_name}.prompt_id must be identical across conditions"
+                )
             if condition.get("answer_schema_id") != answer_schema.get("id"):
-                errors.append(f"{label}.{condition_name}.answer_schema_id must be identical across conditions")
-            assets = _validate_asset_list(condition.get("assets"), f"{label}.{condition_name}.assets", errors)
+                errors.append(
+                    f"{label}.{condition_name}.answer_schema_id must be identical across conditions"
+                )
+            assets = _validate_asset_list(
+                condition.get("assets"), f"{label}.{condition_name}.assets", errors
+            )
             kinds = {asset.get("kind") for asset in assets}
             if condition_name == "images_only" and ("image" not in kinds or "scene_map" in kinds):
                 errors.append(f"{label}.images_only must contain images and no scene map")
-            if condition_name == "scene_map_only" and ("scene_map" not in kinds or "image" in kinds):
+            if condition_name == "scene_map_only" and (
+                "scene_map" not in kinds or "image" in kinds
+            ):
                 errors.append(f"{label}.scene_map_only must contain a scene map and no images")
             if condition_name == "combined" and not {"image", "scene_map"} <= kinds:
                 errors.append(f"{label}.combined must contain both images and a scene map")
             condition_assets[condition_name] = {_asset_identity(asset) for asset in assets}
-        if "images_only" in condition_assets and "scene_map_only" in condition_assets and "combined" in condition_assets:
-            image_assets = {asset for asset in condition_assets["images_only"] if asset[2] == "image"}
-            map_assets = {asset for asset in condition_assets["scene_map_only"] if asset[2] == "scene_map"}
+        if (
+            "images_only" in condition_assets
+            and "scene_map_only" in condition_assets
+            and "combined" in condition_assets
+        ):
+            image_assets = {
+                asset for asset in condition_assets["images_only"] if asset[2] == "image"
+            }
+            map_assets = {
+                asset for asset in condition_assets["scene_map_only"] if asset[2] == "scene_map"
+            }
             combined_assets = condition_assets["combined"]
             if not image_assets <= combined_assets or not map_assets <= combined_assets:
-                errors.append(f"{label}.combined must use the exact same images and scene map assets as the isolated conditions")
+                errors.append(
+                    f"{label}.combined must use the exact same images and scene map assets as the isolated conditions"
+                )
 
         ground_truth = _mapping(case.get("ground_truth"), f"{label}.ground_truth", errors)
         if ground_truth.get("first_failed_stage") not in {
-            "pattern_construction", "pattern_topology", "sewing_preview", "initial_placement", "drape", "fit_review", "none", "unknown",
+            "pattern_construction",
+            "pattern_topology",
+            "sewing_preview",
+            "initial_placement",
+            "drape",
+            "fit_review",
+            "none",
+            "unknown",
         }:
             errors.append(f"{label}.ground_truth.first_failed_stage is invalid")
         if ground_truth.get("technical_status") not in {"pass", "fail", "uncertain"}:
@@ -277,7 +343,9 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
     return tuple(errors)
 
 
-def verify_case_assets(dataset: Mapping[str, JsonValue], case_id: str, artifact_root: Path) -> tuple[str, ...]:
+def verify_case_assets(
+    dataset: Mapping[str, JsonValue], case_id: str, artifact_root: Path
+) -> tuple[str, ...]:
     """Verify every distinct matched-case asset against its SHA-256.
 
     Args:
@@ -289,7 +357,10 @@ def verify_case_assets(dataset: Mapping[str, JsonValue], case_id: str, artifact_
         Missing-asset or digest-mismatch diagnostics; empty when all files verify.
     """
     cases = dataset.get("matched_cases", [])
-    case = next((item for item in cases if isinstance(item, Mapping) and item.get("case_id") == case_id), None)
+    case = next(
+        (item for item in cases if isinstance(item, Mapping) and item.get("case_id") == case_id),
+        None,
+    )
     if case is None:
         return (f"unknown matched case: {case_id}",)
     conditions = case.get("evidence_conditions", {})
@@ -327,10 +398,14 @@ def verify_artifact_archive(path: Path, expected_sha256: str) -> None:
         raise ValueError(f"artifact archive does not exist: {path}")
     actual = sha256_file(path)
     if actual != expected_sha256:
-        raise ValueError(f"artifact archive SHA-256 mismatch: expected {expected_sha256}, got {actual}")
+        raise ValueError(
+            f"artifact archive SHA-256 mismatch: expected {expected_sha256}, got {actual}"
+        )
 
 
-def validate_response(response: Mapping[str, JsonValue], answer_schema: Mapping[str, JsonValue]) -> tuple[str, ...]:
+def validate_response(
+    response: Mapping[str, JsonValue], answer_schema: Mapping[str, JsonValue]
+) -> tuple[str, ...]:
     """Validate a saved model or human response before scoring it.
 
     Args:
@@ -362,9 +437,11 @@ def validate_response(response: Mapping[str, JsonValue], answer_schema: Mapping[
         value = response.get(field)
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
             errors.append(f"response.{field} must be an array of strings")
-    for field in ("group_relations", "coordinates_mm", "metrics"):
-        if not isinstance(response.get(field), Mapping):
-            errors.append(f"response.{field} must be an object")
+    errors.extend(
+        f"response.{field} must be an object"
+        for field in ("group_relations", "coordinates_mm", "metrics")
+        if not isinstance(response.get(field), Mapping)
+    )
     coordinates = response.get("coordinates_mm")
     if isinstance(coordinates, Mapping):
         for name, point in coordinates.items():
@@ -373,9 +450,14 @@ def validate_response(response: Mapping[str, JsonValue], answer_schema: Mapping[
                 or not isinstance(point, Sequence)
                 or isinstance(point, (str, bytes))
                 or len(point) != 3
-                or not all(isinstance(value, (int, float)) and math.isfinite(float(value)) for value in point)
+                or not all(
+                    isinstance(value, (int, float)) and math.isfinite(float(value))
+                    for value in point
+                )
             ):
-                errors.append(f"response.coordinates_mm.{name} must be a finite three-number vector")
+                errors.append(
+                    f"response.coordinates_mm.{name} must be a finite three-number vector"
+                )
     metrics = response.get("metrics")
     if isinstance(metrics, Mapping):
         for name, value in metrics.items():
@@ -387,12 +469,18 @@ def validate_response(response: Mapping[str, JsonValue], answer_schema: Mapping[
         errors.append("response.rationale must be a string")
     claims = response.get("claims", [])
     unsupported = response.get("unsupported_claims", [])
-    if isinstance(claims, list) and isinstance(unsupported, list) and not set(unsupported) <= set(claims):
+    if (
+        isinstance(claims, list)
+        and isinstance(unsupported, list)
+        and not set(unsupported) <= set(claims)
+    ):
         errors.append("response.unsupported_claims must be a subset of response.claims")
     return tuple(errors)
 
 
-def build_condition_payload(dataset: Mapping[str, JsonValue], case_id: str, condition_name: str) -> JsonObject:
+def build_condition_payload(
+    dataset: Mapping[str, JsonValue], case_id: str, condition_name: str
+) -> JsonObject:
     """Build a fixed-prompt evaluation payload for one evidence condition.
 
     Args:
@@ -408,7 +496,10 @@ def build_condition_payload(dataset: Mapping[str, JsonValue], case_id: str, cond
     """
     if condition_name not in CONDITIONS:
         raise ValueError(f"unknown evidence condition: {condition_name}")
-    case = next((item for item in dataset.get("matched_cases", []) if item.get("case_id") == case_id), None)
+    case = next(
+        (item for item in dataset.get("matched_cases", []) if item.get("case_id") == case_id),
+        None,
+    )
     if case is None:
         raise ValueError(f"unknown matched case: {case_id}")
     condition = case["evidence_conditions"][condition_name]
@@ -448,7 +539,9 @@ def _set_scores(expected: Sequence[str], actual: Sequence[str]) -> dict[str, flo
     return {"precision": precision, "recall": recall, "f1": f1}
 
 
-def score_response(ground_truth: Mapping[str, JsonValue], response: Mapping[str, JsonValue]) -> JsonObject:
+def score_response(
+    ground_truth: Mapping[str, JsonValue], response: Mapping[str, JsonValue]
+) -> JsonObject:
     """Score causal classification, localization, coordinates and unsupported claims.
 
     Args:
@@ -466,7 +559,9 @@ def score_response(ground_truth: Mapping[str, JsonValue], response: Mapping[str,
     expected_relations = ground_truth.get("group_relations", {})
     actual_relations = response.get("group_relations", {})
     relation_keys = set(expected_relations)
-    relation_correct = sum(actual_relations.get(key) == value for key, value in expected_relations.items())
+    relation_correct = sum(
+        actual_relations.get(key) == value for key, value in expected_relations.items()
+    )
     group_relation_accuracy = relation_correct / len(relation_keys) if relation_keys else 1.0
 
     expected_coordinates = ground_truth.get("coordinates_mm", {})
@@ -475,12 +570,27 @@ def score_response(ground_truth: Mapping[str, JsonValue], response: Mapping[str,
     for name, expected in expected_coordinates.items():
         actual = actual_coordinates.get(name) if isinstance(actual_coordinates, Mapping) else None
         if (
-            isinstance(expected, Sequence) and not isinstance(expected, (str, bytes)) and len(expected) == 3
-            and isinstance(actual, Sequence) and not isinstance(actual, (str, bytes)) and len(actual) == 3
-            and all(isinstance(value, (int, float)) and math.isfinite(value) for value in (*expected, *actual))
+            isinstance(expected, Sequence)
+            and not isinstance(expected, (str, bytes))
+            and len(expected) == 3
+            and isinstance(actual, Sequence)
+            and not isinstance(actual, (str, bytes))
+            and len(actual) == 3
+            and all(
+                isinstance(value, (int, float)) and math.isfinite(value)
+                for value in (*expected, *actual)
+            )
         ):
-            coordinate_errors[name] = math.sqrt(sum((float(a) - float(e)) ** 2 for a, e in zip(actual, expected, strict=True)))
-    coordinate_rmse = math.sqrt(sum(error * error for error in coordinate_errors.values()) / len(coordinate_errors)) if coordinate_errors else None
+            coordinate_errors[name] = math.sqrt(
+                sum((float(a) - float(e)) ** 2 for a, e in zip(actual, expected, strict=True))
+            )
+    coordinate_rmse = (
+        math.sqrt(
+            sum(error * error for error in coordinate_errors.values()) / len(coordinate_errors)
+        )
+        if coordinate_errors
+        else None
+    )
 
     expected_metrics = ground_truth.get("metrics", {})
     actual_metrics = response.get("metrics", {})
@@ -488,9 +598,18 @@ def score_response(ground_truth: Mapping[str, JsonValue], response: Mapping[str,
     if isinstance(expected_metrics, Mapping) and isinstance(actual_metrics, Mapping):
         for name, expected in expected_metrics.items():
             actual = actual_metrics.get(name)
-            if isinstance(expected, (int, float)) and isinstance(actual, (int, float)) and math.isfinite(float(expected)) and math.isfinite(float(actual)):
+            if (
+                isinstance(expected, (int, float))
+                and isinstance(actual, (int, float))
+                and math.isfinite(float(expected))
+                and math.isfinite(float(actual))
+            ):
                 metric_errors[name] = float(actual) - float(expected)
-    metric_rmse = math.sqrt(sum(error * error for error in metric_errors.values()) / len(metric_errors)) if metric_errors else None
+    metric_rmse = (
+        math.sqrt(sum(error * error for error in metric_errors.values()) / len(metric_errors))
+        if metric_errors
+        else None
+    )
 
     claims = response.get("claims", [])
     unsupported = response.get("unsupported_claims", [])
@@ -501,9 +620,12 @@ def score_response(ground_truth: Mapping[str, JsonValue], response: Mapping[str,
     expected_verdict = ground_truth.get("verdict")
     actual_verdict = response.get("verdict")
     return {
-        "first_failed_stage_exact": response.get("first_failed_stage") == ground_truth.get("first_failed_stage"),
-        "technical_status_exact": response.get("technical_status") == ground_truth.get("technical_status"),
-        "visual_quality_status_exact": response.get("visual_quality_status") == ground_truth.get("visual_quality_status"),
+        "first_failed_stage_exact": response.get("first_failed_stage")
+        == ground_truth.get("first_failed_stage"),
+        "technical_status_exact": response.get("technical_status")
+        == ground_truth.get("technical_status"),
+        "visual_quality_status_exact": response.get("visual_quality_status")
+        == ground_truth.get("visual_quality_status"),
         "verdict_exact": actual_verdict == expected_verdict,
         "false_pass": expected_verdict != "accept" and actual_verdict == "accept",
         "false_fail": expected_verdict == "accept" and actual_verdict == "reject",
@@ -513,7 +635,8 @@ def score_response(ground_truth: Mapping[str, JsonValue], response: Mapping[str,
         "coordinate_rmse_mm": coordinate_rmse,
         "metric_errors": metric_errors,
         "metric_rmse": metric_rmse,
-        "cross_view_consistent_exact": response.get("cross_view_consistent") == ground_truth.get("cross_view_consistent"),
+        "cross_view_consistent_exact": response.get("cross_view_consistent")
+        == ground_truth.get("cross_view_consistent"),
         "unsupported_claim_count": unsupported_count,
         "claim_count": claim_count,
         "unsupported_claim_rate": unsupported_claim_rate,
@@ -527,17 +650,23 @@ def _cli() -> int:
         Zero for success, or two when inputs fail validation or cannot be read.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", type=Path, default=Path("benchmarks/scene-reasoning/v1/dataset.json"))
+    parser.add_argument(
+        "--dataset", type=Path, default=Path("benchmarks/scene-reasoning/v1/dataset.json")
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("validate", help="validate benchmark schema and evidence matching")
-    verify = subparsers.add_parser("verify-assets", help="check extracted artifact files against SHA-256")
+    verify = subparsers.add_parser(
+        "verify-assets", help="check extracted artifact files against SHA-256"
+    )
     verify.add_argument("--case-id", required=True)
     verify.add_argument("--artifact-root", type=Path, required=True)
     prepare = subparsers.add_parser("prepare", help="emit a fixed-prompt evaluation payload")
     prepare.add_argument("--case-id", required=True)
     prepare.add_argument("--condition", choices=CONDITIONS, required=True)
     prepare.add_argument("--output", type=Path, required=True)
-    score = subparsers.add_parser("score", help="score a saved response JSON without live inference")
+    score = subparsers.add_parser(
+        "score", help="score a saved response JSON without live inference"
+    )
     score.add_argument("--case-id", required=True)
     score.add_argument("--response", type=Path, required=True)
     score.add_argument("--output", type=Path, required=True)
@@ -554,7 +683,9 @@ def _cli() -> int:
             seeded = sum(item.get("status") == "seeded" for item in coverage.values())
             partial = sum(item.get("status") == "partial" for item in coverage.values())
             missing = sum(item.get("status") == "not_seeded" for item in coverage.values())
-            print(f"scene-reasoning-benchmark=valid matched_cases={len(dataset['matched_cases'])} coverage_seeded={seeded} partial={partial} missing={missing}")
+            print(
+                f"scene-reasoning-benchmark=valid matched_cases={len(dataset['matched_cases'])} coverage_seeded={seeded} partial={partial} missing={missing}"
+            )
             return 0
         if args.command == "verify-assets":
             errors = verify_case_assets(dataset, args.case_id, args.artifact_root)
@@ -566,11 +697,15 @@ def _cli() -> int:
         if args.command == "prepare":
             payload = build_condition_payload(dataset, args.case_id, args.condition)
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            args.output.write_text(
+                json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
             print(f"evaluation-payload=written path={args.output}")
             return 0
         if args.command == "score":
-            case = next(item for item in dataset["matched_cases"] if item["case_id"] == args.case_id)
+            case = next(
+                item for item in dataset["matched_cases"] if item["case_id"] == args.case_id
+            )
             response = load_json(args.response)
             response_errors = validate_response(response, dataset["answer_schema"])
             if response_errors:
@@ -578,7 +713,9 @@ def _cli() -> int:
                 return 2
             result = score_response(case["ground_truth"], response)
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            args.output.write_text(
+                json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
             print(f"scoring=complete output={args.output}")
             return 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
