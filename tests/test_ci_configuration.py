@@ -1293,3 +1293,13 @@ def test_typecheck_and_policy_commands_must_be_standalone() -> None:
     assert commands["Pyright production inventory"] == ("pyright", "-p", "pyrightconfig.json")
     assert commands["Ruff format"][1:5] == ("-m", "ruff", "format", "--check")
     assert commands["Ruff lint"][1:4] == ("-m", "ruff", "check")
+
+
+def test_freecad_test_upload_overwrites_the_same_job_artifact_on_rerun() -> None:
+    """Keep exact-head single-job retries from duplicating large evidence ZIPs."""
+    action = (ROOT / ".github" / "actions" / "freecad-test" / "action.yml").read_text(
+        encoding="utf-8"
+    )
+    upload = action.split("- name: Upload test evidence", 1)[1]
+    assert "name: ${{ inputs.artifact-name }}" in upload
+    assert "overwrite: true" in upload
