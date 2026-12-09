@@ -1167,6 +1167,30 @@ def test_main_publication_checks_out_source_before_local_publisher_action() -> N
     )
 
 
+
+def test_main_publication_skips_guarded_rebase_activation_commits() -> None:
+    """A rebase activation changes no visual inputs, so it must not request stale artifacts."""
+    publication = (
+        ROOT / ".github" / "workflows" / "main-publication.yml"
+    ).read_text(encoding="utf-8")
+    assert "branches: [main]" in publication
+    assert (
+        "if: ${{ !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') }}"
+        in publication
+    )
+
+
+def test_rebase_activation_document_describes_fail_closed_conflict_resolution() -> None:
+    """Only resolver-fingerprinted conflicts may be transplanted automatically."""
+    activation = (
+        ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md"
+    ).read_text(encoding="utf-8")
+    assert "allowlisted conflict resolutions" in activation
+    assert "exact replay-commit SHA" in activation
+    assert "abort without updating the target branch" in activation
+    assert "`--force-with-lease`" in activation
+
+
 def test_blanket_artifact_preserves_example_directory_for_gif_publisher() -> None:
     """The publisher rebuilds the blanket GIF from frames under blanket-example/."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
