@@ -555,6 +555,7 @@ def test_closed_mesh_orientation_repairs_local_face_winding() -> None:
         chunk_size=1,
     )[0]
 
+
 def test_stitch_group_topology_builds_deterministic_transitive_components() -> None:
     """Union chains and duplicates once while omitting isolated/self-paired particles."""
     topology = build_stitch_group_topology(

@@ -44,6 +44,8 @@ TIMEOUT_MS = int(os.environ.get("CLOTH_REALTIME_TIMEOUT_MS", "20000"))
 
 type _ProjectionResult = tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]
 type _MeshProjectCallable = Callable[..., _ProjectionResult]
+
+
 class _StitchedPairsCallable(Protocol):
     """Preserve cached stitch topology and clearance keywords through instrumentation."""
 

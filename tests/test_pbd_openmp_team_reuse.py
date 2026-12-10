@@ -226,6 +226,7 @@ def test_team_reuse_inputs_are_not_mutated() -> None:
 
     assert (baseline, candidate) == original
 
+
 def _stitch_cache_profile(mode: str, *, stitched_ms: float, wall_ms: float) -> JsonObject:
     """Build one matched profile for uncached/cached stitch-component reconciliation."""
     profile = _profile("1", wall_ms=wall_ms)

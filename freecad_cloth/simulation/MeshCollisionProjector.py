@@ -632,6 +632,8 @@ def project_stitched_pairs(
         contact_normals: Per-particle contact normals from the preceding projection.
         stitches: Particle-index pairs that must remain coincident after contact response.
         pinned_indices: Particle indices whose positions must not be reconciled.
+        stitch_topology: Optional precomputed connected components for these positions;
+            when supplied, its particle count must match the positions and avoids rebuilding.
         clearance_mm: Optional scalar or N-vector of mannequin standoffs; particles in
             each connected stitch group must share one value.
 
@@ -690,7 +692,7 @@ def project_stitched_pairs(
         if float(np.linalg.norm(points - points[0], axis=1).max()) <= 1e-7:
             continue
         if bool(np.any(np.linalg.norm(normals[group], axis=1) > 1e-7)):
-            eligible_groups.append(group)
+            eligible_groups.append(list(group))
             eligible_clearances.append(group_clearance)
             shared_points.append(points.mean(axis=0))
             continue
@@ -723,7 +725,7 @@ def project_stitched_pairs(
         search_radius = group_clearance + projector._maximum_triangle_radius_mm + 1e-6
         if float(centroid_distance) > search_radius and closest_plane_distance >= 0.0:
             continue
-        near_shell_groups.append(group)
+        near_shell_groups.append(list(group))
         near_shell_midpoints.append(midpoint)
         near_shell_clearances.append(group_clearance)
 

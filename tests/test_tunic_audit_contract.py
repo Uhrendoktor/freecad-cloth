@@ -655,8 +655,13 @@ def test_production_tunic_audit_is_a_blocking_gate() -> None:
     assert "CLOTH_PBD_COLLISION_TOLERANCE_MM=2.0" in production_action
     assert "compare_pbd_openmp_team_reuse.py" in gui
     assert "--stitch-group-cache" in gui
+    stitch_cache_report_marker = (
+        "STITCH_CACHE_EXPERIMENT: ${{ github.event_name == 'pull_request' && "
+        "contains(github.event.pull_request.title, '[stitch-group-cache]') }}"
+    )
     assert (
-        openmp_marker in gui.split("      - name: Compare matched native production profiles", 1)[1]
+        stitch_cache_report_marker
+        in gui.split("      - name: Compare matched cached stitch-group production profiles", 1)[1]
     )
     assert "artifacts/pbd-stitch-group-cache/comparison.json" in gui
     assert "STITCH_CACHE_EXPERIMENT:" in gui
@@ -686,7 +691,7 @@ def test_production_tunic_wrapper_dispatches_in_freecad_macro_host() -> None:
     )
 
 
-def test_stitch_cache_experiment_preloads_the_source_built_binding_before_the_tunic_fixture() -> None:
+def test_stitch_cache_preloads_native_binding_before_tunic_fixture() -> None:
     """Keep the same isolated native PBD binary in the uncached and cached comparison arms."""
     wrapper = (ROOT / "tests" / "freecad_tunic_audit.py").read_text(encoding="utf-8")
     assert "def _load_openmp_experiment_binding() -> None:" in wrapper
