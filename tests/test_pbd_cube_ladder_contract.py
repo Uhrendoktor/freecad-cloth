@@ -42,6 +42,14 @@ def test_cube_ladder_contract_is_gate_and_frozen() -> None:
     assert "rung-1-cube-pinned" not in source
     assert 'scene.PinMode = "None"' in HELPERS
     assert "native solver contains forbidden fixed particles" in HELPERS
+    assert '"pin_count": 0' in HELPERS
+    validator = (ROOT / "tools" / "ci" / "validate_manifests.py").read_text(
+        encoding="utf-8"
+    )
+    assert "DIAGNOSTIC_CASE_COUNT = 4" in validator
+    assert 'record.get("case", {}).get("pin_mode") != "None"' in validator
+    assert 'record.get("solver", {}).get("pin_count") != 0' in validator
+
     # The canonical job owns the full ladder gate and uploads the frozen evidence.
     assert "simulation-ladder:" in workflow
     assert "test-script: tests/freecad_pbd_cube_ladder.py" in workflow
