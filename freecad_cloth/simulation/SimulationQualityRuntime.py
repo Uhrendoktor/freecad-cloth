@@ -269,6 +269,11 @@ class QualitySimulationProxy:
         self._preview_mesh_publisher = None
         self._restore_base()
         self.seam_stitch_pairs = {}
+        # A restored proxy starts without its transient native PBD backend. Mark
+        # the document object dirty so the next document recompute rebuilds it.
+        touch = getattr(obj, "touch", None)
+        if callable(touch):
+            touch()
 
     def set_preview_mesh_publisher(
         self,
