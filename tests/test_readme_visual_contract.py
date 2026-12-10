@@ -283,7 +283,7 @@ def test_wiki_visual_generation_is_publication_only() -> None:
     documentation_job = workflow.split("  gui-documentation-assets:", 1)[1].split(
         "  publish-readme-turntables:", 1
     )[0]
-    assert "if: ${{ inputs.execution_mode == 'publication'" in documentation_job
+    assert "if: \"${{ inputs.execution_mode == 'publication'" in documentation_job
 
 
 def test_documentation_turntable_capture_does_not_run_simulation_release_gates() -> None:

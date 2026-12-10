@@ -678,7 +678,10 @@ def project_stitched_pairs(
     near_shell_groups: list[list[int]] = []
     near_shell_midpoints: list[npt.NDArray[np.float64]] = []
     near_shell_clearances: list[float] = []
-    for group in groups:
+    for component in groups:
+        # A tuple is a multi-axis NumPy index; convert each component to a
+        # one-dimensional index list before selecting particle rows.
+        group = list(component)
         if len(group) < 2:
             continue
         group_clearances = clearances[group]
