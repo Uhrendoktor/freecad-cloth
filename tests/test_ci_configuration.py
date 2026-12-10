@@ -254,8 +254,7 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     rebase_activation = "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #')"
     reserved_activation = (
         "github.event_name == 'push' && github.ref == 'refs/heads/main' && "
-        "(startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP') || "
-        "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #'))"
+        f"(startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP') || {rebase_activation})"
     )
     readiness = workflow.split("  local_runner_readiness:", 1)[1].split(
         "  pbd_validation_image:", 1
