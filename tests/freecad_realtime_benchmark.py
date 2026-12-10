@@ -49,7 +49,6 @@ type _MeshProjectCallable = Callable[..., _ProjectionResult]
 type _StitchedPairsCallable = Callable[..., _ProjectionResult]
 
 
-
 def _add_tunic_preview_fixture(doc: object, scene: object) -> None:
     """Build two authored, sewn tunic panels so preview timing covers garment-scale meshes."""
     import Part
