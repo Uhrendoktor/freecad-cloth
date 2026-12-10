@@ -1371,9 +1371,8 @@ def test_layered_intercloth_query_worker_experiment_is_opt_in_and_fail_closed() 
     action = (
         ROOT / ".github" / "actions" / "layered-intercloth-query-workers" / "action.yml"
     ).read_text(encoding="utf-8")
-    contact = (ROOT / "freecad_cloth" / "simulation" / "InterClothContact.py").read_text(
-        encoding="utf-8"
-    )
+    contact_path = ROOT / "freecad_cloth" / "simulation" / "InterClothContact.py"
+    contact = contact_path.read_text(encoding="utf-8")
     acceptance = (ROOT / "tests" / "freecad_layered_garment_acceptance.py").read_text(
         encoding="utf-8"
     )
@@ -1396,3 +1395,4 @@ def test_layered_intercloth_query_worker_experiment_is_opt_in_and_fail_closed() 
     assert "MIN_QUERY_IMPROVEMENT = 0.10" in comparator
     assert "MIN_INTER_CLOTH_IMPROVEMENT = 0.05" in comparator
     assert "EXPECTED_CHECKPOINTS = (1, 15, 60)" in comparator
+    assert "full layered simulation checkpoint time regressed" in comparator

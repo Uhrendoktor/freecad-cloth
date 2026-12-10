@@ -721,6 +721,7 @@ def test_inter_cloth_coincident_sheets_receive_opposite_stable_corrections() -> 
     assert all(corrected[index][2] > 0.0 for index in range(3))
     assert all(corrected[index][2] < 0.0 for index in range(3, 6))
 
+
 def test_inter_cloth_query_workers_default_to_one_and_validate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
