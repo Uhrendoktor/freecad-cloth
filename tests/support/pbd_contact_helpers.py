@@ -1274,16 +1274,18 @@ def configure_ladder_scene(
     pieces: list[_PatternPieceFeature],
     spec: Mapping[str, JsonValue],
 ) -> None:
-    """Apply common cloth, pinning, seam, and step settings to a ladder scene.
+    """Apply common free-drape, seam, and step settings to a ladder scene.
 
     Args:
         scene: Production simulation scene document object.
         pieces: Case-specific one- or two-panel cloth pieces.
         spec: Manifest record supplying the pin mode.
     """
+    if str(spec.get("pin_mode", "")) != "None":
+        raise ValueError("PBD diagnostic ladders must use PinMode=None")
     scene.ClothPieces = pieces
     scene.SeamSelection = []
-    scene.PinMode = str(spec["pin_mode"])
+    scene.PinMode = "None"
     scene.PinSelection = []
     scene.StitchSamples = LADDER_STITCH_SAMPLES
     scene.Steps = 0
@@ -1450,6 +1452,10 @@ def prepare_ladder_case(
         RuntimeError: If the production PBD runtime or required target shape is invalid.
         ValueError: If the runtime contains no particle positions.
     """
+    if str(getattr(scene, "PinMode", "")) != "None" or list(
+        getattr(scene, "PinSelection", ()) or ()
+    ):
+        raise RuntimeError("%s must use PinMode=None and an empty selection" % case_id)
     runtime = inspect_pbd_runtime(
         scene=scene,
         source_object=source_object,
@@ -1458,6 +1464,19 @@ def prepare_ladder_case(
         require_source_shape=require_source_shape,
     )
     base = runtime.base
+    backend = base.backend
+    native_pin_indices = tuple(
+        sorted(int(index) for index in (getattr(backend, "_pin_indices", ()) or ()))
+    )
+    if not native_pin_indices:
+        native_pin_indices = tuple(
+            sorted(int(index) for index in getattr(getattr(backend, "system", None), "pins", {}))
+        )
+    if native_pin_indices:
+        raise RuntimeError(
+            "%s native solver contains forbidden fixed particles: %s"
+            % (case_id, native_pin_indices)
+        )
     seam_pre = seam_geometry(
         base.backend,
         base.seam_stitch_pairs,
