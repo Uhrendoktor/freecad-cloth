@@ -287,6 +287,18 @@ def test_advance_preview_frame_advances_backend_once_without_document_recompute(
     )
 
 
+def test_quality_proxy_marks_restored_document_dirty() -> None:
+    """Schedule solver reconstruction when the transient backend is restored."""
+    touched: list[bool] = []
+    proxy = QualitySimulationProxy()
+    scene = SimpleNamespace(touch=lambda: touched.append(True))
+
+    proxy.onDocumentRestored(scene)
+
+    assert touched == [True]
+    assert proxy.last_steps == 0
+
+
 def test_quality_proxy_keeps_solver_stitch_provenance() -> None:
     """Preserve seam stitch provenance when the quality proxy delegates to its base."""
     proxy = QualitySimulationProxy()
