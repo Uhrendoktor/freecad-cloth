@@ -36,24 +36,20 @@ from freecad_cloth.simulation.DrapeVisualSanity import (
     maximum_box_penetration,
     mesh_shape_sanity,
 )
-from freecad_cloth.simulation.SimulationMeshQuality import quality_piece_mesh
 from tests.support.freecad_input import wait_for_gui_ready
-from tests.support.freecad_mesh_geometry import opposite_top_edge_vertices
 
 # Keep the README turntable on the same geometry-appropriate collision path as
 # the standalone blanket acceptance when the target is generic FreeCAD geometry.
 os.environ.setdefault("CLOTH_PBD_COLLISION_MODE", "mesh")
 
 OUT = os.environ.get("CLOTH_SCREENSHOT_DIR", "docs/images/generated")
-BLANKET_SIZE = (
-    200.0  # Validated 200 mm release fixture; keep pins/placement derived from this value.
-)
+BLANKET_SIZE = 320.0  # Free cloth has 70 mm of overhang around the 180 mm cube.
 BLANKET_PARTICLE_DISTANCE = (
     16.0  # Match the validated blanket-over-cube release fixture; contract requires >= 12 mm.
 )
-BLANKET_START_Z = 115.0  # Keep the 40 mm drape-motion gate robust with the pinned solver.
-# The README fixture uses the same pinned PositionBasedDynamics mesh-collision runtime as the
-# canonical turntable job and the validated 200 mm blanket visual example.
+BLANKET_START_Z = 115.0  # Free-fall start; gravity and collision settle the unpinned cloth.
+# The README fixture uses the PositionBasedDynamics mesh-collision runtime with
+# zero pin constraints; overhang, gravity and collision settle the cloth.
 pathlib.Path(OUT).mkdir(exist_ok=True, parents=True)
 LOG = os.path.join(OUT, "simulation-turntable-progress.log")
 TURNTABLE_FRAMES = max(12, int(os.environ.get("CLOTH_TURNTABLE_FRAMES", "72")))
@@ -262,36 +258,20 @@ def _style_mesh(obj):
     obj.ViewObject.LineWidth = 1.0
 
 
-def _opposite_top_edge_pins(piece, panel_indices) -> tuple[tuple[int, int], float]:
-    """Map top-edge mesh vertices into solver particle-index space.
-
-    Args:
-        piece: Authoritative pattern-piece object to tessellate.
-        panel_indices: Mapping from mesh-local to solver particle indices.
-
-    Returns:
-        The two global pin indices and their horizontal span in millimetres.
-    """
-    mesh_positions, _, boundary = quality_piece_mesh(piece, 0.0, BLANKET_PARTICLE_DISTANCE)
-    top_indices, span_mm = opposite_top_edge_vertices(mesh_positions, boundary, 0.75 * BLANKET_SIZE)
-    return tuple(int(panel_indices[index]) for index in top_indices), span_mm
-
-
-def _nearest_pin_indices(panel_indices, positions, targets):
-    available = list(panel_indices)
-    result = []
-    for target in targets:
-        index = min(
-            available,
-            key=lambda i: (
-                (positions[i][0] - target.x) ** 2
-                + (positions[i][1] - target.y) ** 2
-                + (positions[i][2] - target.z) ** 2
-            ),
+def _assert_unpinned(scene, context):
+    """Require empty GUI selection and native solver pin state."""
+    mode = str(getattr(scene, "PinMode", ""))
+    selection = tuple(getattr(scene, "PinSelection", ()) or ())
+    backend = scene.Proxy._base_or_restore().backend
+    indices = tuple(sorted(int(index) for index in (getattr(backend, "_pin_indices", ()) or ())))
+    if not indices:
+        indices = tuple(sorted(int(index) for index in getattr(getattr(backend, "system", None), "pins", {})))
+    if mode != "None" or selection or indices:
+        raise RuntimeError(
+            "README blanket must remain unpinned at %s: mode=%s selection=%s native=%s"
+            % (context, mode, selection, indices)
         )
-        result.append(index)
-        available.remove(index)
-    return tuple(result)
+    log("pin-free=passed context=%s mode=None selections=0 native=0" % context)
 
 
 def _center_z(points):
@@ -385,6 +365,8 @@ def build_simulation_state(doc):
     ensure_quality_properties(scene)
     scene.Proxy = QualitySimulationProxy()
     scene.ClothPieces = [blanket]
+    scene.PinMode = "None"
+    scene.PinSelection = []
     scene.StartHeight = 0.0
     scene.GravityX = 0.0
     scene.GravityY = 0.0
@@ -404,13 +386,7 @@ def build_simulation_state(doc):
         msg = "blanket turntable must create one drape panel"
         raise RuntimeError(msg)
     panel = panels[0]
-    proxy = scene.Proxy._base_or_restore()
-    positions = tuple(proxy.backend.positions())
-    panel_indices = tuple(proxy.panel_indices[panel.Name])
-    pins, span = _opposite_top_edge_pins(blanket, panel_indices)
-    scene.PinSelection = [str(index) for index in pins]
-    log(f"blanket-pins=passed opposite-corners span={span:.3f} indices={pins}")
-    doc.recompute()
+    _assert_unpinned(scene, "initial solver build")
 
     sketch.ViewObject.Visibility = False
     blanket.ViewObject.Visibility = False
@@ -422,6 +398,7 @@ def build_simulation_state(doc):
     cube.ViewObject.Visibility = True
     doc.recompute()
     positions = tuple(scene.Proxy._base_or_restore().backend.positions())
+    _assert_unpinned(scene, "after initial scene recompute")
     log(
         "stage=scene-build-pass particles=%d particle_distance=%.1f solver_iterations=%d solver_substeps=%d elapsed_ms=%.1f"
         % (

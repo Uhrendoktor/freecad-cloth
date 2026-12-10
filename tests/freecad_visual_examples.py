@@ -19,7 +19,6 @@ ROOT = prepare_repository_root(__file__)
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from support.freecad_mesh_geometry import opposite_top_edge_vertices
 
 if TYPE_CHECKING:
     from PySide2 import QtWidgets
@@ -48,6 +47,22 @@ def events():
     app = QtWidgets.QApplication.instance()
     if app is not None:
         app.processEvents()
+
+
+def _assert_unpinned(scene, context):
+    """Require empty GUI selection and native solver pin state."""
+    mode = str(getattr(scene, "PinMode", ""))
+    selection = tuple(getattr(scene, "PinSelection", ()) or ())
+    backend = scene.Proxy._base_or_restore().backend
+    indices = tuple(sorted(int(index) for index in (getattr(backend, "_pin_indices", ()) or ())))
+    if not indices:
+        indices = tuple(sorted(int(index) for index in getattr(getattr(backend, "system", None), "pins", {})))
+    if mode != "None" or selection or indices:
+        raise RuntimeError(
+            "blanket example must remain unpinned at %s: mode=%s selection=%s native=%s"
+            % (context, mode, selection, indices)
+        )
+    log("pin-free=passed context=%s mode=None selections=0 native=0" % context)
 
 
 def save_png(view, path, state):
@@ -176,6 +191,7 @@ def render_motion(
         recompute_started = time.perf_counter()
         scene.Document.recompute()
         recompute_ms = 1000.0 * (time.perf_counter() - recompute_started)
+        _assert_unpinned(scene, "motion step %d" % target_step)
         recomputes += 1
         solver_steps += delta_steps
         max_recompute_ms = max(max_recompute_ms, recompute_ms)
@@ -272,7 +288,6 @@ def _load_cloth_modules():
         mesh_shape_sanity, \
         validate_mesh, \
         rectangle, \
-        quality_piece_mesh, \
         create_pattern_piece_from_selected_sketch, \
         create_simulation_scene, \
         set_drape_target_source, \
@@ -292,7 +307,6 @@ def _load_cloth_modules():
         maximum_box_penetration,
         mesh_shape_sanity,
     )
-    from freecad_cloth.simulation.SimulationMeshQuality import quality_piece_mesh
     from freecad_cloth.simulation.SimulationObjects import create_simulation_scene
     from freecad_cloth.simulation.SimulationQualityRuntime import (
         QualitySimulationProxy,
@@ -317,8 +331,9 @@ def main():
         raise RuntimeError(msg)
     doc = App.newDocument("ClothBlanketExample")
     try:
-        blanket_width = 200.0
-        blanket_height = 200.0
+        # Broad free-falling cloth has 70 mm of overhang around the 180 mm cube.
+        blanket_width = 320.0
+        blanket_height = 320.0
         sketch, _outline = make_rectangle_sketch(
             doc, "BlanketSketch", blanket_width, blanket_height
         )
@@ -342,6 +357,8 @@ def main():
         ensure_quality_properties(scene)
         scene.Proxy = QualitySimulationProxy()
         scene.ClothPieces = [piece]
+        scene.PinMode = "None"
+        scene.PinSelection = []
         scene.GravityX = 0.0
         scene.GravityY = 0.0
         scene.GravityZ = -9810.0
@@ -355,11 +372,6 @@ def main():
         scene.FabricSpecular = 0.70
         scene.FabricRoughness = 0.20
         scene.FabricTransparency = 12
-
-        mesh_positions, _, boundary = quality_piece_mesh(piece, 0.0, scene.ParticleDistance)
-        top, pin_span = opposite_top_edge_vertices(mesh_positions, boundary, 0.75 * blanket_width)
-        scene.PinSelection = [str(int(index)) for index in top]
-        log(f"blanket-pins=passed opposite-corners span={pin_span:.3f} indices={top}")
 
         collision_started = time.perf_counter()
         set_drape_target_source(scene, cube, thickness=2.0, deflection=1.0)
@@ -392,6 +404,7 @@ def main():
         cube.ViewObject.Visibility = True
         doc.recompute()
         events()
+        _assert_unpinned(scene, "initial solver build")
 
         view = Gui.activeDocument().activeView()
         view.viewAxonometric()
