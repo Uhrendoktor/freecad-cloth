@@ -1129,7 +1129,11 @@ def test_pr_simulation_evidence_uses_layered_outfit_acceptance_artifact() -> Non
     assert "needs.gui-tunic-visual" not in job
     assert "uses: ./.github/actions/publish-visual-evidence" in job
     layered_outfit = workflow.split("  gui-simple:", 1)[1].split("  gui-tunic-visual:", 1)[0]
-    assert "timeout-minutes: 15" in layered_outfit
+    assert (
+        "timeout-minutes: ${{ github.event_name == 'pull_request' && contains("
+        "github.event.pull_request.title, '[layered-intercloth-query-workers]') "
+        "&& 60 || 15 }}" in layered_outfit
+    )
     assert (
         'timeout: "360"'
         in layered_outfit.split("case: simulation-quality", 1)[1].split("case: layered-outfit", 1)[
@@ -1356,3 +1360,39 @@ def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
     match = re.search(r"(?m)^    rev: v([^\s]+)$", ruff_hook)
     assert match is not None
     assert match.group(1) == project_version
+
+
+
+def test_layered_intercloth_query_worker_experiment_is_opt_in_and_fail_closed() -> None:
+    """The 1/4/1/4 A/B runs are selected only by the dedicated PR title marker."""
+    workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
+        encoding="utf-8"
+    )
+    action = (
+        ROOT / ".github" / "actions" / "layered-intercloth-query-workers" / "action.yml"
+    ).read_text(encoding="utf-8")
+    contact = (ROOT / "freecad_cloth" / "simulation" / "InterClothContact.py").read_text(
+        encoding="utf-8"
+    )
+    acceptance = (ROOT / "tests" / "freecad_layered_garment_acceptance.py").read_text(
+        encoding="utf-8"
+    )
+    comparator = (
+        ROOT / "tools" / "ci" / "compare_layered_intercloth_query_workers.py"
+    ).read_text(encoding="utf-8")
+    gui_job = workflow.split("  gui-simple:", 1)[1].split(
+        "  gui-tunic-visual:", 1
+    )[0]
+
+    assert "[layered-intercloth-query-workers]" in gui_job
+    assert "uses: ./.github/actions/layered-intercloth-query-workers" in gui_job
+    assert "&& 60 || 15" in gui_job
+    assert "CLOTH_INTER_CLOTH_QUERY_WORKERS=1" in action
+    assert "CLOTH_INTER_CLOTH_QUERY_WORKERS=4" in action
+    assert "baseline_1_audit" in action and "candidate_1_audit" in action
+    assert "baseline_2_audit" in action and "candidate_2_audit" in action
+    assert "eps=0.0" in contact and "workers=query_workers" in contact
+    assert 'diagnostics_path = OUTPUT / "inter-cloth-diagnostics.log"' in acceptance
+    assert "MIN_QUERY_IMPROVEMENT = 0.10" in comparator
+    assert "MIN_INTER_CLOTH_IMPROVEMENT = 0.05" in comparator
+    assert "EXPECTED_CHECKPOINTS = (1, 15, 60)" in comparator

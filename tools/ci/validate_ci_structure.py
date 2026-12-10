@@ -42,6 +42,7 @@ REQUIRED = (
     ROOT / ".github/actions/freecad-container/action.yml",
     ROOT / ".github/actions/pbd-image/action.yml",
     ROOT / ".github/actions/publish-visual-evidence/action.yml",
+    ROOT / ".github/actions/layered-intercloth-query-workers/action.yml",
     ROOT / "tools/ci/run_freecad.py",
     ROOT / "tools/ci/command_runner.py",
     ROOT / "tools/ci/python_validation.py",
