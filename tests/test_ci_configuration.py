@@ -1181,9 +1181,9 @@ def test_main_publication_skips_guarded_rebase_activation_commits() -> None:
 
 def test_rebase_activation_document_describes_fail_closed_conflict_resolution() -> None:
     """Only resolver-fingerprinted conflicts may be transplanted automatically."""
-    activation = (
-        ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md"
-    ).read_text(encoding="utf-8")
+    activation = (ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md").read_text(
+        encoding="utf-8"
+    )
     assert "allowlisted conflict resolutions" in activation
     assert "exact replay-commit SHA" in activation
     assert "abort without updating the target branch" in activation
