@@ -1166,16 +1166,14 @@ def test_main_publication_checks_out_source_before_local_publisher_action() -> N
         'Expected "persist-credentials: false" in publisher_job.'
     )
 
-
-
 def test_main_publication_skips_guarded_rebase_activation_commits() -> None:
     """A rebase activation changes no visual inputs, so it must not request stale artifacts."""
-    publication = (
-        ROOT / ".github" / "workflows" / "main-publication.yml"
-    ).read_text(encoding="utf-8")
+    publication = (ROOT / ".github" / "workflows" / "main-publication.yml").read_text(
+        encoding="utf-8"
+    )
     assert "branches: [main]" in publication
     assert (
-        "if: ${{ !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') }}"
+        "if: \"${{ !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') }}\""
         in publication
     )
 
