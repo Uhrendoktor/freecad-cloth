@@ -18,6 +18,7 @@ permissions:
 jobs:
   publish:
     name: Publish main documentation assets
+    if: "${{ !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') }}"
     permissions:
       actions: write
       contents: write
