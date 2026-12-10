@@ -1,5 +1,5 @@
 name: Main documentation publication
-run-name: Main documentation publication
+run-name: Main push execution
 
 on:
   push:
@@ -17,8 +17,7 @@ permissions:
 
 jobs:
   publish:
-    name: Publish main documentation assets
-    if: "${{ !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') }}"
+    name: Main push execution
     permissions:
       actions: write
       contents: write

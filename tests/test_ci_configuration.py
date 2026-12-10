@@ -1167,16 +1167,39 @@ def test_main_publication_checks_out_source_before_local_publisher_action() -> N
     )
 
 
-def test_main_publication_skips_guarded_rebase_activation_commits() -> None:
-    """A rebase activation changes no visual inputs, so it must not request stale artifacts."""
+def test_main_publication_routes_rebase_activations_through_the_shared_engine() -> None:
+    """Every main push calls the engine; its event context selects publication or rebase."""
     publication = (ROOT / ".github" / "workflows" / "main-publication.yml").read_text(
         encoding="utf-8"
     )
     assert "branches: [main]" in publication
-    assert (
-        "if: \"${{ !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') }}\""
-        in publication
+    assert "uses: ./.github/workflows/canonical-execution.yml" in publication
+    assert "execution_mode: publication" in publication
+    assert "RUN REBASE: PR #" not in publication
+
+
+def test_rebase_activation_selects_only_the_guarded_broker_path() -> None:
+    """A RUN REBASE push runs the broker but skips image and documentation-publication work."""
+    workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
+        encoding="utf-8"
     )
+    marker = "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #')"
+
+    def job(name: str, next_name: str) -> str:
+        return workflow.split(f"  {name}:\n", maxsplit=1)[1].split(
+            f"\n  {next_name}:\n", maxsplit=1
+        )[0]
+
+    broker = job("guarded-rebase-pr", "agent-quality")
+    assert "github.event_name == 'push'" in broker
+    assert marker in broker
+    readiness = job("local_runner_readiness", "pbd_validation_image")
+    image = job("pbd_validation_image", "diagnostic-pbd-contact")
+    artifact_lookup = job("find-validation-artifacts", "gui-documentation-assets")
+    documentation_assets = job("gui-documentation-assets", "publish-readme-turntables")
+    readme_publish = job("publish-readme-turntables", "maintenance-cleanup")
+    for block in (readiness, image, artifact_lookup, documentation_assets, readme_publish):
+        assert marker in block
 
 
 def test_rebase_activation_document_describes_fail_closed_conflict_resolution() -> None:

@@ -376,10 +376,14 @@ def _validate_entrypoint_workflows() -> None:
     required_publication_markers = (
         "push:",
         "branches: [main]",
+        "uses: ./.github/workflows/canonical-execution.yml",
         "execution_mode: publication",
     )
-    if any(marker not in publication_workflow for marker in required_publication_markers):
-        msg = "main-publication.yml must be main-only and call canonical publication mode"
+    if (
+        any(marker not in publication_workflow for marker in required_publication_markers)
+        or "RUN REBASE: PR #" in publication_workflow
+    ):
+        msg = "main-publication.yml must route all main pushes through canonical publication/rebase selection"
         raise SystemExit(msg)
 
 
