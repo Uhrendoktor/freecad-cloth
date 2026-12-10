@@ -578,6 +578,17 @@ def test_public_garment_fixtures_never_create_pin_constraints() -> None:
                 )
 
 
+def test_backend_micro_benchmark_uses_no_fixed_particles() -> None:
+    """The non-GUI two-panel cloth benchmark must also remain a free drape."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "tests/drape_backend_micro.py").read_text(encoding="utf-8")
+    assert "system.pin(" not in source
+    assert "pins=" not in source
+    assert "micro backend must contain zero native pin constraints" in source
+    assert "micro backend acquired a pin during free-drape simulation" in source
+    assert '"pin_count": 0' in source
+
+
 def test_pbd_diagnostic_ladders_never_offer_pinned_rungs() -> None:
     """The cube/avatar simulation examples must stay pin-free like garment examples."""
     root = Path(__file__).resolve().parents[1]
