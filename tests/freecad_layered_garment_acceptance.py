@@ -89,6 +89,8 @@ def _native_pin_indices(backend: object) -> tuple[int, ...]:
         indices = tuple(sorted(int(index) for index in raw_pins))
     return indices
 
+
+
 def _assert_unpinned(scene: object, backend: object, context: str) -> None:
     """Fail the example if GUI properties or the native solver contain any pins."""
     mode = str(getattr(scene, "PinMode", ""))
@@ -100,6 +102,8 @@ def _assert_unpinned(scene: object, backend: object, context: str) -> None:
             % (context, mode, selection, native_indices)
         )
     _log("pin-free=passed context=%s mode=None selections=0 native=0" % context)
+
+
 
 def _log(message: str) -> None:
     """Write one flushed acceptance milestone to the artifact directory."""
