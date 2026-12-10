@@ -66,4 +66,6 @@ def assert_unpinned(
             "%s must remain unpinned at %s: mode=%s selection=%s native=%s"
             % (example, context, mode, selection, indices)
         )
-    log("pin-free=passed example=%s context=%s mode=None selections=0 native=0" % (example, context))
+    log(
+        "pin-free=passed example=%s context=%s mode=None selections=0 native=0" % (example, context)
+    )
