@@ -3,10 +3,34 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from typing import Protocol
 
 
-def native_pin_indices(backend: object) -> tuple[int, ...]:
+class _NativeSystem(Protocol):
+    pins: Mapping[int, Sequence[float]]
+
+
+class _NativeBackend(Protocol):
+    _pin_indices: Sequence[int]
+    system: _NativeSystem
+
+
+class _SimulationBase(Protocol):
+    backend: _NativeBackend
+
+
+class _SimulationProxy(Protocol):
+    def _base_or_restore(self) -> _SimulationBase: ...
+
+
+class _SimulationScene(Protocol):
+    PinMode: str
+    PinSelection: Sequence[str | int]
+    Proxy: _SimulationProxy
+
+
+def native_pin_indices(backend: _NativeBackend) -> tuple[int, ...]:
     """Return every fixed-particle index exposed by a native backend."""
     raw_indices = getattr(backend, "_pin_indices", ())
     indices = tuple(sorted(int(index) for index in (raw_indices or ())))
@@ -17,11 +41,11 @@ def native_pin_indices(backend: object) -> tuple[int, ...]:
 
 
 def assert_unpinned(
-    scene: object,
+    scene: _SimulationScene,
     context: str,
     *,
     log: Callable[[str], None],
-    backend: object | None = None,
+    backend: _NativeBackend | None = None,
     example: str = "cloth example",
 ) -> None:
     """Require PinMode=None, an empty GUI selection and zero native pins."""
@@ -31,9 +55,7 @@ def assert_unpinned(
         proxy = getattr(scene, "Proxy", None)
         restore = getattr(proxy, "_base_or_restore", None)
         if not callable(restore):
-            raise RuntimeError(
-                "%s has no native simulation backend at %s" % (example, context)
-            )
+            raise RuntimeError("%s has no native simulation backend at %s" % (example, context))
         base = restore()
         backend = getattr(base, "backend", None)
     if backend is None:
@@ -44,7 +66,4 @@ def assert_unpinned(
             "%s must remain unpinned at %s: mode=%s selection=%s native=%s"
             % (example, context, mode, selection, indices)
         )
-    log(
-        "pin-free=passed example=%s context=%s mode=None selections=0 native=0"
-        % (example, context)
-    )
+    log("pin-free=passed example=%s context=%s mode=None selections=0 native=0" % (example, context))
