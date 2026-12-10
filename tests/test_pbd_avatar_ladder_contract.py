@@ -24,6 +24,7 @@ def test_avatar_ladder_contract_is_diagnostic_only_and_frozen() -> None:
     assert "rung-6-avatar-pinned" not in SOURCE
     assert 'scene.PinMode = "None"' in HELPERS
     assert "native solver contains forbidden fixed particles" in HELPERS
+    assert '"pin_count": 0' in HELPERS
 
     expected_source_fragments = (
         'target="avatar"',
