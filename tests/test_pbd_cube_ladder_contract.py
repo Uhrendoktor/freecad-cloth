@@ -49,6 +49,11 @@ def test_cube_ladder_contract_is_gate_and_frozen() -> None:
     assert "DIAGNOSTIC_CASE_COUNT = 4" in validator
     assert 'record.get("case", {}).get("pin_mode") != "None"' in validator
     assert 'record.get("solver", {}).get("pin_count") != 0' in validator
+    assert '"cube-ladder-manifest.json", 4' in validator
+    assert '"avatar-ladder-manifest.json", 4' in validator
+    assert "rung-1-cube-free-drape/step-000.png" in workflow
+    assert "rung-1-cube-pinned" not in workflow
+    assert "rung-6-avatar-pinned" not in workflow
 
     # The canonical job owns the full ladder gate and uploads the frozen evidence.
     assert "simulation-ladder:" in workflow
