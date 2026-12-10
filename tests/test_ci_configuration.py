@@ -85,6 +85,7 @@ def test_simulation_quality_readiness_has_native_gui_and_screenshot_gates() -> N
     assert "os._exit(0)" in acceptance, 'Expected "os._exit(0)" in acceptance.'
     assert "os._exit(1)" in acceptance, 'Expected "os._exit(1)" in acceptance.'
 
+
 def test_freecad_timeout_is_positive_and_declared_once() -> None:
     """The application timeout comes from the project configuration."""
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
