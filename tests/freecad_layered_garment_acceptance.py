@@ -50,6 +50,11 @@ import Sketcher
 
 OUTPUT = Path(os.environ.get("CLOTH_LAYERED_OUTFIT_DIR", "artifacts/layered-outfit"))
 os.environ["CLOTH_INTER_CLOTH_DIAGNOSTICS"] = "1"
+if os.environ.get("CLOTH_INTER_CLOTH_QUERY_WORKERS") is not None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    diagnostics_path = OUTPUT / "inter-cloth-diagnostics.log"
+    diagnostics_path.unlink(missing_ok=True)
+    os.environ["CLOTH_INTER_CLOTH_DIAGNOSTICS_FILE"] = str(diagnostics_path)
 LOG = OUTPUT / "layered-outfit-progress.log"
 IMAGE_WIDTH = 960
 IMAGE_HEIGHT = 720
