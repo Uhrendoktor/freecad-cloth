@@ -246,6 +246,7 @@ def main() -> None:
         _qt,
     )
     from freecad_cloth.simulation.SimulationCommands import create_quality_simulation_scene
+    from tests.support.freecad_pin_free import assert_unpinned
 
     qt_core = _qt()
     app = QtWidgets.QApplication.instance()
@@ -270,6 +271,13 @@ def main() -> None:
         if backend is None:
             msg = "Realtime preview did not initialize its solver backend"
             raise RuntimeError(msg)
+        assert_unpinned(
+            scene,
+            "initial realtime preview",
+            log=lambda message: print(message, flush=True),
+            backend=backend,
+            example="realtime preview",
+        )
 
         stage_names = (
             "advance_preview_frame",
@@ -339,6 +347,13 @@ def main() -> None:
             started_at = time.perf_counter()
             try:
                 original_advance(obj)
+                assert_unpinned(
+                    scene,
+                    "realtime preview tick",
+                    log=lambda message: print(message, flush=True),
+                    backend=proxy._base_or_restore().backend,
+                    example="realtime preview",
+                )
             finally:
                 record_stage("advance_preview_frame", started_at)
 
