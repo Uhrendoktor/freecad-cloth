@@ -581,6 +581,23 @@ def test_public_garment_fixtures_never_create_pin_constraints() -> None:
                 )
 
 
+def test_pbd_diagnostic_ladders_never_offer_pinned_rungs() -> None:
+    """The cube/avatar simulation examples must stay pin-free like garment examples."""
+    root = Path(__file__).resolve().parents[1]
+    helper = (root / "tests/support/pbd_contact_helpers.py").read_text(encoding="utf-8")
+    for relative_path, pinned_case in (
+        ("tests/freecad_pbd_cube_ladder.py", "rung-1-cube-pinned"),
+        ("tests/freecad_pbd_avatar_ladder.py", "rung-6-avatar-pinned"),
+    ):
+        source = (root / relative_path).read_text(encoding="utf-8")
+        assert pinned_case not in source
+        assert '"pin_mode": "Automatic"' not in source
+        assert '"pin_mode": "None"' in source
+        assert ".pin(" not in source
+    assert 'scene.PinMode = "None"' in helper
+    assert "native solver contains forbidden fixed particles" in helper
+
+
 def test_validator_rejects_explicit_pin_mode(tmp_path: Path) -> None:
     """No layered garment fixture may opt into explicit pin constraints."""
     manifest_path = _valid_artifact(tmp_path)
