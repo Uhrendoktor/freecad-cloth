@@ -247,9 +247,15 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
-    activation = (
+    cleanup_activation = (
         "github.event_name == 'push' && github.ref == 'refs/heads/main' && "
         "startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')"
+    )
+    rebase_activation = "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #')"
+    reserved_activation = (
+        "github.event_name == 'push' && github.ref == 'refs/heads/main' && "
+        "(startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP') || "
+        "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #'))"
     )
     readiness = workflow.split("  local_runner_readiness:", 1)[1].split(
         "  pbd_validation_image:", 1
@@ -258,8 +264,8 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     cleanup = workflow.split("  maintenance-cleanup:", 1)[1].split("  artifact-budget:", 1)[0]
     artifact_budget = workflow.split("  artifact-budget:", 1)[1].split("  benchmark:", 1)[0]
 
-    assert f"!({activation})" in readiness
-    assert f"!({activation})" in image
+    assert f"!({reserved_activation})" in readiness
+    assert f"!({cleanup_activation})" in image
     assert "runs-on: ${{ fromJSON(inputs.runner_target) }}" in cleanup
     assert "default: '\"ubuntu-latest\"'" in workflow
     assert "self-hosted" not in workflow
