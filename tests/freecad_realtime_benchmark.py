@@ -46,20 +46,7 @@ type _ProjectionResult = tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]
 type _MeshProjectCallable = Callable[..., _ProjectionResult]
 
 
-class _StitchedPairsCallable(Protocol):
-    """Preserve cached stitch topology and clearance keywords through instrumentation."""
-
-    def __call__(
-        self,
-        projector: MeshCollisionProjector,
-        positions_mm: npt.NDArray[np.float64],
-        contact_normals: npt.NDArray[np.float64],
-        stitches: Sequence[tuple[int, int]],
-        pinned_indices: Sequence[int] = (),
-        *,
-        stitch_topology: StitchGroupTopology | None = None,
-        clearance_mm: float | npt.ArrayLike | None = None,
-    ) -> _ProjectionResult: ...
+type _StitchedPairsCallable = Callable[..., _ProjectionResult]
 
 
 
