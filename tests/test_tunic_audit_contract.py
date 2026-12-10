@@ -609,7 +609,7 @@ def test_pbd_ci_image_is_pinned_and_preinstalled() -> None:
 
 
 def test_production_tunic_audit_is_a_blocking_gate() -> None:
-    """Require a physical tunic audit for all PRs and a paired A/B gate only for OpenMP work."""
+    """Require a physical tunic audit for all PRs and a paired cache gate only for cache work."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
@@ -631,13 +631,13 @@ def test_production_tunic_audit_is_a_blocking_gate() -> None:
     production_steps = gui.split("      - uses: ./.github/actions/pbd-tunic-audit")[1:]
     assert len(production_steps) == 4
     assert "id: baseline_1_audit" in production_steps[0]
-    assert 'mode: "0"' in production_steps[0]
+    assert 'stitch-cache: "0"' in production_steps[0]
     assert "profile-name: baseline-1" in production_steps[0]
     assert 'timeout-seconds: "600"' in production_steps[0]
     assert "collect-evidence:" in production_steps[0]
-    openmp_marker = "contains(github.event.pull_request.title, '[openmp-team-reuse]')"
+    stitch_cache_marker = "contains(github.event.pull_request.title, '[stitch-group-cache]')"
     for step in production_steps[1:]:
-        assert openmp_marker in step
+        assert stitch_cache_marker in step
     assert "profile-name: candidate-1" in production_steps[1]
     assert "profile-name: baseline-2" in production_steps[2]
     assert "profile-name: candidate-2" in production_steps[3]
@@ -647,21 +647,23 @@ def test_production_tunic_audit_is_a_blocking_gate() -> None:
     assert 'default: "600"' in production_action
     assert "timeout-seconds: ${{ inputs.timeout-seconds }}" in production_action
     assert "PYTHONPATH=/opt/pypbd-openmp-experiment:/workspace" in production_action
-    assert "inputs.mode" in production_action
+    assert "CLOTH_PBD_OPENMP_TEAM_REUSE=1" in production_action
+    assert "CLOTH_PBD_STITCH_GROUP_CACHE=${{ inputs.stitch-cache }}" in production_action
+    assert "inputs.stitch-cache" in production_action
     assert "CLOTH_PBD_SUBSTEPS=16" in production_action
     assert "CLOTH_PBD_COLLISION_TOLERANCE_MM=2.0" in production_action
     assert "compare_pbd_openmp_team_reuse.py" in gui
     assert (
         openmp_marker in gui.split("      - name: Compare matched native production profiles", 1)[1]
     )
-    assert "artifacts/pbd-openmp-team-reuse/comparison.json" in gui
-    assert "OPENMP_EXPERIMENT:" in gui
+    assert "artifacts/pbd-stitch-group-cache/comparison.json" in gui
+    assert "STITCH_CACHE_EXPERIMENT:" in gui
     assert "The 90-step baseline physical/visual audit must pass." in gui
     assert (
-        "All four complete 90-step audits and the matched timing comparison are blocking for the OpenMP experiment."
+        "All four complete 90-step audits and the matched timing comparison are blocking for the stitch-group-cache experiment."
         in gui
     )
-    assert "5% projection" in gui
+    assert "10% stitch-reconciliation" in gui
     assert "non-regressing wall-time gates" in gui
 
     validator = (ROOT / "tools" / "ci" / "validate_realtime_benchmark.py").read_text(
@@ -682,8 +684,8 @@ def test_production_tunic_wrapper_dispatches_in_freecad_macro_host() -> None:
     )
 
 
-def test_openmp_experiment_preloads_the_source_built_binding_before_the_tunic_fixture() -> None:
-    """Prevent an A/B run from silently importing the installed wheel in both modes."""
+def test_stitch_cache_experiment_preloads_the_source_built_binding_before_the_tunic_fixture() -> None:
+    """Keep the same isolated native PBD binary in the uncached and cached comparison arms."""
     wrapper = (ROOT / "tests" / "freecad_tunic_audit.py").read_text(encoding="utf-8")
     assert "def _load_openmp_experiment_binding() -> None:" in wrapper
     assert 'spec_from_file_location("pypbd", module_path)' in wrapper

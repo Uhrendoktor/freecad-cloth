@@ -436,7 +436,7 @@ jobs:
           if [[ "$STITCH_CACHE_EXPERIMENT" == "true" ]]; then
             for outcome in "$BASELINE_1_OUTCOME" "$CANDIDATE_1_OUTCOME" "$BASELINE_2_OUTCOME" "$CANDIDATE_2_OUTCOME" "$COMPARISON_OUTCOME"; do
               if [[ "$outcome" != "success" ]]; then
-                echo "::error title=Paired production audit failed::All four complete 90-step audits and the matched timing comparison are blocking for the OpenMP experiment."
+                echo "::error title=Paired production audit failed::All four complete 90-step audits and the matched timing comparison are blocking for the stitch-group-cache experiment."
                 exit 1
               fi
             done

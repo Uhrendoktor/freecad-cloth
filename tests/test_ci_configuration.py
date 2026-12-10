@@ -177,10 +177,10 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
         assert "id: " in step
         assert "image:" in step
     assert "id: baseline_1_audit" in production_tunic_steps[0]
-    assert 'mode: "0"' in production_tunic_steps[0]
+    assert 'stitch-cache: "0"' in production_tunic_steps[0]
     assert "profile-name: baseline-1" in production_tunic_steps[0]
     assert "id: candidate_1_audit" in production_tunic_steps[1]
-    assert 'mode: "1"' in production_tunic_steps[1]
+    assert 'stitch-cache: "1"' in production_tunic_steps[1]
     assert "profile-name: candidate-1" in production_tunic_steps[1]
     assert "id: baseline_2_audit" in production_tunic_steps[2]
     assert "profile-name: baseline-2" in production_tunic_steps[2]
@@ -191,11 +191,13 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert 'default: "600"' in production_action
     assert "timeout-seconds: ${{ inputs.timeout-seconds }}" in production_action
     assert "PYTHONPATH=/opt/pypbd-openmp-experiment:/workspace" in production_action
-    assert "inputs.mode" in production_action
+    assert "inputs.stitch-cache" in production_action
+    assert "CLOTH_PBD_OPENMP_TEAM_REUSE=1" in production_action
+    assert "CLOTH_PBD_STITCH_GROUP_CACHE=${{ inputs.stitch-cache }}" in production_action
     assert "CLOTH_PBD_SUBSTEPS=16" in production_action
     assert "CLOTH_PBD_COLLISION_TOLERANCE_MM=2.0" in production_action
     assert "compare_pbd_openmp_team_reuse.py" in tunic_audit
-    assert "artifacts/pbd-openmp-team-reuse/comparison.json" in tunic_audit
+    assert "artifacts/pbd-stitch-group-cache/comparison.json" in tunic_audit
     assert "Report production tunic audit outcome" in tunic_audit
     for step_id in (
         "baseline_1_audit",
