@@ -28,12 +28,17 @@ def test_interactive_arrange_gifs_use_a_bounded_palette_for_pr_evidence() -> Non
     )
     recorder = (ROOT / "tests" / "support" / "freecad_input.py").read_text(encoding="utf-8")
 
-    assert source.count("stop(max_colors=48)") == 2
+    assert source.count("stop(max_colors=40)") == 2
     assert source.count("scale=0.5") == 2
     assert "max_colors: int = 64" in recorder
     assert "write_gif(self.frames, self.path, fps=self.fps, max_colors=max_colors)" in recorder
     pose = (ROOT / "tests" / "freecad_avatar_pose_ui_acceptance.py").read_text(encoding="utf-8")
-    assert "recorder.stop(max_colors=48)" in pose
+    assert "recorder.stop(max_colors=40)" in pose
+
+    shape_editor = (ROOT / "tests" / "freecad_avatar_shape_editor_acceptance.py").read_text(
+        encoding="utf-8"
+    )
+    assert shape_editor.count("stop(max_colors=40)") == 2
 
 
 def test_turntable_still_uses_persistent_drape_target():
