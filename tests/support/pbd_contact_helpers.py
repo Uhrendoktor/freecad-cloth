@@ -1051,6 +1051,7 @@ def build_ladder_case_record(
         "case": case_record,
         "solver": {
             "backend": "pbd",
+            "pin_count": 0,
             "particle_distance_mm": float(getattr(scene, "ParticleDistance", 0.0)),
             "iterations": int(getattr(scene, "SolverIterations", 0)),
             "substeps": int(getattr(scene, "SolverSubsteps", 0)),
