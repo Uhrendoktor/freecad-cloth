@@ -24,8 +24,8 @@ FreeCAD Cloth adds garment-pattern design and cloth simulation to FreeCAD. Creat
 The examples deliberately separate a basic simulation check from the complete garment workflow:
 
 1. [Install FreeCAD Cloth](docs/users/INSTALLATION.md) and verify that the three workbenches appear in FreeCAD.
-2. Run [Blanket over Cube](docs/users/EXAMPLES.md#1-blanket-over-cube) to check a small pattern, collision target, pinning, and drape without sewing or mannequin complexity.
-3. Follow the [end-to-end Tunic guide](docs/users/USER_GUIDE.md) for the complete pattern-to-drape journey. The guide covers avatar dimensions, seams, fitting, optional posing, simulation, and diagnosis.
+2. Run [Blanket over Cube](docs/users/EXAMPLES.md#1-blanket-over-cube) to check free cloth, gravity-driven drape, and collision without sewing or mannequin complexity.
+3. Follow the [end-to-end Tunic guide](docs/users/USER_GUIDE.md) for the complete pin-free pattern-to-drape journey. Shipped examples use `PinMode=None`, an empty `PinSelection`, and zero native solver pins.
 
 ## Inside the workbench
 
