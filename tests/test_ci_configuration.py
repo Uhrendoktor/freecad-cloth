@@ -1293,3 +1293,18 @@ def test_typecheck_and_policy_commands_must_be_standalone() -> None:
     assert commands["Pyright production inventory"] == ("pyright", "-p", "pyrightconfig.json")
     assert commands["Ruff format"][1:5] == ("-m", "ruff", "format", "--check")
     assert commands["Ruff lint"][1:4] == ("-m", "ruff", "check")
+
+def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
+    """The CLI and pre-commit hook must run the same Ruff release."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    dev_requirements = pyproject["project"]["optional-dependencies"]["dev"]
+    ruff_requirement = next(item for item in dev_requirements if item.startswith("ruff=="))
+    project_version = ruff_requirement.removeprefix("ruff==")
+
+    precommit = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    ruff_hook = precommit.split(
+        "  - repo: https://github.com/astral-sh/ruff-pre-commit\n", maxsplit=1
+    )[1].split("\n\n", maxsplit=1)[0]
+    match = re.search(r"(?m)^    rev: v([^\\s]+)$", ruff_hook)
+    assert match is not None
+    assert match.group(1) == project_version
