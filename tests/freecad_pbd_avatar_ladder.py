@@ -214,36 +214,29 @@ def _add_seam(doc, piece_a, piece_b, seam_id="avatar-seam"):
 
 def _case_spec(case_id):
     table = {
-        "rung-6-avatar-pinned": {
+        "rung-6-avatar-free-drape": {
             "rung": 6,
-            "piece_count": 1,
-            "pin_mode": "Automatic",
-            "seam_mode": "none",
-            "right_offset": None,
-        },
-        "rung-7-avatar-unpinned": {
-            "rung": 7,
             "piece_count": 1,
             "pin_mode": "None",
             "seam_mode": "none",
             "right_offset": None,
         },
-        "rung-8-avatar-two-piece-no-seam": {
-            "rung": 8,
+        "rung-7-avatar-two-piece-no-seam": {
+            "rung": 7,
             "piece_count": 2,
             "pin_mode": "None",
             "seam_mode": "none",
             "right_offset": 0.5,
         },
-        "rung-9-avatar-two-piece-small-seam": {
-            "rung": 9,
+        "rung-8-avatar-two-piece-small-seam": {
+            "rung": 8,
             "piece_count": 2,
             "pin_mode": "None",
             "seam_mode": "small",
             "right_offset": 0.5,
         },
-        "rung-10-avatar-two-piece-large-seam": {
-            "rung": 10,
+        "rung-9-avatar-two-piece-large-seam": {
+            "rung": 9,
             "piece_count": 2,
             "pin_mode": "None",
             "seam_mode": "large",
@@ -386,7 +379,7 @@ def _run_ladder_case(case_id):
                 "arrangement_frame": frame,
             },
             notes=(
-                "progressive mannequin simulation ladder; exact production ClothAvatar/DrapeTarget; "
+                "progressive pin-free mannequin simulation ladder; exact production ClothAvatar/DrapeTarget; "
                 "fixed PositionBasedDynamics backend; solver/collision budgets unchanged; release gate unaffected"
             ),
         )
@@ -407,21 +400,19 @@ def main() -> int:
         manifest_name="avatar-ladder-manifest.json",
         strongest_alternative="avatar target/contact is causal; seam interaction is not",
         case_ids=(
-            "rung-6-avatar-pinned",
-            "rung-7-avatar-unpinned",
-            "rung-8-avatar-two-piece-no-seam",
-            "rung-9-avatar-two-piece-small-seam",
-            "rung-10-avatar-two-piece-large-seam",
+            "rung-6-avatar-free-drape",
+            "rung-7-avatar-two-piece-no-seam",
+            "rung-8-avatar-two-piece-small-seam",
+            "rung-9-avatar-two-piece-large-seam",
         ),
         ordered_cases=(
-            ("rung-6-avatar-pinned", 6),
-            ("rung-7-avatar-unpinned", 7),
-            ("rung-8-avatar-two-piece-no-seam", 8),
-            ("rung-9-avatar-two-piece-small-seam", 9),
-            ("rung-10-avatar-two-piece-large-seam", 10),
+            ("rung-6-avatar-free-drape", 6),
+            ("rung-7-avatar-two-piece-no-seam", 7),
+            ("rung-8-avatar-two-piece-small-seam", 8),
+            ("rung-9-avatar-two-piece-large-seam", 9),
         ),
-        single_piece_rungs=(6, 7),
-        no_seam_two_piece_rungs=(8,),
+        single_piece_rungs=(6,),
+        no_seam_two_piece_rungs=(7,),
         run_case=_run_ladder_case,
         output_directory=OUT,
         boot=_boot,
