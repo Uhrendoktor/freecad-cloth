@@ -1200,6 +1200,7 @@ def test_rebase_activation_selects_only_the_guarded_broker_path() -> None:
     readme_publish = job("publish-readme-turntables", "maintenance-cleanup")
     for block in (readiness, image, artifact_lookup, documentation_assets, readme_publish):
         assert marker in block
+        assert 'if: "${{' in block
 
 
 def test_rebase_activation_document_describes_fail_closed_conflict_resolution() -> None:
