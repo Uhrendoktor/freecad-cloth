@@ -3,6 +3,7 @@
 
 import contextlib
 import os
+import sys
 import tempfile
 import time
 from collections.abc import Sequence
@@ -12,6 +13,10 @@ from typing import TYPE_CHECKING, Protocol
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from tests.support.freecad_pin_free import assert_unpinned
 
