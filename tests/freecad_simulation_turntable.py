@@ -382,7 +382,22 @@ def build_simulation_state(doc):
     panel.ViewObject.Visibility = True
     cube.ViewObject.Visibility = True
     doc.recompute()
-    positions = tuple(scene.Proxy._base_or_restore().backend.positions())
+    base = scene.Proxy._base_or_restore()
+    backend = base.backend
+    collision_surface = backend.solver_collision_surface
+    if collision_surface is None:
+        raise RuntimeError("README blanket lost its native collision target")
+    if getattr(backend, "_collision_projector", None) is None:
+        raise RuntimeError("README blanket closed cube did not enable position-level contact")
+    log(
+        "collision-target=ready source=%s vertices=%d triangles=%d position-projection=ready"
+        % (
+            scene.DrapeTarget.SourceObject.Name,
+            len(collision_surface.vertices),
+            len(collision_surface.triangles),
+        )
+    )
+    positions = tuple(backend.positions())
     assert_unpinned(scene, "after initial scene recompute", log=log, example="README blanket")
     log(
         "stage=scene-build-pass particles=%d particle_distance=%.1f solver_iterations=%d solver_substeps=%d elapsed_ms=%.1f"

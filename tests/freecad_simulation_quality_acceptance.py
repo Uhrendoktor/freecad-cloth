@@ -384,6 +384,11 @@ def run_acceptance() -> None:
             if scene is None or target is None or target_body is None:
                 msg = "quality simulation did not survive save/reload"
                 raise RuntimeError(msg)
+            # Native PBD objects are intentionally transient and are rebuilt by
+            # the restored document proxy on recompute after reopening the file.
+            reloaded.recompute()
+            _events()
+            _progress("document-recomputed-after-reload")
             assert_unpinned(
                 scene, "save/reload", log=_progress, example="simulation quality acceptance"
             )
