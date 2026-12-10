@@ -1,5 +1,5 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-"""Collision-aware support selection for layered-outfit acceptance fixtures."""
+"""Body-depth sampling and garment-panel placement helpers for free-drape fixtures."""
 
 from __future__ import annotations
 
