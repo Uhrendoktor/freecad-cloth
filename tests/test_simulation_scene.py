@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
+
+import pytest
 
 from freecad_cloth.pattern.PatternIR import BoundaryIR, PatternIR, PieceIR, SeamIR
 from freecad_cloth.shared.Collision import CollisionSurface
@@ -71,26 +73,26 @@ def _signature_target() -> SimpleNamespace:
     )
 
 
-def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch) -> None:
+def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """A public scene factory must not create transient automatic boundary pins."""
     class FakeFeature:
         def __init__(self, name: str) -> None:
             self.Name = name
             self.Label = name
 
-        def addProperty(self, _type_name: str, _name: str, _group: str):
+        def addProperty(self, _type_name: str, _name: str, _group: str) -> "FakeFeature":
             return self
 
     class FakeDocument:
         def __init__(self) -> None:
             self.objects: list[FakeFeature] = []
 
-        def addObject(self, _object_type: str, name: str):
+        def addObject(self, _object_type: str, name: str) -> FakeFeature:
             feature = FakeFeature(name)
             self.objects.append(feature)
             return feature
 
-        def getObject(self, name: str):
+        def getObject(self, name: str) -> FakeFeature | None:
             return next((obj for obj in self.objects if obj.Name == name), None)
 
     from freecad_cloth.common import GarmentDocument
@@ -102,7 +104,11 @@ def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch) -> None:
     )
     monkeypatch.setattr(GarmentDocument, "link_garment_object", lambda *_args: None)
 
-    scene = SimulationObjects.create_simulation_scene(FakeDocument(), build=False)
+    fake_document = cast(Any, FakeDocument())
+    scene = cast(
+        Any,
+        SimulationObjects.create_simulation_scene(fake_document, build=False),
+    )
 
     assert scene.PinMode == "None"
     assert scene.PinSelection == []
