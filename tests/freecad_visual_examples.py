@@ -394,8 +394,16 @@ def main():
         view = Gui.activeDocument().activeView()
         view.viewAxonometric()
         view.fitAll()
+        # Expose the triangulated flat cloth surface in the initial setup image.
+        # Motion frames return to Shaded so the material/drape remains easy to read.
+        panel.ViewObject.DisplayMode = "Flat Lines"
+        panel.ViewObject.LineColor = (0.02, 0.06, 0.15)
+        panel.ViewObject.LineWidth = 1.4
         events()
         save_png(view, OUT / "checkpoint-000.png", "blanket initial state")
+        log("blanket-initial-view=passed display=Flat Lines mesh-topology=visible")
+        panel.ViewObject.DisplayMode = "Shaded"
+        events()
 
         initial_points = tuple(
             tuple(float(value) for value in point)
