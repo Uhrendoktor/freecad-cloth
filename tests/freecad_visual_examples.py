@@ -14,6 +14,7 @@ if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 
 from support.freecad_bootstrap import prepare_repository_root
+from support.freecad_pin_free import assert_unpinned
 
 ROOT = prepare_repository_root(__file__)
 
@@ -47,22 +48,6 @@ def events():
     app = QtWidgets.QApplication.instance()
     if app is not None:
         app.processEvents()
-
-
-def _assert_unpinned(scene, context):
-    """Require empty GUI selection and native solver pin state."""
-    mode = str(getattr(scene, "PinMode", ""))
-    selection = tuple(getattr(scene, "PinSelection", ()) or ())
-    backend = scene.Proxy._base_or_restore().backend
-    indices = tuple(sorted(int(index) for index in (getattr(backend, "_pin_indices", ()) or ())))
-    if not indices:
-        indices = tuple(sorted(int(index) for index in getattr(getattr(backend, "system", None), "pins", {})))
-    if mode != "None" or selection or indices:
-        raise RuntimeError(
-            "blanket example must remain unpinned at %s: mode=%s selection=%s native=%s"
-            % (context, mode, selection, indices)
-        )
-    log("pin-free=passed context=%s mode=None selections=0 native=0" % context)
 
 
 def save_png(view, path, state):
@@ -191,7 +176,7 @@ def render_motion(
         recompute_started = time.perf_counter()
         scene.Document.recompute()
         recompute_ms = 1000.0 * (time.perf_counter() - recompute_started)
-        _assert_unpinned(scene, "motion step %d" % target_step)
+        assert_unpinned(scene, "motion step %d" % target_step, log=log, example="blanket example")
         recomputes += 1
         solver_steps += delta_steps
         max_recompute_ms = max(max_recompute_ms, recompute_ms)
@@ -404,7 +389,7 @@ def main():
         cube.ViewObject.Visibility = True
         doc.recompute()
         events()
-        _assert_unpinned(scene, "initial solver build")
+        assert_unpinned(scene, "initial solver build", log=log, example="blanket example")
 
         view = Gui.activeDocument().activeView()
         view.viewAxonometric()
