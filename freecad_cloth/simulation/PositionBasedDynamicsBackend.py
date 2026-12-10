@@ -813,12 +813,12 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             f"effective_tolerance_mm={effective_tolerance_mm:.2f} "
             f"resolution={list(self._collision_sdf_resolution)}"
         )
-        # The position-level projection pass is required for high-detail avatar
-        # meshes where native PBD contact resolution leaves residual penetration.
-        # Simple blockers (for example the blanket's 12-triangle cube) already
-        # resolve reliably through native contacts; projecting them can overcorrect
-        # deeply intersecting points and create long mesh spikes.
-        if self._collision_projector is None and len(collision_surface.triangles) >= 1000:
+        # Supplement native contacts with a positional pass for every closed
+        # collision surface. Coarse, unpinned fabric can cross low-poly blockers
+        # between discrete native contacts; the projector keeps it on the exterior
+        # clearance shell. Open/non-manifold targets are rejected by the projector
+        # and continue to use native collision only.
+        if self._collision_projector is None and len(collision_surface.triangles) >= 4:
             try:
                 from freecad_cloth.simulation.MeshCollisionProjector import MeshCollisionProjector
 
