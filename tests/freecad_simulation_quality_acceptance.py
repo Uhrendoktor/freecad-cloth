@@ -294,7 +294,10 @@ def run_acceptance() -> None:
             msg = "Fast preset did not build a real simulation discretization"
             raise RuntimeError(msg)
         assert_unpinned(
-            scene, "initial quality simulation", log=_progress, example="simulation quality acceptance"
+            scene,
+            "initial quality simulation",
+            log=_progress,
+            example="simulation quality acceptance",
         )
 
         panel = SimulationQualityTaskPanel(scene)
