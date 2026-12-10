@@ -24,6 +24,8 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 
+from tests.support.freecad_pin_free import assert_unpinned
+
 if TYPE_CHECKING:
     from PySide2 import QtWidgets
 else:
@@ -60,21 +62,6 @@ def events():
     if app is not None:
         app.processEvents()
     Gui.updateGui()
-
-
-def _assert_unpinned(scene, backend, context):
-    """Fail if GUI properties or native solver state contain any pin constraints."""
-    mode = str(getattr(scene, "PinMode", ""))
-    selection = tuple(getattr(scene, "PinSelection", ()) or ())
-    indices = tuple(sorted(int(index) for index in (getattr(backend, "_pin_indices", ()) or ())))
-    if not indices:
-        indices = tuple(sorted(int(index) for index in getattr(getattr(backend, "system", None), "pins", {})))
-    if mode != "None" or selection or indices:
-        raise RuntimeError(
-            "debug tunic must remain unpinned at %s: mode=%s selection=%s native=%s"
-            % (context, mode, selection, indices)
-        )
-    log("pin-free=passed context=%s mode=None selections=0 native=0" % context)
 
 
 def show_task(panel):
@@ -401,7 +388,7 @@ def run():
         msg = "production seam graph produced no stitches"
         raise RuntimeError(msg)
     backend.set_stitches(stitches, compliance=0.0)
-    _assert_unpinned(scene, backend, "initial native solver")
+    assert_unpinned(scene, "initial native solver", log=log, backend=backend, example="debug tunic")
     target_vertices = [tuple(v) for v in avatar.Mesh.Points]
 
     debug_group = doc.addObject("App::DocumentObjectGroup", "DrapeDebug")
@@ -436,7 +423,7 @@ def run():
                 panel.step(target_step - current)
             doc.recompute()
             events()
-            _assert_unpinned(scene, backend, "step %d" % target_step)
+            assert_unpinned(scene, "step %d" % target_step, log=log, backend=backend, example="debug tunic")
             values = _metrics(backend, stitches, target_vertices, triangles, target_step)
             values["backend_requested"] = backend_requested
             metrics.append(values)
