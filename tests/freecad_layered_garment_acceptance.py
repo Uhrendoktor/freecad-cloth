@@ -89,7 +89,7 @@ def _native_pin_indices(backend: object) -> tuple[int, ...]:
         indices = tuple(sorted(int(index) for index in raw_pins))
     return indices
 
-def _assert_unpinned(scene: App.DocumentObject, backend: object, context: str) -> None:
+def _assert_unpinned(scene: object, backend: object, context: str) -> None:
     """Fail the example if GUI properties or the native solver contain any pins."""
     mode = str(getattr(scene, "PinMode", ""))
     selection = tuple(getattr(scene, "PinSelection", ()) or ())
