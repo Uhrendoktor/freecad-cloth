@@ -104,8 +104,6 @@ def test_freecad_timeout_is_positive_and_declared_once() -> None:
     )
 
 
-
-
 def test_freecad_timeout_override_accepts_extended_validation_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
