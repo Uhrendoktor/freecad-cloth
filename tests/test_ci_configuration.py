@@ -155,7 +155,7 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert tunic_audit.count('timeout-seconds: "600"') == 4
     assert workflow.count('timeout-seconds: "240"') == 1
     assert workflow.count('timeout-seconds: "360"') == 3
-    assert "matrix.group == 'core' && 360 || 120" in workflow
+    assert "(matrix.group == 'core' || matrix.group == 'pytest') && 360 || 120" in workflow
     assert simulation_ladder.count('timeout-seconds: "360"') == 1
     avatar_ladder_step = simulation_ladder.split(
         "test-script: tests/freecad_pbd_avatar_ladder.py", 1
@@ -163,7 +163,7 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert 'timeout-seconds: "180"' in avatar_ladder_step
     avatar_shape_entry = workflow.split("- {case: avatar-shape-editor", 1)[1].split("\n", 1)[0]
     assert 'timeout: "180"' in avatar_shape_entry
-    assert "matrix.group == 'core' && 360 || 120" in python_validation
+    assert "(matrix.group == 'core' || matrix.group == 'pytest') && 360 || 120" in python_validation
     assert turntable_validation.count('timeout-seconds: "360"') == 1
     assert blanket_visual.count('timeout-seconds: "360"') == 1
     assert "timeout-minutes: 10" in blanket_visual
@@ -247,9 +247,14 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
-    activation = (
+    cleanup_activation = (
         "github.event_name == 'push' && github.ref == 'refs/heads/main' && "
         "startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')"
+    )
+    rebase_activation = "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #')"
+    reserved_activation = (
+        "github.event_name == 'push' && github.ref == 'refs/heads/main' && "
+        f"(startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP') || {rebase_activation})"
     )
     readiness = workflow.split("  local_runner_readiness:", 1)[1].split(
         "  pbd_validation_image:", 1
@@ -258,8 +263,8 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     cleanup = workflow.split("  maintenance-cleanup:", 1)[1].split("  artifact-budget:", 1)[0]
     artifact_budget = workflow.split("  artifact-budget:", 1)[1].split("  benchmark:", 1)[0]
 
-    assert f"!({activation})" in readiness
-    assert f"!({activation})" in image
+    assert f"!({reserved_activation})" in readiness
+    assert f"!({cleanup_activation})" in image
     assert "runs-on: ${{ fromJSON(inputs.runner_target) }}" in cleanup
     assert "default: '\"ubuntu-latest\"'" in workflow
     assert "self-hosted" not in workflow

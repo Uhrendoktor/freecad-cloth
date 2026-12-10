@@ -10,7 +10,7 @@ The canonical execution workflow supports an exact-head full-validation activati
 4. The `guarded-rebase-pr` job in `.github/workflows/canonical-execution.yml` validates that the target is open, based on `main`, and hosted in this repository. It checks the branch head has not changed, rebases it onto the current `main`, and pushes with a force-with-lease.
 5. The same job dispatches `commit-validation.yml` in `full` mode for the rebased head SHA and target PR number.
 
-The rebase broker applies only allowlisted conflict resolutions after verifying the exact replay-commit SHA and expected current-main markers. Any unmatched conflict set, changed fingerprint, stale head, or failed ancestry check aborts without updating the target branch. A successful result is pushed only with `--force-with-lease`. Do not manually overwrite mainline files or bypass this broker with a direct write to protected `main`.
+The rebase broker applies only allowlisted conflict resolutions after verifying the exact replay-commit SHA and expected current-main markers. Any unmatched conflict set, changed fingerprint, stale head, or failed ancestry check must abort without updating the target branch. A successful result is pushed only with `--force-with-lease`. Do not manually overwrite mainline files or bypass this broker with a direct write to protected `main`.
 
 ## Validation result
 
