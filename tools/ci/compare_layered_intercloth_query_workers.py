@@ -264,9 +264,7 @@ def compare_layered_query_worker_audits(
             audit["signature"],
             label=f"{label}.matched_context_and_physics",
         )
-        reference_diagnostics = _as_object(
-            baseline[0].get("diagnostics"), "baseline-1.diagnostics"
-        )
+        reference_diagnostics = _as_object(baseline[0].get("diagnostics"), "baseline-1.diagnostics")
         audit_diagnostics = _as_object(audit.get("diagnostics"), f"{label}.diagnostics")
         for key in (
             "raw_candidate_pairs",
@@ -322,8 +320,7 @@ def compare_layered_query_worker_audits(
         )
     if projection_improvement < MIN_INTER_CLOTH_IMPROVEMENT:
         rejection_reasons.append(
-            f"inter-cloth projection improvement is below 5%: "
-            f"{projection_improvement * 100:.2f}%"
+            f"inter-cloth projection improvement is below 5%: {projection_improvement * 100:.2f}%"
         )
     if wall_time_change > 0.0:
         rejection_reasons.append(

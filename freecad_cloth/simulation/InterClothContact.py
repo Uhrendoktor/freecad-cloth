@@ -40,7 +40,6 @@ def _inter_cloth_query_workers_from_environment() -> int:
     return workers
 
 
-
 def _emit_contact_diagnostic(message: str) -> None:
     """Emit opt-in flushed contact-stage diagnostics for native acceptance runs."""
     emit_diagnostic(
