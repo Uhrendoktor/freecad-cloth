@@ -31,7 +31,9 @@ def assert_unpinned(
         proxy = getattr(scene, "Proxy", None)
         restore = getattr(proxy, "_base_or_restore", None)
         if not callable(restore):
-            raise RuntimeError("%s has no native simulation backend at %s" % (example, context))
+            raise RuntimeError(
+                "%s has no native simulation backend at %s" % (example, context)
+            )
         base = restore()
         backend = getattr(base, "backend", None)
     if backend is None:
@@ -42,4 +44,7 @@ def assert_unpinned(
             "%s must remain unpinned at %s: mode=%s selection=%s native=%s"
             % (example, context, mode, selection, indices)
         )
-    log("pin-free=passed example=%s context=%s mode=None selections=0 native=0" % (example, context))
+    log(
+        "pin-free=passed example=%s context=%s mode=None selections=0 native=0"
+        % (example, context)
+    )
