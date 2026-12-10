@@ -274,7 +274,6 @@ def test_validation_uses_the_canonical_release_gate_checklist() -> None:
 def test_dependency_policy_has_one_version_source_per_tool_class() -> None:
     policy = (ROOT / "docs" / "developers" / "DEPENDENCY_MANAGEMENT.md").read_text(encoding="utf-8")
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    precommit = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     assert "Do not maintain a second version matrix here." in policy
     assert "`pyproject.toml`" in policy
     assert "`.pre-commit-config.yaml`" in policy

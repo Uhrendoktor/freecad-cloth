@@ -1294,6 +1294,7 @@ def test_typecheck_and_policy_commands_must_be_standalone() -> None:
     assert commands["Ruff format"][1:5] == ("-m", "ruff", "format", "--check")
     assert commands["Ruff lint"][1:4] == ("-m", "ruff", "check")
 
+
 def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
     """The CLI and pre-commit hook must run the same Ruff release."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
