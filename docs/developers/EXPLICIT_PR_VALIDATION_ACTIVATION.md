@@ -15,3 +15,9 @@ The rebase broker applies only allowlisted conflict resolutions after verifying 
 ## Validation result
 
 A queued run is not a validation result. Verify that the dispatched run's head SHA matches the rebased PR head, all required jobs completed successfully, and any GUI acceptance artifacts were inspected before marking the PR ready or merging it.
+
+## Performance-PR follow-through
+
+A successful rebase and full-validation run establish that the rebased source integrates and passes the repository's functional gates. They do **not** establish that a performance optimization is accepted.
+
+For a performance PR, keep the PR Draft until its declared measurement protocol is rerun on the exact rebased head. Preserve the prescribed cache/profile order, identical input fixtures, output equivalence checks, all physical/visual gates, hardware/runtime provenance, and explicit performance thresholds. Report per-profile and median results; do not infer a speedup from one warm run, an older head, or a full-validation pass. If the rebased code changes the benchmarked path or fixture, update the protocol and obtain review before comparing results.

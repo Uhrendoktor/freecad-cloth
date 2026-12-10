@@ -1203,6 +1203,21 @@ def test_rebase_activation_selects_only_the_guarded_broker_path() -> None:
         assert 'if: "${{' in block
 
 
+
+def test_activation_doc_separates_rebase_validation_from_performance_acceptance() -> None:
+    """Full validation must not be misrepresented as accepted performance evidence."""
+    activation = (
+        ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md"
+    ).read_text(encoding="utf-8")
+    assert "## Performance-PR follow-through" in activation
+    assert "They do **not** establish that a performance optimization is accepted." in (
+        activation
+    )
+    assert "exact rebased head" in activation
+    assert "cache/profile order" in activation
+    assert "output equivalence checks" in activation
+    assert "explicit performance thresholds" in activation
+
 def test_rebase_activation_document_describes_fail_closed_conflict_resolution() -> None:
     """Only resolver-fingerprinted conflicts may be transplanted automatically."""
     activation = (ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md").read_text(
