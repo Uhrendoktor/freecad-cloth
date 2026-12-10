@@ -399,9 +399,24 @@ def main():
         panel.ViewObject.DisplayMode = "Flat Lines"
         panel.ViewObject.LineColor = (0.02, 0.06, 0.15)
         panel.ViewObject.LineWidth = 1.4
+        original_diffuse_colors = panel.ViewObject.DiffuseColor
+        face_count = len(panel.Mesh.Facets)
+        diagnostic_palette = (
+            (0.14, 0.32, 0.78),
+            (0.16, 0.34, 0.80),
+            (0.13, 0.30, 0.75),
+            (0.15, 0.33, 0.77),
+        )
+        panel.ViewObject.DiffuseColor = [
+            diagnostic_palette[index % len(diagnostic_palette)] for index in range(face_count)
+        ]
         events()
         save_png(view, OUT / "checkpoint-000.png", "blanket initial state")
-        log("blanket-initial-view=passed display=Flat Lines mesh-topology=visible")
+        log(
+            "blanket-initial-view=passed display=Flat Lines mesh-topology=visible "
+            f"facets={face_count} diagnostic-colors={len(diagnostic_palette)}"
+        )
+        panel.ViewObject.DiffuseColor = original_diffuse_colors
         panel.ViewObject.DisplayMode = "Shaded"
         events()
 
