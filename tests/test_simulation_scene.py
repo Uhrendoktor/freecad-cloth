@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, TypedDict, cast
+from typing import Any, TYPE_CHECKING, TypedDict, cast
 
 import pytest
 
@@ -75,6 +75,7 @@ def _signature_target() -> SimpleNamespace:
 
 def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """A public scene factory must not create transient automatic boundary pins."""
+
     class FakeFeature:
         def __init__(self, name: str) -> None:
             self.Name = name
