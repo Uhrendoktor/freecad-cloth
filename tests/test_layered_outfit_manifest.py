@@ -489,15 +489,11 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "armhole_z = 0.62 * garment_height" not in panel
     assert "SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0" in source
     assert (
-        "shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM"
-        in source
+        "shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM" in source
     )
-    assert "scene.PinMode = \"None\"" in source
+    assert 'scene.PinMode = "None"' in source
     assert "scene.PinSelection = []" in source
-    assert (
-        'assert_unpinned(scene, "initial solver build", log=_log, backend=backend'
-        in source
-    )
+    assert 'assert_unpinned(scene, "initial solver build", log=_log, backend=backend' in source
     assert '"pin_constraints": {"mode": str(scene.PinMode), "count": 0}' in source
     assert "shirt_panel_width = max(420.0, shoulder_width + 40.0)" in source
     assert "shirt_hem_width = max(480.0, shirt_panel_width + 10.0)" in source
