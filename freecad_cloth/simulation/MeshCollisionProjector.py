@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
+from pydantic.dataclasses import dataclass
 from scipy.spatial import KDTree
 
 from freecad_cloth.shared.Collision import CollisionSurface
@@ -528,6 +529,79 @@ class MeshCollisionProjector:
         return corrected, contact_normals
 
 
+@dataclass(frozen=True, slots=True)
+class StitchGroupTopology:
+    """Immutable connected components for a fixed set of sewn particle pairs."""
+
+    particle_count: int
+    groups: tuple[tuple[int, ...], ...]
+
+
+def build_stitch_group_topology(
+    stitches: Sequence[tuple[int, int]],
+    particle_count: int,
+) -> StitchGroupTopology:
+    """Build deterministic connected components for an immutable stitch graph.
+
+    Args:
+        stitches: Validated particle-index pairs that form the authored seam graph.
+        particle_count: Number of particles in the cloth system.
+
+    Returns:
+        Sorted, immutable particle-index components. Isolated particles are omitted.
+
+    Raises:
+        ValueError: If the particle count or any stitch index is invalid.
+    """
+    if (
+        isinstance(particle_count, bool)
+        or not isinstance(particle_count, int)
+        or particle_count < 0
+    ):
+        msg = "stitch topology particle count must be a non-negative integer"
+        raise ValueError(msg)
+
+    parent = list(range(particle_count))
+    rank = [0] * particle_count
+    touched: set[int] = set()
+
+    def find(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        root_left, root_right = find(left), find(right)
+        if root_left == root_right:
+            return
+        if rank[root_left] < rank[root_right]:
+            root_left, root_right = root_right, root_left
+        parent[root_right] = root_left
+        if rank[root_left] == rank[root_right]:
+            rank[root_left] += 1
+
+    for raw_left, raw_right in stitches:
+        left, right = int(raw_left), int(raw_right)
+        if not 0 <= left < particle_count or not 0 <= right < particle_count:
+            msg = "stitch pair index is outside the collision position array"
+            raise ValueError(msg)
+        if left == right:
+            continue
+        touched.add(left)
+        touched.add(right)
+        union(left, right)
+
+    groups: dict[int, list[int]] = {}
+    for index in sorted(touched):
+        groups.setdefault(find(index), []).append(index)
+
+    return StitchGroupTopology(
+        particle_count=particle_count,
+        groups=tuple(tuple(group) for group in groups.values()),
+    )
+
+
 def project_stitched_pairs(
     projector: MeshCollisionProjector,
     positions_mm: npt.ArrayLike,
@@ -535,6 +609,7 @@ def project_stitched_pairs(
     stitches: Sequence[tuple[int, int]],
     pinned_indices: Sequence[int] = (),
     *,
+    stitch_topology: StitchGroupTopology | None = None,
     clearance_mm: float | npt.ArrayLike | None = None,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Close stitch groups after contact projection, including near-shell residuals.
@@ -585,40 +660,15 @@ def project_stitched_pairs(
         msg = "pinned index is outside the collision position array"
         raise ValueError(msg)
 
-    parent = list(range(particle_count))
-    rank = [0] * particle_count
-    touched: set[int] = set()
-
-    def find(index: int) -> int:
-        while parent[index] != index:
-            parent[index] = parent[parent[index]]
-            index = parent[index]
-        return index
-
-    def union(left: int, right: int) -> None:
-        root_left, root_right = find(left), find(right)
-        if root_left == root_right:
-            return
-        if rank[root_left] < rank[root_right]:
-            root_left, root_right = root_right, root_left
-        parent[root_right] = root_left
-        if rank[root_left] == rank[root_right]:
-            rank[root_left] += 1
-
-    for raw_left, raw_right in stitches:
-        left, right = int(raw_left), int(raw_right)
-        if not 0 <= left < particle_count or not 0 <= right < particle_count:
-            msg = "stitch pair index is outside the collision position array"
-            raise ValueError(msg)
-        if left == right:
-            continue
-        touched.add(left)
-        touched.add(right)
-        union(left, right)
-
-    groups: dict[int, list[int]] = {}
-    for index in sorted(touched):
-        groups.setdefault(find(index), []).append(index)
+    topology = (
+        build_stitch_group_topology(stitches, particle_count)
+        if stitch_topology is None
+        else stitch_topology
+    )
+    if topology.particle_count != particle_count:
+        msg = "stitch topology particle count does not match collision positions"
+        raise ValueError(msg)
+    groups = topology.groups
 
     eligible_groups: list[list[int]] = []
     eligible_clearances: list[float] = []
@@ -626,7 +676,7 @@ def project_stitched_pairs(
     near_shell_groups: list[list[int]] = []
     near_shell_midpoints: list[npt.NDArray[np.float64]] = []
     near_shell_clearances: list[float] = []
-    for group in groups.values():
+    for group in groups:
         if len(group) < 2:
             continue
         group_clearances = clearances[group]
