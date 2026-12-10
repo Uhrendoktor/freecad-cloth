@@ -37,6 +37,7 @@ from freecad_cloth.simulation.DrapeVisualSanity import (
     mesh_shape_sanity,
 )
 from tests.support.freecad_input import wait_for_gui_ready
+from tests.support.freecad_pin_free import assert_unpinned
 
 # Keep the README turntable on the same geometry-appropriate collision path as
 # the standalone blanket acceptance when the target is generic FreeCAD geometry.
@@ -258,22 +259,6 @@ def _style_mesh(obj):
     obj.ViewObject.LineWidth = 1.0
 
 
-def _assert_unpinned(scene, context):
-    """Require empty GUI selection and native solver pin state."""
-    mode = str(getattr(scene, "PinMode", ""))
-    selection = tuple(getattr(scene, "PinSelection", ()) or ())
-    backend = scene.Proxy._base_or_restore().backend
-    indices = tuple(sorted(int(index) for index in (getattr(backend, "_pin_indices", ()) or ())))
-    if not indices:
-        indices = tuple(sorted(int(index) for index in getattr(getattr(backend, "system", None), "pins", {})))
-    if mode != "None" or selection or indices:
-        raise RuntimeError(
-            "README blanket must remain unpinned at %s: mode=%s selection=%s native=%s"
-            % (context, mode, selection, indices)
-        )
-    log("pin-free=passed context=%s mode=None selections=0 native=0" % context)
-
-
 def _center_z(points):
     if not points:
         msg = "empty simulation particle set"
@@ -386,7 +371,7 @@ def build_simulation_state(doc):
         msg = "blanket turntable must create one drape panel"
         raise RuntimeError(msg)
     panel = panels[0]
-    _assert_unpinned(scene, "initial solver build")
+    assert_unpinned(scene, "initial solver build", log=log, example="README blanket")
 
     sketch.ViewObject.Visibility = False
     blanket.ViewObject.Visibility = False
@@ -398,7 +383,7 @@ def build_simulation_state(doc):
     cube.ViewObject.Visibility = True
     doc.recompute()
     positions = tuple(scene.Proxy._base_or_restore().backend.positions())
-    _assert_unpinned(scene, "after initial scene recompute")
+    assert_unpinned(scene, "after initial scene recompute", log=log, example="README blanket")
     log(
         "stage=scene-build-pass particles=%d particle_distance=%.1f solver_iterations=%d solver_substeps=%d elapsed_ms=%.1f"
         % (
