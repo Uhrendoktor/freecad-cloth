@@ -149,7 +149,7 @@ jobs:
       - {name: Targeted UI regression modules, if: "${{ inputs.execution_mode == 'fast' && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[ui-validation]') }}", uses: ./.github/actions/freecad-container, with: {image: "${{ needs.pbd_validation_image.outputs.image }}", timeout-seconds: "240", command: "bash tools/ci/run_ui_targeted_tests.sh"}}
   local_runner_readiness:
     name: Selected GitHub-hosted runner readiness
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) }}
+    if: "${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main' && (startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP') || startsWith(github.event.head_commit.message, 'RUN REBASE: PR #'))) }}"
     runs-on: ${{ fromJSON(inputs.runner_target) }}
     timeout-minutes: 2
     permissions:
@@ -171,7 +171,7 @@ jobs:
       - run: python3 tools/ci/check_docker_workspace_transfer.py
   pbd_validation_image:
     name: Build/publish pinned PBD image
-    if: ${{ (inputs.execution_mode != 'publication' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) }}
+    if: "${{ (inputs.execution_mode != 'publication' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #'))) && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) }}"
     needs: [local_runner_readiness]
     runs-on: ${{ fromJSON(inputs.runner_target) }}
     timeout-minutes: 25
@@ -528,7 +528,7 @@ jobs:
           run-id: ${{ github.run_id }}
   find-validation-artifacts:
     name: Locate validated artifacts for this exact source tree
-    if: ${{ inputs.execution_mode == 'publication' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: "${{ inputs.execution_mode == 'publication' && !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
     needs: [local_runner_readiness]
     runs-on: ${{ fromJSON(inputs.runner_target) }}
     timeout-minutes: 3
@@ -553,7 +553,7 @@ jobs:
         run: python3 tools/ci/find_validated_visual_run.py
   gui-documentation-assets:
     name: Main-only documentation stills and animation frames
-    if: ${{ inputs.execution_mode == 'publication' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: "${{ inputs.execution_mode == 'publication' && !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
     needs: [find-validation-artifacts, local_runner_readiness, pbd_validation_image]
     runs-on: ${{ fromJSON(inputs.runner_target) }}
     timeout-minutes: 12
@@ -607,7 +607,7 @@ jobs:
       group: canonical-main-visual-publisher
       cancel-in-progress: false
     needs: [find-validation-artifacts, gui-documentation-assets]
-    if: ${{ inputs.execution_mode == 'publication' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: "${{ inputs.execution_mode == 'publication' && !startsWith(github.event.head_commit.message, 'RUN REBASE: PR #') && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
     runs-on: ${{ fromJSON(inputs.runner_target) }}
     timeout-minutes: 5
     permissions: {contents: write, actions: read}
