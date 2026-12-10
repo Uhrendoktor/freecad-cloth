@@ -34,9 +34,7 @@ def _inter_cloth_query_workers_from_environment() -> int:
     try:
         workers = int(raw_workers)
     except ValueError as exc:
-        raise ValueError(
-            f"{_INTER_CLOTH_QUERY_WORKERS_ENV} must be a positive integer"
-        ) from exc
+        raise ValueError(f"{_INTER_CLOTH_QUERY_WORKERS_ENV} must be a positive integer") from exc
     if workers < 1:
         raise ValueError(f"{_INTER_CLOTH_QUERY_WORKERS_ENV} must be a positive integer")
     return workers

@@ -364,11 +364,8 @@ def compare_layered_query_worker_audits(
 def main() -> int:
     """Compare four complete layered outfit artifact directories."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--baseline-1", type=Path, required=True)
-    parser.add_argument("--baseline-2", type=Path, required=True)
-    parser.add_argument("--candidate-1", type=Path, required=True)
-    parser.add_argument("--candidate-2", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    for name in ("baseline-1", "baseline-2", "candidate-1", "candidate-2", "output"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args()
 
     try:

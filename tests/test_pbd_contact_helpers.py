@@ -21,7 +21,6 @@ from freecad_cloth.simulation.InterClothContact import (
     project_inter_cloth_contacts,
     project_measured_inter_cloth_contacts,
 )
-from tools.ci.compare_layered_intercloth_query_workers import _parse_inter_cloth_diagnostics
 from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
     PositionBasedDynamicsBackend,
     _pbd_stitch_stiffness,
@@ -39,6 +38,7 @@ from tests.support.pbd_contact_helpers import (
     nearest_surface_distance,
     position_bounds,
 )
+from tools.ci.compare_layered_intercloth_query_workers import _parse_inter_cloth_diagnostics
 
 PBD_COLLISION_AXIS_COUNT = 3
 PBD_COLLISION_MIN_CELLS = 16
@@ -849,12 +849,9 @@ def test_layered_inter_cloth_diagnostics_capture_workers_and_stage_timings(
 def test_layered_intercloth_query_workers_are_isolated_to_radius_broad_phase() -> None:
     """The body nearest-face projector remains on its serial exact query path."""
     repository_root = Path(__file__).resolve().parents[1]
-    contact = (
-        repository_root / "freecad_cloth" / "simulation" / "InterClothContact.py"
-    ).read_text(encoding="utf-8")
-    body_projector = (
-        repository_root / "freecad_cloth" / "simulation" / "MeshCollisionProjector.py"
-    ).read_text(encoding="utf-8")
+    simulation_path = repository_root / "freecad_cloth" / "simulation"
+    contact = (simulation_path / "InterClothContact.py").read_text(encoding="utf-8")
+    body_projector = (simulation_path / "MeshCollisionProjector.py").read_text(encoding="utf-8")
     assert "CLOTH_INTER_CLOTH_QUERY_WORKERS" in contact
     assert "workers=query_workers" in contact
     assert "eps=0.0,\n        workers=query_workers," in contact

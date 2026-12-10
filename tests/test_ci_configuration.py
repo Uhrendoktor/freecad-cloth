@@ -1362,26 +1362,21 @@ def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
     assert match.group(1) == project_version
 
 
-
 def test_layered_intercloth_query_worker_experiment_is_opt_in_and_fail_closed() -> None:
     """The 1/4/1/4 A/B runs are selected only by the dedicated PR title marker."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
-    action = (
-        ROOT / ".github" / "actions" / "layered-intercloth-query-workers" / "action.yml"
-    ).read_text(encoding="utf-8")
+    action_path = ROOT / ".github" / "actions" / "layered-intercloth-query-workers" / "action.yml"
+    action = action_path.read_text(encoding="utf-8")
     contact_path = ROOT / "freecad_cloth" / "simulation" / "InterClothContact.py"
     contact = contact_path.read_text(encoding="utf-8")
     acceptance = (ROOT / "tests" / "freecad_layered_garment_acceptance.py").read_text(
         encoding="utf-8"
     )
-    comparator = (
-        ROOT / "tools" / "ci" / "compare_layered_intercloth_query_workers.py"
-    ).read_text(encoding="utf-8")
-    gui_job = workflow.split("  gui-simple:", 1)[1].split(
-        "  gui-tunic-visual:", 1
-    )[0]
+    comparator_path = ROOT / "tools" / "ci" / "compare_layered_intercloth_query_workers.py"
+    comparator = comparator_path.read_text(encoding="utf-8")
+    gui_job = workflow.partition("  gui-simple:")[2].partition("  gui-tunic-visual:")[0]
 
     assert "[layered-intercloth-query-workers]" in gui_job
     assert "uses: ./.github/actions/layered-intercloth-query-workers" in gui_job
