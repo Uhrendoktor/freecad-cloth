@@ -82,7 +82,7 @@ def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch: pytest.Monk
             self.Name = name
             self.Label = name
 
-        def addProperty(self, _type_name: str, _name: str, _group: str) -> "FakeFeature":
+        def addProperty(self, _type_name: str, _name: str, _group: str) -> FakeFeature:
             return self
 
     class FakeDocument:
