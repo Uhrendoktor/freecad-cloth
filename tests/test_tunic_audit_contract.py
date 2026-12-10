@@ -513,6 +513,7 @@ def test_pbd_collision_sdf_resolution_and_tolerance_are_explicit() -> None:
     assert "project_stitched_pairs(" in backend, (
         'Contract failed: "project_stitched_pairs(" in backend'
     )
+    assert "stitch_topology=self._stitch_group_topology" in backend
     assert backend.index("project_stitched_pairs(") < backend.index("moved_indices ="), (
         'Contract failed: backend.index("project_stitched_pairs("...'
     )

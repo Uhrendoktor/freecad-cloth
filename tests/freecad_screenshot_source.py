@@ -21,7 +21,10 @@ if TYPE_CHECKING:
 
     from freecad_cloth.shared.Collision import CollisionSurface
     from freecad_cloth.simulation.DrapeTarget import _DrapeTargetFeature
-    from freecad_cloth.simulation.MeshCollisionProjector import MeshCollisionProjector
+    from freecad_cloth.simulation.MeshCollisionProjector import (
+        MeshCollisionProjector,
+        StitchGroupTopology,
+    )
     from freecad_cloth.simulation.PositionBasedDynamicsBackend import PositionBasedDynamicsBackend
 else:
     try:
@@ -2534,6 +2537,7 @@ def _run_production_tunic_drape(
         stitches: Sequence[tuple[int, int]],
         pinned_indices: Sequence[int] = (),
         *,
+        stitch_topology: "StitchGroupTopology | None" = None,
         clearance_mm: "float | npt.ArrayLike | None" = None,
     ) -> tuple[Sequence[Sequence[float]], Sequence[Sequence[float]]]:
         stage_started = perf_counter()
@@ -2545,6 +2549,7 @@ def _run_production_tunic_drape(
                 contact_normals,
                 stitches,
                 pinned_indices,
+                stitch_topology=stitch_topology,
                 clearance_mm=clearance_mm,
             )
         finally:
