@@ -8,8 +8,6 @@ from tests.support.layered_outfit_support import (
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
     sample_local_torso_depth,
-    select_landmark_supports,
-    select_top_boundary_supports,
 )
 
 
