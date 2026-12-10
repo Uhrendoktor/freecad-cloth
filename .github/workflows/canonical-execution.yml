@@ -278,9 +278,9 @@ jobs:
           observation-label: PBD simulation collision ladder
           observation-files: >-
             metrics=cube-ladder-manifest.json;metrics=avatar-ladder-manifest.json;
-            visual=cube-ladder/rung-1-cube-pinned/step-000.png;
-            visual=cube-ladder/rung-1-cube-pinned/step-090.png;
-            visual=avatar-ladder/rung-6-avatar-pinned/step-090.png
+            visual=cube-ladder/rung-1-cube-free-drape/step-000.png;
+            visual=cube-ladder/rung-1-cube-free-drape/step-090.png;
+            visual=avatar-ladder/rung-6-avatar-free-drape/step-090.png
           environment: |
             CLOTH_DIAGNOSTIC_DIR=/workspace/artifacts/simulation-ladder
             CLOTH_HEAD_SHA=${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
