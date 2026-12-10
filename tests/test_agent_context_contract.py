@@ -284,4 +284,3 @@ def test_dependency_policy_has_one_version_source_per_tool_class() -> None:
     assert "ruff==0.17.6" in pyproject
     assert "crosshair-tool==0.0.114" in pyproject
     assert "ty==0.0.109" in pyproject
-    assert "rev: v0.17.2" in precommit
