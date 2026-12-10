@@ -559,6 +559,8 @@ def test_public_garment_fixtures_never_create_pin_constraints() -> None:
         "tests/freecad_simulation_turntable.py",
         "tests/freecad_layered_garment_acceptance.py",
         "tests/freecad_garment_e2e_smoke.py",
+        "tests/freecad_simulation_quality_acceptance.py",
+        "tests/freecad_realtime_benchmark.py",
         "tests/freecad_drape_debug.py",
         "tests/freecad_screenshot_source.py",
         "tests/freecad_smoke.py",
