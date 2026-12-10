@@ -197,6 +197,7 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert "CLOTH_PBD_SUBSTEPS=16" in production_action
     assert "CLOTH_PBD_COLLISION_TOLERANCE_MM=2.0" in production_action
     assert "compare_pbd_openmp_team_reuse.py" in tunic_audit
+    assert "--stitch-group-cache" in tunic_audit
     assert "artifacts/pbd-stitch-group-cache/comparison.json" in tunic_audit
     assert "Report production tunic audit outcome" in tunic_audit
     for step_id in (

@@ -603,8 +603,8 @@ def test_pbd_ci_image_is_pinned_and_preinstalled() -> None:
     assert "/opt/pypbd-openmp-experiment/provenance.txt" in dockerfile, (
         'Contract failed: "/opt/pypbd-openmp-experiment/provenance.txt" in dockerfile'
     )
-    assert "artifacts/pbd-openmp-team-reuse/**" in gui, (
-        'Contract failed: "artifacts/pbd-openmp-team-reuse/**" in gui'
+    assert "artifacts/pbd-stitch-group-cache/**" in gui, (
+        'Contract failed: "artifacts/pbd-stitch-group-cache/**" in gui'
     )
 
 
@@ -653,6 +653,7 @@ def test_production_tunic_audit_is_a_blocking_gate() -> None:
     assert "CLOTH_PBD_SUBSTEPS=16" in production_action
     assert "CLOTH_PBD_COLLISION_TOLERANCE_MM=2.0" in production_action
     assert "compare_pbd_openmp_team_reuse.py" in gui
+    assert "--stitch-group-cache" in gui
     assert (
         openmp_marker in gui.split("      - name: Compare matched native production profiles", 1)[1]
     )
@@ -704,6 +705,7 @@ def test_canonical_tunic_fixture_matches_validated_start_geometry() -> None:
         'Contract failed: "CLOTH_TUNIC_AUDIT_PROFILE" in audit_entry'
     )
     assert "TUNIC_PRODUCTION_AUDIT" in audit, 'Contract failed: "TUNIC_PRODUCTION_AUDIT" in audit'
+    assert '"CLOTH_PBD_STITCH_GROUP_CACHE"' in audit
     assert "SEAM_SOURCE = " not in audit_entry, (
         'Contract failed: "SEAM_SOURCE = " not in audit_entry'
     )
