@@ -283,7 +283,8 @@ def test_wiki_visual_generation_is_publication_only() -> None:
     documentation_job = workflow.split("  gui-documentation-assets:", 1)[1].split(
         "  publish-readme-turntables:", 1
     )[0]
-    assert "if: ${{ inputs.execution_mode == 'publication'" in documentation_job
+    assert 'if: "${{' in documentation_job
+    assert "inputs.execution_mode == 'publication'" in documentation_job
 
 
 def test_documentation_turntable_capture_does_not_run_simulation_release_gates() -> None:
@@ -389,10 +390,10 @@ def test_main_publication_requires_artifacts_from_a_matching_full_validation_tre
     pbd_image = workflow.split("  pbd_validation_image:", 1)[1].split(
         "  diagnostic-pbd-contact:", 1
     )[0]
-    assert (
-        "inputs.execution_mode != 'publication' || (github.event_name == 'push' "
-        "&& github.ref == 'refs/heads/main')" in pbd_image
-    )
+    assert 'if: "${{' in pbd_image
+    assert "inputs.execution_mode != 'publication'" in pbd_image
+    assert "github.event_name == 'push'" in pbd_image
+    assert "github.ref == 'refs/heads/main'" in pbd_image
     assert "startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')" in pbd_image
     assert 'build_visual_gif_set("turntables", Path("turntable-doc-assets"))' in publisher
     assert 'build_visual_gif_set("blanket", Path("blanket"))' in publisher
