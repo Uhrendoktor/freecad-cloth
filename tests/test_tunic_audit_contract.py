@@ -815,8 +815,6 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "(x_offset + 0.26 * panel_width, armhole_z)",
             "midpoint = App.Vector(x_offset + 0.741 * panel_width, armhole_mid_z, 0)",
             "midpoint = App.Vector(x_offset + 0.259 * panel_width, armhole_mid_z, 0)",
-            "(x_offset + 0.06 * panel_width, 0.94 * garment_height)",
-            "(x_offset + 0.94 * panel_width, 0.94 * garment_height)",
             "if not (armhole_z < shoulder_z < neck_z)",
             "neckline_scoop_depth = 0.12 * h",
             "neckline_scoop_z = neck_z - neckline_scoop_depth",
@@ -833,7 +831,11 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "panel_width *= 1.10",
             "hem_width *= 1.10",
         ),
-        forbidden=("SimulationQualityRuntimeV2",),
+        forbidden=(
+            "SimulationQualityRuntimeV2",
+            "(x_offset + 0.06 * panel_width, 0.94 * garment_height)",
+            "(x_offset + 0.94 * panel_width, 0.94 * garment_height)",
+        ),
         contract="canonical drape debug",
     )
     _require_source_contract(
