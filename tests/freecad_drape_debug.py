@@ -331,7 +331,7 @@ def run():
 
     # Mirror the wider neckline and landmark-derived shoulder headroom in the lightweight diagnostic.
     front, front_outline = make_piece("DebugTunicFront", front_y, 0.72, 0.03)
-    back, back_outline = make_piece("DebugTunicBack", back_y, 0.72, 0.03)
+    back, _back_outline = make_piece("DebugTunicBack", back_y, 0.72, 0.03)
     for edge_a, edge_b, seam_id in SEAMS:
         from freecad_cloth.pattern.PatternModel import Seam
         from freecad_cloth.pattern.PatternObjects import add_seam
@@ -361,7 +361,7 @@ def run():
     doc.recompute()
 
     front_positions, front_triangles, _ = quality_piece_mesh(front, 0.0, scene.ParticleDistance)
-    back_positions, back_triangles, _ = quality_piece_mesh(back, 0.0, scene.ParticleDistance)
+    _back_positions, back_triangles, _ = quality_piece_mesh(back, 0.0, scene.ParticleDistance)
     triangles = tuple(front_triangles) + tuple(
         (a + len(front_positions), b + len(front_positions), c + len(front_positions))
         for a, b, c in back_triangles
