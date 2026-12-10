@@ -488,10 +488,16 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "armhole_z = 0.80 * garment_height" in panel
     assert "armhole_z = 0.62 * garment_height" not in panel
     assert "SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0" in source
-    assert "shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM" in source
+    assert (
+        "shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM"
+        in source
+    )
     assert "scene.PinMode = \"None\"" in source
     assert "scene.PinSelection = []" in source
-    assert "_assert_unpinned(scene, backend, \"initial solver build\")" in source
+    assert (
+        'assert_unpinned(scene, "initial solver build", log=_log, backend=backend'
+        in source
+    )
     assert '"pin_constraints": {"mode": str(scene.PinMode), "count": 0}' in source
     assert "shirt_panel_width = max(420.0, shoulder_width + 40.0)" in source
     assert "shirt_hem_width = max(480.0, shirt_panel_width + 10.0)" in source
@@ -549,7 +555,6 @@ def test_validator_rejects_missing_body_standoff_persistence(tmp_path: Path) -> 
         validate_manifest(manifest_path)
 
 
-
 def test_public_garment_fixtures_never_create_pin_constraints() -> None:
     """All public/example garment runs must let cloth move freely under gravity and contact."""
     root = Path(__file__).resolve().parents[1]
@@ -564,15 +569,11 @@ def test_public_garment_fixtures_never_create_pin_constraints() -> None:
     for relative_path in fixture_paths:
         source = (root / relative_path).read_text(encoding="utf-8")
         assert ".pin(" not in source, f"{relative_path} applies a native solver pin"
-        assert 'PinMode = "None"' in source, (
-            f"{relative_path} must explicitly set PinMode=None"
-        )
+        assert 'PinMode = "None"' in source, f"{relative_path} must explicitly set PinMode=None"
         assert "PinSelection = []" in source, (
             f"{relative_path} must explicitly clear its particle selection"
         )
-        assert 'PinMode = "Explicit"' not in source, (
-            f"{relative_path} enables explicit pin mode"
-        )
+        assert 'PinMode = "Explicit"' not in source, f"{relative_path} enables explicit pin mode"
         for line in source.splitlines():
             if "PinSelection =" in line:
                 selection = line.split("=", 1)[1].strip()
