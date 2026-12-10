@@ -163,7 +163,7 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert 'timeout-seconds: "180"' in avatar_ladder_step
     avatar_shape_entry = workflow.split("- {case: avatar-shape-editor", 1)[1].split("\n", 1)[0]
     assert 'timeout: "180"' in avatar_shape_entry
-    assert "matrix.group == 'core' && 360 || 120" in python_validation
+    assert "(matrix.group == 'core' || matrix.group == 'pytest') && 360 || 120" in python_validation
     assert turntable_validation.count('timeout-seconds: "360"') == 1
     assert blanket_visual.count('timeout-seconds: "360"') == 1
     assert "timeout-minutes: 10" in blanket_visual
