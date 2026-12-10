@@ -381,44 +381,45 @@ jobs:
         with:
           image: ${{ env.FREECAD_PBD_IMAGE }}
       # Every full run executes the 90-step physical/visual baseline audit.
-      # The matched OpenMP A/B comparison is scoped to the PR that changes it.
+      # The matched stitch-group-cache A/B comparison is scoped to the PR that changes it.
       - uses: ./.github/actions/pbd-tunic-audit
         id: baseline_1_audit
         with:
           image: ${{ env.FREECAD_PBD_IMAGE }}
-          mode: "0"
+          stitch-cache: "0"
           profile-name: baseline-1
           timeout-seconds: "600"
-          collect-evidence: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, '[openmp-team-reuse]') }}
+          collect-evidence: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, '[stitch-group-cache]') }}
       - uses: ./.github/actions/pbd-tunic-audit
-        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[openmp-team-reuse]') }}
+        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[stitch-group-cache]') }}
         id: candidate_1_audit
-        with: {image: "${{ env.FREECAD_PBD_IMAGE }}", mode: "1", profile-name: candidate-1, timeout-seconds: "600"}
+        with: {image: "${{ env.FREECAD_PBD_IMAGE }}", stitch-cache: "1", profile-name: candidate-1, timeout-seconds: "600"}
       - uses: ./.github/actions/pbd-tunic-audit
-        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[openmp-team-reuse]') }}
+        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[stitch-group-cache]') }}
         id: baseline_2_audit
-        with: {image: "${{ env.FREECAD_PBD_IMAGE }}", mode: "0", profile-name: baseline-2, timeout-seconds: "600"}
+        with: {image: "${{ env.FREECAD_PBD_IMAGE }}", stitch-cache: "0", profile-name: baseline-2, timeout-seconds: "600"}
       - uses: ./.github/actions/pbd-tunic-audit
-        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[openmp-team-reuse]') }}
+        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[stitch-group-cache]') }}
         id: candidate_2_audit
-        with: {image: "${{ env.FREECAD_PBD_IMAGE }}", mode: "1", profile-name: candidate-2, timeout-seconds: "600", collect-evidence: "true"}
-      - name: Compare matched native production profiles
-        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[openmp-team-reuse]') }}
+        with: {image: "${{ env.FREECAD_PBD_IMAGE }}", stitch-cache: "1", profile-name: candidate-2, timeout-seconds: "600", collect-evidence: "true"}
+      - name: Compare matched cached stitch-group production profiles
+        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[stitch-group-cache]') }}
         id: compare_paired_profiles
         shell: bash
         run: |
           python3 tools/ci/compare_pbd_openmp_team_reuse.py \
-            --baseline-1 artifacts/pbd-openmp-team-reuse/baseline-1.json \
-            --baseline-2 artifacts/pbd-openmp-team-reuse/baseline-2.json \
-            --candidate-1 artifacts/pbd-openmp-team-reuse/candidate-1.json \
-            --candidate-2 artifacts/pbd-openmp-team-reuse/candidate-2.json \
-            --output artifacts/pbd-openmp-team-reuse/comparison.json
+            --stitch-group-cache \
+            --baseline-1 artifacts/pbd-stitch-group-cache/baseline-1.json \
+            --baseline-2 artifacts/pbd-stitch-group-cache/baseline-2.json \
+            --candidate-1 artifacts/pbd-stitch-group-cache/candidate-1.json \
+            --candidate-2 artifacts/pbd-stitch-group-cache/candidate-2.json \
+            --output artifacts/pbd-stitch-group-cache/comparison.json
       - name: Upload matched PBD experiment profiles
-        if: ${{ always() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[openmp-team-reuse]') }}
+        if: ${{ always() && github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[stitch-group-cache]') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: pbd-openmp-team-reuse-comparison
-          path: artifacts/pbd-openmp-team-reuse/**
+          name: pbd-stitch-group-cache-comparison
+          path: artifacts/pbd-stitch-group-cache/**
           if-no-files-found: error
       - name: Report production tunic audit outcome
         if: always()
@@ -428,18 +429,18 @@ jobs:
           BASELINE_2_OUTCOME: ${{ steps.baseline_2_audit.outcome }}
           CANDIDATE_2_OUTCOME: ${{ steps.candidate_2_audit.outcome }}
           COMPARISON_OUTCOME: ${{ steps.compare_paired_profiles.outcome }}
-          OPENMP_EXPERIMENT: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[openmp-team-reuse]') }}
+          STITCH_CACHE_EXPERIMENT: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[stitch-group-cache]') }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$OPENMP_EXPERIMENT" == "true" ]]; then
+          if [[ "$STITCH_CACHE_EXPERIMENT" == "true" ]]; then
             for outcome in "$BASELINE_1_OUTCOME" "$CANDIDATE_1_OUTCOME" "$BASELINE_2_OUTCOME" "$CANDIDATE_2_OUTCOME" "$COMPARISON_OUTCOME"; do
               if [[ "$outcome" != "success" ]]; then
                 echo "::error title=Paired production audit failed::All four complete 90-step audits and the matched timing comparison are blocking for the OpenMP experiment."
                 exit 1
               fi
             done
-            echo "::notice title=OpenMP team-reuse experiment::All four production audits passed; matched profile comparison satisfied the 5% projection and non-regressing wall-time gates."
+            echo "::notice title=stitch-group-cache experiment::All four production audits passed; matched profile comparison satisfied the 10% stitch-reconciliation and non-regressing wall-time gates."
           else
             if [[ "$BASELINE_1_OUTCOME" != "success" ]]; then
               echo "::error title=Production tunic audit failed::The 90-step baseline physical/visual audit must pass."
