@@ -4,14 +4,14 @@ The project uses a complexity ladder so a new user can validate the installation
 
 | Example | Complexity | What it demonstrates | Visual validation |
 |---|---|---|---|
-| Blanket over Cube | Basic | one native Sketcher pattern, one FreeCAD collision target, pins, gravity and drape | five checkpoints + motion GIF |
+| Blanket over Cube | Basic | one native Sketcher pattern, one FreeCAD collision target, free cloth, gravity and drape | five checkpoints + motion GIF |
 | Tunic | Advanced | multiple native pattern pieces, semantic seams, mannequin collision, material/quality controls, diagnostics and production export | six views + diagnostic map + arranged/draped turntables + motion GIF |
-| Layered multi-garment contact test | Experimental; visual review failed | two independent garment groups and cloth-to-cloth contact; current four-panel shell geometry is too boxy and the drape is visually rejected | diagnostic captures only; no approved garment-fit images |
+| Layered multi-garment contact test | Experimental; pin-free revalidation pending | two independent garment groups, sewn seams, gravity, mannequin collision and cloth-to-cloth contact; no fixed cloth particles | no approved garment-fit images until native visual revalidation passes |
 | Prepare a mannequin for sewing | Focused | body-shape blend, breast fullness, named measurements, viewport dimension handles, and staged rebuild | seven-profile mannequin gallery, shape-editor screenshot, and two interaction GIFs in the [avatar-shape guide](wiki/09-avatar-shape.md) |
 
 ## 1. Blanket over Cube
 
-Create a simple rectangular pattern, place it above a cube, pin the rear corners and simulate under gravity.
+Create a broad rectangular pattern, place it above a cube with free overhang and simulate under gravity. The cloth is never pinned; gravity, its sewn topology and collision with the cube produce the drape.
 
 The canonical visual script is `tests/freecad_visual_examples.py`. It proves all of the following in one deterministic scenario:
 
@@ -22,7 +22,7 @@ The canonical visual script is `tests/freecad_visual_examples.py`. It proves all
 - the simulation changes the cloth between early and late frames;
 - the saved checkpoints and motion frames are real FreeCAD viewport captures.
 
-This fixture intentionally avoids the human avatar so users can isolate cloth, collision and pinning problems.
+This fixture intentionally avoids the human avatar so users can isolate cloth, gravity and collision. It must remain unpinned.
 
 ## 2. Tunic
 
@@ -40,7 +40,7 @@ The README animations currently come from focused acceptance fixtures, not one c
 
 ## 3. Layered multi-garment contact test (visual review failed)
 
-The [Layered multi-garment contact test](examples/layered-outfit.md) records an experimental shirt/skirt contact fixture with two independent garment groups. Its current screenshots have been rejected in visual review: the four-sided panels form a box-like shell and collapse into poor shapes during early steps. The page preserves the failure evidence and measured cause; it is not yet a user-facing garment example.
+The [Layered multi-garment contact test](examples/layered-outfit.md) is being rebuilt as a strictly pin-free shirt/skirt contact fixture. Its previous version used many fixed particles and produced a stiff, box-like silhouette; those captures are retained only as rejected historical evidence. The new version must drape from authored sewing relationships, gravity, mannequin collision and inter-garment contact, then pass six-view visual review before it is promoted as a user-facing example.
 
 ## 4. Prepare a mannequin for sewing
 
