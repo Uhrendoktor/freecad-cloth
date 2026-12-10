@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any, TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 import pytest
 
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
         PositionBasedDynamicsBackend,
     )
+    from freecad_cloth.simulation.SimulationObjects import _SimulationDocument
 
 _EXPECTED_SEAM_SAMPLE_COUNT = 3
 _SIMULATION_SIGNATURE_NAME = "_simulation_source_signature"
@@ -105,11 +106,8 @@ def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch: pytest.Monk
     )
     monkeypatch.setattr(GarmentDocument, "link_garment_object", lambda *_args: None)
 
-    fake_document = cast(Any, FakeDocument())
-    scene = cast(
-        Any,
-        SimulationObjects.create_simulation_scene(fake_document, build=False),
-    )
+    fake_document = cast("_SimulationDocument", FakeDocument())
+    scene = SimulationObjects.create_simulation_scene(fake_document, build=False)
 
     assert scene.PinMode == "None"
     assert scene.PinSelection == []
