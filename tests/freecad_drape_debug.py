@@ -423,7 +423,9 @@ def run():
                 panel.step(target_step - current)
             doc.recompute()
             events()
-            assert_unpinned(scene, "step %d" % target_step, log=log, backend=backend, example="debug tunic")
+            assert_unpinned(
+                scene, "step %d" % target_step, log=log, backend=backend, example="debug tunic"
+            )
             values = _metrics(backend, stitches, target_vertices, triangles, target_step)
             values["backend_requested"] = backend_requested
             metrics.append(values)
