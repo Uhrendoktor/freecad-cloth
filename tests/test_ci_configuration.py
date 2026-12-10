@@ -1305,6 +1305,6 @@ def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
     ruff_hook = precommit.split(
         "  - repo: https://github.com/astral-sh/ruff-pre-commit\n", maxsplit=1
     )[1].split("\n\n", maxsplit=1)[0]
-    match = re.search(r"(?m)^    rev: v([^\\s]+)$", ruff_hook)
+    match = re.search(r"(?m)^    rev: v([^\s]+)$", ruff_hook)
     assert match is not None
     assert match.group(1) == project_version
