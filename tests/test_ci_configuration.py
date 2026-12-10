@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _EXPECTED_FREECAD_APPLICATION_TIMEOUT_SECONDS = 120
 _EXPECTED_GRAPHQL_BATCH_COUNT = 3
 
+
 def test_simulation_quality_readiness_has_native_gui_and_screenshot_gates() -> None:
     """The readiness checklist is exercised in FreeCAD and both rendered states are validated."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
