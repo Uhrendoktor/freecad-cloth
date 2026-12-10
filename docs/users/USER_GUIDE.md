@@ -2,7 +2,7 @@
 
 This guide follows one garment from editable 2D source to a draped 3D result. It assumes FreeCAD Cloth is installed and a FreeCAD document is open. For the manual-install directory and Python-runtime requirements, see [Installation](INSTALLATION.md).
 
-For your first complete garment, follow the tunic workflow below. Keep [Blanket over Cube](EXAMPLES.md#1-blanket-over-cube) as a separate diagnostic exercise when you need to isolate the basic drape, pinning, or collision path.
+For your first complete garment, follow the pin-free tunic workflow below. Keep [Blanket over Cube](EXAMPLES.md#1-blanket-over-cube) as a separate diagnostic exercise when you need to isolate free drape, gravity, or collision. Every shipped example uses `PinMode=None`, an empty `PinSelection`, and zero native solver pins.
 
 ## The complete workflow
 
@@ -89,13 +89,13 @@ Use Pose Mode when the garment needs a different body position. You can skip thi
 
 ## 5. Run the cloth simulation
 
-Before running the solver, confirm that the fitting target is valid/current and that pinning, sewing constraints, material, and quality settings are intentional.
+Before running a shipped example, confirm that the fitting target is valid/current, the garment seams are correct, and material/quality settings are intentional. The example must remain unpinned.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Uhrendoktor/freecad-cloth/refs/heads/docs/screenshots/docs/images/generated/cloth-tunic-mannequin-motion.gif" alt="Tunic motion and draping sequence as the cloth settles on the mannequin" width="820"></p>
 
 1. Open **Cloth Simulation** and confirm the displayed target identity and validity.
 2. Choose the simulation quality/resolution and fabric material settings.
-3. Review the pinning mode: **Automatic**, **Explicit**, or **None**. Confirm that the selected pins and seam constraints match the intended setup.
+3. For the shipped example, confirm **Pin mode = None** and an empty pin selection. Do not select or add fixed cloth particles; the garment must drape from gravity, sewing constraints, and collision alone.
 4. Use **Run** for the normal simulation. Use **Step** only when investigating a particular state; use **Reset** to recover.
 5. Watch for contact, fold development, unstable motion, and stale-state warnings. Rebuild when an upstream pattern, seam, fitting, pose, or target change invalidates the scene.
 
@@ -120,7 +120,7 @@ A single attractive camera angle can hide collision penetration, a detached pane
 
 The saved FreeCAD document is authoritative.
 
-- **Persistent:** Sketcher geometry, PatternPiece identity and metadata, semantic seam records, arrangement/fitting state, mannequin pose, target identity, and documented material/quality/pinning inputs.
+- **Persistent:** Sketcher geometry, PatternPiece identity and metadata, semantic seam records, arrangement/fitting state, mannequin pose, target identity, and documented material/quality inputs. The example's pin-free state (`PinMode=None`, empty selection) is verified on reload.
 - **Derived:** generated simulation mesh, solver particles and constraints, and collision acceleration data.
 - **Transient:** selection highlights, hover labels, and in-progress drag previews.
 
