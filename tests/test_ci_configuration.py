@@ -155,7 +155,7 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert tunic_audit.count('timeout-seconds: "600"') == 4
     assert workflow.count('timeout-seconds: "240"') == 1
     assert workflow.count('timeout-seconds: "360"') == 3
-    assert "matrix.group == 'core' && 360 || 120" in workflow
+    assert "(matrix.group == 'core' || matrix.group == 'pytest') && 360 || 120" in workflow
     assert simulation_ladder.count('timeout-seconds: "360"') == 1
     avatar_ladder_step = simulation_ladder.split(
         "test-script: tests/freecad_pbd_avatar_ladder.py", 1
