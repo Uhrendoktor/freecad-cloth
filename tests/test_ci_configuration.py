@@ -1209,9 +1209,7 @@ def test_activation_doc_separates_rebase_validation_from_performance_acceptance(
         encoding="utf-8"
     )
     assert "## Performance-PR follow-through" in activation
-    assert "They do **not** establish that a performance optimization is accepted." in (
-        activation
-    )
+    assert "They do **not** establish that a performance optimization is accepted." in activation
     assert "exact rebased head" in activation
     assert "cache/profile order" in activation
     assert "output equivalence checks" in activation
