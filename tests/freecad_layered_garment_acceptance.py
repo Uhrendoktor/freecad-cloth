@@ -30,8 +30,8 @@ if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 
 from support.freecad_bootstrap import prepare_repository_root
-from support.layered_outfit_support import (
 from support.freecad_pin_free import assert_unpinned
+from support.layered_outfit_support import (
     boundary_bounds_mm,
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
