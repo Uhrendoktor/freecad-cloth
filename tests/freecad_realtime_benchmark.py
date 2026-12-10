@@ -23,7 +23,10 @@ if TYPE_CHECKING:
     import numpy as np
     import numpy.typing as npt
 
-    from freecad_cloth.simulation.MeshCollisionProjector import MeshCollisionProjector
+    from freecad_cloth.simulation.MeshCollisionProjector import (
+        MeshCollisionProjector,
+        StitchGroupTopology,
+    )
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -41,7 +44,21 @@ TIMEOUT_MS = int(os.environ.get("CLOTH_REALTIME_TIMEOUT_MS", "20000"))
 
 type _ProjectionResult = tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]
 type _MeshProjectCallable = Callable[..., _ProjectionResult]
-type _StitchedPairsCallable = Callable[..., _ProjectionResult]
+class _StitchedPairsCallable(Protocol):
+    """Preserve cached stitch topology and clearance keywords through instrumentation."""
+
+    def __call__(
+        self,
+        projector: MeshCollisionProjector,
+        positions_mm: npt.NDArray[np.float64],
+        contact_normals: npt.NDArray[np.float64],
+        stitches: Sequence[tuple[int, int]],
+        pinned_indices: Sequence[int] = (),
+        *,
+        stitch_topology: StitchGroupTopology | None = None,
+        clearance_mm: float | npt.ArrayLike | None = None,
+    ) -> _ProjectionResult: ...
+
 
 
 def _add_tunic_preview_fixture(doc: object, scene: object) -> None:
@@ -389,6 +406,7 @@ def main() -> None:
             stitches: Sequence[tuple[int, int]],
             pinned_indices: Sequence[int] = (),
             *,
+            stitch_topology: StitchGroupTopology | None = None,
             clearance_mm: float | npt.ArrayLike | None = None,
         ) -> _ProjectionResult:
             started_at = time.perf_counter()
@@ -401,6 +419,7 @@ def main() -> None:
                     contact_normals,
                     stitches,
                     pinned_indices,
+                    stitch_topology=stitch_topology,
                     clearance_mm=clearance_mm,
                 )
             finally:
