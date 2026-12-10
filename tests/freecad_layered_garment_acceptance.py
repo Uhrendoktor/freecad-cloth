@@ -31,6 +31,7 @@ if str(TESTS_DIR) not in sys.path:
 
 from support.freecad_bootstrap import prepare_repository_root
 from support.layered_outfit_support import (
+from support.freecad_pin_free import assert_unpinned
     boundary_bounds_mm,
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
@@ -77,32 +78,6 @@ WAISTBAND_HEIGHT_MM = 100.0
 SHIRT_NECKLINE_RATIO = 0.72
 SHIRT_NECKLINE_DROP = 0.03
 SKIRT_HEM_FLARE_MM = 65.0
-
-
-def _native_pin_indices(backend: object) -> tuple[int, ...]:
-    """Return all native solver pin indices without assuming a backend class."""
-    raw_indices = getattr(backend, "_pin_indices", ())
-    indices = tuple(sorted(int(index) for index in (raw_indices or ())))
-    if not indices:
-        system = getattr(backend, "system", None)
-        raw_pins = getattr(system, "pins", {})
-        indices = tuple(sorted(int(index) for index in raw_pins))
-    return indices
-
-
-
-def _assert_unpinned(scene: object, backend: object, context: str) -> None:
-    """Fail the example if GUI properties or the native solver contain any pins."""
-    mode = str(getattr(scene, "PinMode", ""))
-    selection = tuple(getattr(scene, "PinSelection", ()) or ())
-    native_indices = _native_pin_indices(backend)
-    if mode != "None" or selection or native_indices:
-        raise RuntimeError(
-            "pin-free garment example violated at %s: mode=%s selection=%s native=%s"
-            % (context, mode, selection, native_indices)
-        )
-    _log("pin-free=passed context=%s mode=None selections=0 native=0" % context)
-
 
 
 def _log(message: str) -> None:
@@ -1705,7 +1680,7 @@ def run_acceptance() -> None:
         )
         if len(shirt_hem_boundary_indices) < 6:
             raise RuntimeError("authored shirt hem boundaries have too few unique particles")
-        _assert_unpinned(scene, backend, "initial solver build")
+        assert_unpinned(scene, "initial solver build", log=_log, backend=backend, example="layered outfit")
 
         initial_positions = backend.positions()
         initial_panel_positions = np.asarray(initial_positions, dtype=np.float64).copy()
@@ -1917,7 +1892,7 @@ def run_acceptance() -> None:
                         "skirt panels did not move under the PBD simulation: "
                         + repr(stationary_skirt_panels)
                     )
-            _assert_unpinned(scene, backend, "step %d" % step)
+            assert_unpinned(scene, "step %d" % step, log=_log, backend=backend, example="layered outfit")
             contact_count = int(scene.InterClothContactCount)
             corrected_particle_count = int(scene.InterClothCorrectedParticleCount)
             contact_observed_so_far = contact_observed_so_far or (
@@ -2198,7 +2173,7 @@ def run_acceptance() -> None:
             "save-reload-backend-lookup-finish ready=%s elapsed_ms=%.1f"
             % (reloaded_backend is not None, 1000.0 * (time.perf_counter() - lifecycle_started))
         )
-        _assert_unpinned(scene, reloaded_backend, "save/reload")
+        assert_unpinned(scene, "save/reload", log=_log, backend=reloaded_backend, example="layered outfit")
         _log(
             "save-reload=passed pieces=%d groups=%d contacts=%d"
             % (
