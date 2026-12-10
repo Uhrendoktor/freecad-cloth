@@ -1680,7 +1680,9 @@ def run_acceptance() -> None:
         )
         if len(shirt_hem_boundary_indices) < 6:
             raise RuntimeError("authored shirt hem boundaries have too few unique particles")
-        assert_unpinned(scene, "initial solver build", log=_log, backend=backend, example="layered outfit")
+        assert_unpinned(
+            scene, "initial solver build", log=_log, backend=backend, example="layered outfit"
+        )
 
         initial_positions = backend.positions()
         initial_panel_positions = np.asarray(initial_positions, dtype=np.float64).copy()
@@ -1892,7 +1894,9 @@ def run_acceptance() -> None:
                         "skirt panels did not move under the PBD simulation: "
                         + repr(stationary_skirt_panels)
                     )
-            assert_unpinned(scene, "step %d" % step, log=_log, backend=backend, example="layered outfit")
+            assert_unpinned(
+                scene, "step %d" % step, log=_log, backend=backend, example="layered outfit"
+            )
             contact_count = int(scene.InterClothContactCount)
             corrected_particle_count = int(scene.InterClothCorrectedParticleCount)
             contact_observed_so_far = contact_observed_so_far or (
@@ -2173,7 +2177,9 @@ def run_acceptance() -> None:
             "save-reload-backend-lookup-finish ready=%s elapsed_ms=%.1f"
             % (reloaded_backend is not None, 1000.0 * (time.perf_counter() - lifecycle_started))
         )
-        assert_unpinned(scene, "save/reload", log=_log, backend=reloaded_backend, example="layered outfit")
+        assert_unpinned(
+            scene, "save/reload", log=_log, backend=reloaded_backend, example="layered outfit"
+        )
         _log(
             "save-reload=passed pieces=%d groups=%d contacts=%d"
             % (
