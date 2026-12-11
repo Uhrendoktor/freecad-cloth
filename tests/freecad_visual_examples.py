@@ -149,9 +149,7 @@ def mesh_snapshot(panel):
     return points, faces
 
 
-def mesh_edge_diagnostics(
-    vertices, triangles, reference_vertices, reference_triangles, limit=12
-):
+def mesh_edge_diagnostics(vertices, triangles, reference_vertices, reference_triangles, limit=12):
     """Describe the longest final mesh edges and their initial lengths.
 
     The records localize isolated spikes without changing solver state or
@@ -162,8 +160,7 @@ def mesh_edge_diagnostics(
         if len(triangle) == 3:
             a, b, c = (int(index) for index in triangle)
             reference_edges.update(
-                (min(left, right), max(left, right))
-                for left, right in ((a, b), (b, c), (c, a))
+                (min(left, right), max(left, right)) for left, right in ((a, b), (b, c), (c, a))
             )
 
     adjacent_faces = {}
@@ -191,9 +188,7 @@ def mesh_edge_diagnostics(
                 "edge": [left, right],
                 "final_length_mm": float(current_length),
                 "reference_edge_present": (left, right) in reference_edges,
-                "initial_length_mm": (
-                    None if initial_length is None else float(initial_length)
-                ),
+                "initial_length_mm": (None if initial_length is None else float(initial_length)),
                 "stretch_ratio": (
                     None
                     if initial_length is None or initial_length <= 1e-9
