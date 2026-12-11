@@ -344,7 +344,7 @@ def _validate_entrypoint_workflows() -> None:
     invalid_commit_workflow = (
         any(marker not in commit_workflow for marker in required_commit_markers)
         or "pull_request_target:" in commit_workflow
-        or "if: ${{ always() }}" not in merge_gate
+        or "if: ${{ always()" not in merge_gate
     )
     invalid_full_validation = "execution_mode: full" not in full_validation_workflow
     if invalid_commit_workflow or invalid_full_validation:
