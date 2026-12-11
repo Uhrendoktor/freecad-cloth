@@ -301,7 +301,6 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     workflows = ROOT / ".github" / "workflows"
     shared = (workflows / "canonical-execution.yml").read_text(encoding="utf-8")
     commits = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
-    merge = (workflows / "merge-validation.yml").read_text(encoding="utf-8")
     publication = (workflows / "main-publication.yml").read_text(encoding="utf-8")
     trigger_header = shared.split("\nenv:", 1)[0]
 
@@ -311,34 +310,25 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     assert "  pull_request:" not in trigger_header
     assert "  merge_group:" not in trigger_header
     assert "pull_request:" in commits
-    assert "merge_group:" not in commits
-    assert "execution_mode: fast" in commits
-    assert "[full-validation]" in commits
-    assert "explicit-full-validation:" in commits
-    assert "name: Required pre-merge validation" not in commits
-    assert "merge_group:" in merge
-    assert "pull_request:" not in merge
-    assert "execution_mode: full" in merge
-    assert "if: ${{ always() }}" in merge
-    assert "needs: [full-validation]" in merge
-    assert "name: Required pre-merge validation" in merge
-    assert "  push:" not in commits
-    assert "  pull_request:" not in publication
-    assert "  merge_group:" not in publication
+    assert "merge_group:" in commits
+    assert "execution_mode: full" in commits
+    assert "name: Required merge validation" in commits
+    assert "name: Explicit full validation / Accumulated artifact budget" in commits
+    assert "required-merge-validation:" in commits
+    assert "[full-validation]" not in commits
+    assert "explicit-full-validation:" not in commits
     assert "workflow_dispatch:" not in shared
     assert "push:" in publication
     assert "branches: [main]" in publication
     assert "execution_mode: publication" in publication
     assert "workflow_run:" not in commits
-    assert "workflow_run:" not in merge
     assert "workflow_run:" not in publication
     assert "\nenv:\n" not in commits
-    assert "\nenv:\n" not in merge
     assert "\nenv:\n" not in publication
     assert "CLOTH_SIMULATION_BACKEND: position-based-dynamics" in shared
     assert "Required validation gate" in shared
     assert "runs-on: ${{ fromJSON(inputs.runner_target) }}" in shared
-    assert "default: '\"ubuntu-latest\"'" in shared
+    assert """default: '"ubuntu-latest"'""" in shared
     assert "runs-on: ubuntu-latest" in shared
     assert "self-hosted" not in shared
     assert "runner_watchdog" not in shared
@@ -373,13 +363,13 @@ def test_main_publication_requires_artifacts_from_a_matching_full_validation_tre
     assert "status=success" in lookup
     assert "HTTP\\s+50[234]" in lookup
     assert "_MAX_RUN_PAGES" in lookup
+    assert "Required merge validation" in lookup
     assert "Full validation / Required validation gate" in lookup
-    assert "Full validation (explicit request) / Required validation gate" in lookup
-    assert "Explicit full validation / Required validation gate" not in lookup
-    merge_workflow = (ROOT / ".github" / "workflows" / "merge-validation.yml").read_text(
+    assert "Full validation (explicit request)" not in lookup
+    commit_workflow = (ROOT / ".github" / "workflows" / "commit-validation.yml").read_text(
         encoding="utf-8"
     )
-    assert "Required pre-merge validation" in merge_workflow
+    assert "Required merge validation" in commit_workflow
     doc_assets = workflow.split("  gui-documentation-assets:", 1)[1].split(
         "  publish-readme-turntables:", 1
     )[0]

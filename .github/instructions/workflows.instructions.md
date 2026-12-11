@@ -7,7 +7,7 @@ applyTo: ".github/workflows/**/*.yml,.github/workflows/**/*.yaml"
 - Keep untrusted pull-request code off privileged self-hosted runners.
 - Do not introduce parallel workflows or pull_request_target-based brokers.
 
-- Keep `.github/workflows/canonical-execution.yml` as the single reusable execution engine. Its three thin entrypoints are `commit-validation.yml` (pull-request/scheduled/manual validation), `main-publication.yml` (main-branch publication), and `merge-validation.yml` (merge queue); do not add another engine.
+- Keep `.github/workflows/canonical-execution.yml` as the single reusable execution engine. Its two thin entrypoints are `commit-validation.yml` (`pull_request` and `merge_group` full validation, plus scheduled/manual validation) and `main-publication.yml` (main-branch publication); do not add another engine. The required check is `Required merge validation`. Keep the temporary `Explicit full validation / Accumulated artifact budget` compatibility check until the repository ruleset is changed to the new context.
 - Workflow YAML is orchestration only: FreeCAD Docker lifecycle belongs in `.github/actions/freecad-container`; FreeCAD launches and Xvfb belong in `tools/ci/run_freecad.py`.
 - Every FreeCAD acceptance, screenshot, and simulation invocation goes through `.github/actions/freecad-test`. The application budget is defined once in `[tool.freecad_cloth.ci]` in `pyproject.toml`; do not hardcode or duplicate it in workflows or actions.
 - Do not put `docker run`, `docker create`, or `docker cp` in the canonical workflow.

@@ -41,17 +41,20 @@ def _job_block(source: str, job: str) -> str:
 
 
 def test_one_canonical_workflow() -> None:
-    """Require the canonical reusable workflow and its three callers only."""
+    """Require one reusable engine and the PR/merge plus main-publication entrypoints."""
     workflow_dir = ROOT / ".github" / "workflows"
     workflows = sorted(path.name for path in workflow_dir.glob("*.yml"))
     assert workflows == [
         "canonical-execution.yml",
         "commit-validation.yml",
         "main-publication.yml",
-        "merge-validation.yml",
     ]
     shared = WORKFLOW.read_text(encoding="utf-8")
+    entry = (workflow_dir / "commit-validation.yml").read_text(encoding="utf-8")
     assert "workflow_call:" in shared
+    assert "pull_request:" in entry
+    assert "merge_group:" in entry
+    assert "Required merge validation" in entry
     assert "workflow_run:" not in shared
 
 
@@ -466,20 +469,24 @@ def test_guarded_rebase_uses_the_verified_conflict_resolver() -> None:
     assert "Unsupported rebase conflict" in resolver
 
 
-def test_pull_requests_are_trusted_before_using_the_configured_hosted_runner() -> None:
-    """Allow same-repository, non-Dependabot PRs into the configured hosted group."""
+def test_pull_requests_and_merge_queue_share_full_validation() -> None:
+    """Run the same fail-closed full validation for trusted PR heads and merge candidates."""
     workflow_dir = ROOT / ".github" / "workflows"
     entry = (workflow_dir / "commit-validation.yml").read_text(encoding="utf-8")
-    fast = _job_block(entry, "fast-feedback")
-    full = _job_block(entry, "explicit-full-validation")
+    full = _job_block(entry, "full-validation")
+    gate = _job_block(entry, "required-merge-validation")
     assert "pull_request:" in entry
+    assert "merge_group:" in entry
     assert "pull_request_target:" not in entry
-    for block in (fast, full):
-        assert "github.event.pull_request.head.repo.full_name == github.repository" in block
-        assert "github.event.pull_request.user.login != 'dependabot[bot]'" in block
-    assert "execution_mode: fast" in fast
+    assert "github.event.pull_request.head.repo.full_name == github.repository" in full
+    assert "github.event.pull_request.user.login != 'dependabot[bot]'" in full
     assert "execution_mode: full" in full
-    assert "[full-validation]" in entry
+    assert "name: Required merge validation" in gate
+    assert "needs: [full-validation, maintenance-cleanup]" in gate
+    assert "name: Explicit full validation / Accumulated artifact budget" in entry
+    assert "needs: [required-merge-validation]" in entry
+    assert "if: ${{ always()" in gate
+    assert "[full-validation]" not in entry
 
 
 def test_every_canonical_job_uses_the_configured_github_hosted_runner() -> None:
@@ -553,22 +560,22 @@ def test_runner_readiness_gates_quality_and_image_work() -> None:
 
 
 def test_manual_validation_and_publication_use_gpu_group_with_cpu_fallback() -> None:
-    """Route dispatch, publication and merge validation through the hosted runner setting."""
+    """Route PR, merge-queue, manual, and publication work through the hosted runner setting."""
     workflows = ROOT / ".github" / "workflows"
     commit = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
-    merge = (workflows / "merge-validation.yml").read_text(encoding="utf-8")
     publication = (workflows / "main-publication.yml").read_text(encoding="utf-8")
-    for source in (commit, merge, publication):
+    for source in (commit, publication):
         assert "FREECAD_CUDA_RUNNER_GROUP != ''" in source
         assert 'format(\'{{"group":"{0}"}}\'' in source
         assert "runner_mode" not in source
         assert "fallback_source_run" not in source
     assert "workflow_dispatch:" in commit
     assert "execution_mode: full" in commit
-    assert "runs-on: ubuntu-latest" in merge
+    assert "runs-on: ubuntu-latest" in commit
+    assert "pull_request:" in commit
+    assert "merge_group:" in commit
     assert "push:" in publication
     assert "branches: [main]" in publication
-    assert "workflow_dispatch:" not in publication
 
 
 def test_reusable_dependency_environments_and_docker_images_are_persistent() -> None:
@@ -604,7 +611,6 @@ def test_no_privileged_runner_discovery_or_second_workflow() -> None:
         "canonical-execution.yml",
         "commit-validation.yml",
         "main-publication.yml",
-        "merge-validation.yml",
     }
     assert all("workflow_run:" not in source for source in sources.values())
     shared = sources["canonical-execution.yml"]

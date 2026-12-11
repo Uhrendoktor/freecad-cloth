@@ -20,18 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_DIR = ROOT / ".github/workflows"
 WORKFLOW = WORKFLOW_DIR / "canonical-execution.yml"
 COMMIT_VALIDATION_WORKFLOW = WORKFLOW_DIR / "commit-validation.yml"
-MERGE_VALIDATION_WORKFLOW = WORKFLOW_DIR / "merge-validation.yml"
 MAIN_PUBLICATION_WORKFLOW = WORKFLOW_DIR / "main-publication.yml"
-WORKFLOW_FILES = tuple(
-    sorted(
-        (
-            WORKFLOW,
-            COMMIT_VALIDATION_WORKFLOW,
-            MERGE_VALIDATION_WORKFLOW,
-            MAIN_PUBLICATION_WORKFLOW,
-        )
-    )
-)
+WORKFLOW_FILES = tuple(sorted((WORKFLOW, COMMIT_VALIDATION_WORKFLOW, MAIN_PUBLICATION_WORKFLOW)))
 PYRIGHT_CONFIG = ROOT / "pyrightconfig.json"
 PYRIGHT_LEGACY_CONFIG = ROOT / "pyrightconfig.agent-strict.json"
 TY_CONFIG = ROOT / "ty.toml"
@@ -335,41 +325,34 @@ def _validate_entrypoint_workflows() -> None:
         SystemExit: If event-specific workflows do not preserve the required validation gates.
     """
     commit_workflow = COMMIT_VALIDATION_WORKFLOW.read_text(encoding="utf-8")
-    merge_workflow = MERGE_VALIDATION_WORKFLOW.read_text(encoding="utf-8")
     publication_workflow = MAIN_PUBLICATION_WORKFLOW.read_text(encoding="utf-8")
-    full_validation_workflow = merge_workflow.split("  full-validation:", 1)[1].split(
-        "  required-pre-merge-validation:", 1
+    full_validation_workflow = commit_workflow.split("  full-validation:", 1)[1].split(
+        "  maintenance-cleanup:", 1
     )[0]
-    merge_gate = merge_workflow.split("  required-pre-merge-validation:", 1)[1]
+    merge_gate = commit_workflow.split("  required-merge-validation:", 1)[1]
 
     required_commit_markers = (
         "pull_request:",
-        "execution_mode: fast",
-        "explicit-full-validation:",
-        "[full-validation]",
+        "merge_group:",
+        "execution_mode: full",
         "types: [opened, synchronize, reopened, ready_for_review, edited]",
         "workflow_dispatch:",
+        "schedule:",
+        "name: Required merge validation",
+        "needs: [full-validation, maintenance-cleanup]",
+        "name: Explicit full validation / Accumulated artifact budget",
+        "needs: [required-merge-validation]",
     )
     invalid_commit_workflow = (
         any(marker not in commit_workflow for marker in required_commit_markers)
-        or "merge_group:" in commit_workflow
-    )
-    required_merge_markers = (
-        "merge_group:",
-        "name: Required pre-merge validation",
-    )
-    invalid_merge_workflow = (
-        any(marker not in merge_workflow for marker in required_merge_markers)
-        or "workflow_dispatch:" in merge_workflow
-        or "pull_request:" in merge_workflow
-        or "if: ${{ always() }}" not in merge_gate
-        or "needs: [full-validation]" not in merge_gate
+        or "pull_request_target:" in commit_workflow
+        or "if: ${{ always()" not in merge_gate
     )
     invalid_full_validation = "execution_mode: full" not in full_validation_workflow
-    if invalid_commit_workflow or invalid_merge_workflow or invalid_full_validation:
+    if invalid_commit_workflow or invalid_full_validation:
         msg = (
-            "commit-validation.yml must provide fast feedback; "
-            "merge-validation.yml must gate merge-group full validation"
+            "commit-validation.yml must run full validation for pull_request and merge_group "
+            "events and expose one fail-closed Required merge validation job"
         )
         raise SystemExit(msg)
 
@@ -403,11 +386,10 @@ def _validate_reusable_workflow_trust(text: str) -> None:
     )
     required_lookup_markers = (
         "No successful full-validation run matched source tree",
-        "merge-validation.yml",
-        "merge_group",
         "commit-validation.yml",
+        "merge_group",
         "pull_request",
-        "Full validation (explicit request) / Required validation gate",
+        "Required merge validation",
         "workflow_dispatch",
         "Full validation / Required validation gate",
         "event={event}",
@@ -419,11 +401,11 @@ def _validate_reusable_workflow_trust(text: str) -> None:
     lookup_text = (ROOT / "tools" / "ci" / "find_validated_visual_run.py").read_text(
         encoding="utf-8"
     )
-    merge_workflow = MERGE_VALIDATION_WORKFLOW.read_text(encoding="utf-8")
+    commit_workflow = COMMIT_VALIDATION_WORKFLOW.read_text(encoding="utf-8")
     if (
         any(marker not in text for marker in required_workflow_markers)
         or any(marker not in lookup_text for marker in required_lookup_markers)
-        or "Required pre-merge validation" not in merge_workflow
+        or "Required merge validation" not in commit_workflow
     ):
         msg = (
             "reusable workflow must enforce mode-specific validation "
