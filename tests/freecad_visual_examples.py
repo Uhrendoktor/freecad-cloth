@@ -82,8 +82,12 @@ def save_png(view, path, state):
     )
 
 
-def apply_blanket_diagnostic_view(panel):
-    """Apply a temporary mesh-readable style to a blanket evidence frame."""
+def apply_blanket_diagnostic_view(panel: App.DocumentObject) -> None:
+    """Apply temporary mesh styling to a captured blanket evidence frame.
+
+    Args:
+        panel: FreeCAD mesh feature whose per-face diagnostic colors are updated.
+    """
     face_count = len(panel.Mesh.Facets)
     if "FaceColors" not in tuple(getattr(panel, "PropertiesList", ())):
         panel.addProperty(

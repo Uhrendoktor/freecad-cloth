@@ -29,6 +29,7 @@ _RUNTIME_BASES = weakref.WeakKeyDictionary()
 class _QualityScene(Protocol):
     """Dynamic FreeCAD feature fields owned by the quality runtime."""
 
+    Proxy: object
     QualityPreset: str
     ParticleDistance: float
     SolverIterations: int
@@ -272,9 +273,6 @@ class QualitySimulationProxy:
 
         Args:
             obj: Restored simulation feature, or None when no owner is supplied.
-
-        Returns:
-            None.
         """
         self._preview_mesh_publisher = None
         self._restore_base()
