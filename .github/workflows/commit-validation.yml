@@ -29,7 +29,7 @@ on:
     - cron: '0 3 * * *'
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pr-merge-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'merge_group' && format('pr-merge-validation-merge-{0}', github.sha)) || format('pr-merge-validation-{0}-{1}', github.event_name, github.ref) }}
+  group: ${{ github.event_name == 'pull_request' && format('pr-merge-validation-v2-pr-{0}', github.event.pull_request.number) || (github.event_name == 'merge_group' && format('pr-merge-validation-v2-merge-{0}', github.sha)) || format('pr-merge-validation-v2-{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

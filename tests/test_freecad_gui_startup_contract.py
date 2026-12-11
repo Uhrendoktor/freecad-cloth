@@ -172,8 +172,8 @@ def test_canonical_concurrency_preserves_main_runs_and_checks_artifact_budget():
     shared_header = workflow.split("\nenv:", 1)[0]
     assert "concurrency:" not in shared_header
     assert "canonical-pr-{0}" not in workflow
-    assert "pr-merge-validation-pr-{0}" in commit_workflow
-    assert "pr-merge-validation-merge-{0}" in commit_workflow
+    assert "pr-merge-validation-v2-pr-{0}" in commit_workflow
+    assert "pr-merge-validation-v2-merge-{0}" in commit_workflow
     assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in commit_workflow
     assert "required-merge-validation:" in commit_workflow
     assert "Required merge validation" in commit_workflow
