@@ -389,7 +389,7 @@ def _validate_reusable_workflow_trust(text: str) -> None:
         "pull_request",
         "PR and merge validation / Required merge validation",
         "workflow_dispatch",
-        "PR and merge validation / Full validation / Required validation gate",
+        "Full validation / Required validation gate",
         "event={event}",
         "status=success",
         "candidate_tree == source_tree",
