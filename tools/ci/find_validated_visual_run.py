@@ -19,16 +19,20 @@ _MAX_ATTEMPTS = 5
 _MAX_RUN_PAGES = 4
 _RUNS_PER_PAGE = 25
 _VALIDATION_SOURCES = (
-    ("merge-validation.yml", "merge_group", "Required pre-merge validation"),
+    (
+        "commit-validation.yml",
+        "merge_group",
+        "PR and merge validation / Required merge validation",
+    ),
     (
         "commit-validation.yml",
         "pull_request",
-        "Full validation (explicit request) / Required validation gate",
+        "PR and merge validation / Required merge validation",
     ),
     (
         "commit-validation.yml",
         "workflow_dispatch",
-        "Full validation / Required validation gate",
+        "PR and merge validation / Full validation / Required validation gate",
     ),
 )
 

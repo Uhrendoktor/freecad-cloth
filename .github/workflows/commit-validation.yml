@@ -1,12 +1,12 @@
-name: Commit validation
-run-name: Commit validation
+name: PR and merge validation
+run-name: PR and merge validation
 
-# PR updates run fast feedback by default. Use [ui-validation] for focused UI regressions or [full-validation] only for an explicitly requested full run.
-# Merge-queue candidates always receive the dedicated Required pre-merge validation gate.
-
+# One full-validation path for ordinary PR heads and merge-queue candidates.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
       diagnostic_controls:
@@ -21,7 +21,7 @@ on:
         default: full
         options: [full]
       pr_number:
-        description: Optional PR number for explicitly requested full validation and simulation evidence.
+        description: Optional PR number for explicit full validation and simulation evidence.
         required: false
         type: string
         default: ""
@@ -29,7 +29,7 @@ on:
     - cron: '0 3 * * *'
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('commit-validation-pr-v2-{0}', github.event.pull_request.number) || format('commit-validation-{0}-{1}-{2}', github.event_name, github.ref, github.workflow) }}
+  group: ${{ github.event_name == 'pull_request' && format('pr-merge-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'merge_group' && format('pr-merge-validation-merge-{0}', github.sha)) || format('pr-merge-validation-{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -38,26 +38,17 @@ permissions:
   packages: read
 
 jobs:
-  fast-feedback:
-    # Preserve the required "Explicit full validation" check context; this alias still selects execution_mode: fast.
-    name: Explicit full validation
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && !contains(github.event.pull_request.title, '[full-validation]') }}
-    # Ceiling required by full/publication jobs in the reusable workflow; fast jobs are explicitly read-only there.
-    permissions:
-      actions: write
-      contents: write
-      packages: write
-      pull-requests: write
-    uses: ./.github/workflows/canonical-execution.yml
-    with:
-      execution_mode: fast
-      diagnostic_controls: false
-      pr_number: ""
-      runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
-
-  explicit-full-validation:
-    name: Full validation (explicit request)
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.title, '[full-validation]') && !startsWith(github.event.pull_request.title, 'RUN MAINTENANCE CLEANUP') }}
+  full-validation:
+    name: Full validation
+    if: >-
+      ${{
+        (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]' &&
+          !startsWith(github.event.pull_request.title, 'RUN MAINTENANCE CLEANUP'))
+        || github.event_name == 'merge_group'
+        || github.event_name == 'workflow_dispatch'
+      }}
     permissions:
       actions: write
       contents: write
@@ -66,13 +57,19 @@ jobs:
     uses: ./.github/workflows/canonical-execution.yml
     with:
       execution_mode: full
-      diagnostic_controls: false
-      pr_number: ${{ github.event.pull_request.number }}
+      diagnostic_controls: ${{ inputs.diagnostic_controls || false }}
+      pr_number: ${{ inputs.pr_number || (github.event_name == 'pull_request' && github.event.pull_request.number) || '' }}
       runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
 
   maintenance-cleanup:
     name: Repository retention cleanup
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.title, 'RUN MAINTENANCE CLEANUP') }}
+    if: >-
+      ${{
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.login != 'dependabot[bot]' &&
+        startsWith(github.event.pull_request.title, 'RUN MAINTENANCE CLEANUP')
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -108,20 +105,34 @@ jobs:
           REPO: ${{ github.repository }}
         run: timeout --signal=TERM --kill-after=5s 600s python3 tools/ci/maintenance_cleanup.py --branches-and-runs-only
 
-  full-validation:
-    name: Full validation
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.execution_mode == 'full' }}
+  required-merge-validation:
+    name: Required merge validation
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+    needs: [full-validation, maintenance-cleanup]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     permissions:
-      actions: write
-      contents: write
-      packages: write
-      pull-requests: write
-    uses: ./.github/workflows/canonical-execution.yml
-    with:
-      execution_mode: full
-      diagnostic_controls: ${{ inputs.diagnostic_controls || false }}
-      pr_number: ${{ inputs.pr_number || '' }}
-      runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
+      contents: read
+    steps:
+      - name: Require full validation before merging
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title || '' }}
+          FULL_RESULT: ${{ needs.full-validation.result }}
+          CLEANUP_RESULT: ${{ needs.maintenance-cleanup.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" && "$PR_TITLE" == "RUN MAINTENANCE CLEANUP"* ]]; then
+            if [ "$CLEANUP_RESULT" != "success" ]; then
+              echo "::error::Repository cleanup must succeed before merging (result=$CLEANUP_RESULT)"
+              exit 1
+            fi
+          elif [ "$FULL_RESULT" != "success" ]; then
+            echo "::error::Full validation must succeed before merging (result=$FULL_RESULT)"
+            exit 1
+          fi
+          echo "required-merge-validation=passed event=$EVENT_NAME"
 
   scheduled-validation:
     name: Scheduled static validation
