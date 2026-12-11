@@ -313,8 +313,9 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     assert "merge_group:" in commits
     assert "execution_mode: full" in commits
     assert "name: Required merge validation" in commits
-    assert "name: Explicit full validation / Accumulated artifact budget" in commits
     assert "required-merge-validation:" in commits
+    assert "legacy-ruleset-compatibility:" not in commits
+    assert "Explicit full validation / Accumulated artifact budget" not in commits
     assert "[full-validation]" not in commits
     assert "explicit-full-validation:" not in commits
     assert "workflow_dispatch:" not in shared

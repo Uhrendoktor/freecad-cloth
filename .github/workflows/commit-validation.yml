@@ -134,30 +134,6 @@ jobs:
           fi
           echo "required-merge-validation=passed event=$EVENT_NAME"
 
-  # Temporary: mirrors the old ruleset context until an administrator replaces it
-  # with "Required merge validation". It depends on the single gate above and does
-  # not invoke a second validation workflow.
-  legacy-ruleset-compatibility:
-    name: Explicit full validation / Accumulated artifact budget
-    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
-    needs: [required-merge-validation]
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      contents: read
-    steps:
-      - name: Mirror the required merge gate for the current ruleset
-        env:
-          REQUIRED_RESULT: ${{ needs.required-merge-validation.result }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ "$REQUIRED_RESULT" != "success" ]; then
-            echo "::error::Required merge validation did not pass (result=$REQUIRED_RESULT)"
-            exit 1
-          fi
-          echo "legacy-ruleset-compatibility=passed"
-
   scheduled-validation:
     name: Scheduled static validation
     if: ${{ github.event_name == 'schedule' }}
