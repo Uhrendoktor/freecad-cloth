@@ -68,6 +68,7 @@ SHIRT_TORSO_REFERENCE_HALF_HEIGHT_MM = 35.0
 MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0
+SHIRT_SHOULDER_EDGE_RATIO = 0.88
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
 INTER_GARMENT_CLEARANCE_MM = 8.0
@@ -1363,7 +1364,10 @@ def run_acceptance() -> None:
         # Use the same shaped front/back torso patterns as the canonical tunic
         # audit instead of a four-sided rectangular tube. The open neckline and
         # armholes are retained as authored Sketcher arcs and semantic edges.
-        shirt_panel_width = max(420.0, shoulder_width + 40.0)
+        shirt_panel_width = max(
+            420.0,
+            (shoulder_width + 40.0) / SHIRT_SHOULDER_EDGE_RATIO,
+        )
         shirt_hem_width = max(480.0, shirt_panel_width + 10.0)
         shirt_garment_height = (shoulder_z - shirt_bottom_z + 20.0) / 0.94
         if not math.isfinite(shirt_garment_height) or shirt_garment_height <= 0.0:

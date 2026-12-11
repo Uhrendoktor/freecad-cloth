@@ -267,23 +267,26 @@ class QualitySimulationProxy:
             for seam_id, stitch_pairs in getattr(base, "seam_stitch_pairs", {}).items()
         }
 
-    def onDocumentRestored(self, obj):
+    def onDocumentRestored(self, obj: _QualityScene | None) -> None:
         """Recreate non-serializable solver state after FreeCAD reloads the proxy.
 
         Args:
-            obj: Persisted simulation-quality feature restored by the FreeCAD document loader."""
+            obj: Restored simulation feature, or None when no owner is supplied.
+
+        Returns:
+            None.
+        """
         self._preview_mesh_publisher = None
         self._restore_base()
         self.seam_stitch_pairs = {}
-        # FreeCAD's restored proxy must keep its owning feature reference. Explicitly
-        # reattach both directions and request one recompute to rebuild the transient
-        # native PBD backend from the saved document properties.
-        self.Object = obj
-        obj.Proxy = self
         self._needs_restore_recompute = True
-        touch = getattr(obj, "touch", None)
-        if callable(touch):
-            touch()
+        if obj is not None:
+            # Reattach both directions so the next recompute rebuilds the native solver.
+            self.Object = obj
+            obj.Proxy = self
+            touch = getattr(obj, "touch", None)
+            if callable(touch):
+                touch()
 
     def mustExecute(self, obj: _QualityScene) -> int:
         """Request the recompute needed to rebuild a restored native solver.
