@@ -477,15 +477,18 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "if index == 2:" in panel
     assert "if index == 4:" in panel
     assert "if index == 6:" in panel
-    assert "0.84 * panel_width, armhole_mid_z" in panel
-    assert "0.16 * panel_width, armhole_mid_z" in panel
+    assert "SHIRT_ARMHOLE_EDGE_RATIO = 0.76" in source
+    assert "SHIRT_ARMHOLE_HEIGHT_RATIO = 0.84" in source
+    assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO = 0.80" in source
+    assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO * panel_width" in panel
+    assert "(1.0 - SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO) * panel_width" in panel
     assert "for index in (1, 7)" in panel
     assert 'type(geometry[index]).__name__.lower() != "linesegment"' in panel
     assert "shirt side seams must remain stable native Sketcher lines" in panel
     assert "panel.ViewObject.PointColor" not in source
     assert "0.741 * panel_width" not in panel
     assert "0.259 * panel_width" not in panel
-    assert "armhole_z = 0.80 * garment_height" in panel
+    assert "armhole_z = SHIRT_ARMHOLE_HEIGHT_RATIO * garment_height" in panel
     assert "armhole_z = 0.62 * garment_height" not in panel
     assert "SHIRT_NECKLINE_RATIO = 0.60" in source
     assert "SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0" in source
