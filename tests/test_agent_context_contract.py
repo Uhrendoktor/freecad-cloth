@@ -168,6 +168,8 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
     assert "Two thin entrypoints" in development
     assert "merge-queue candidate" in development
     assert "merge-validation.yml" not in development
+    assert "Required merge validation" in development
+    assert "temporary" in development
     assert "one event-driven workflow" not in development
     assert "## Composite action boundaries" in development
     assert "Canonical CI structure" not in development

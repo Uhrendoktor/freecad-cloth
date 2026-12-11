@@ -483,6 +483,8 @@ def test_pull_requests_and_merge_queue_share_full_validation() -> None:
     assert "execution_mode: full" in full
     assert "name: Required merge validation" in gate
     assert "needs: [full-validation, maintenance-cleanup]" in gate
+    assert "name: Explicit full validation / Accumulated artifact budget" in entry
+    assert "needs: [required-merge-validation]" in entry
     assert "if: ${{ always()" in gate
     assert "[full-validation]" not in entry
 
