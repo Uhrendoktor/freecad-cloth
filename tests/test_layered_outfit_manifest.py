@@ -487,6 +487,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "0.259 * panel_width" not in panel
     assert "armhole_z = 0.80 * garment_height" in panel
     assert "armhole_z = 0.62 * garment_height" not in panel
+    assert "SHIRT_NECKLINE_RATIO = 0.66" in source
     assert "SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0" in source
     assert (
         "shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM" in source

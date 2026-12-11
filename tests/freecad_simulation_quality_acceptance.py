@@ -389,6 +389,17 @@ def run_acceptance() -> None:
             reloaded.recompute()
             _events()
             _progress("document-recomputed-after-reload")
+            restored_proxy = scene.Proxy
+            restored_base = restored_proxy._base_or_restore()
+            _progress(
+                "restored-proxy-link=%s restored-backend=%s"
+                % (
+                    getattr(restored_proxy, "Object", None) is scene,
+                    restored_base.backend is not None,
+                )
+            )
+            if restored_base.backend is None:
+                raise RuntimeError("restored quality proxy did not rebuild its native solver")
             assert_unpinned(
                 scene, "save/reload", log=_progress, example="simulation quality acceptance"
             )

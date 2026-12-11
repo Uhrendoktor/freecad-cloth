@@ -396,10 +396,12 @@ def main():
         view.fitAll()
         # Expose the triangulated flat cloth surface in the initial setup image.
         # Motion frames return to Shaded so the material/drape remains easy to read.
-        panel.ViewObject.DisplayMode = "Flat Lines"
-        panel.ViewObject.LineColor = (0.02, 0.06, 0.15)
-        panel.ViewObject.LineWidth = 1.4
-        original_diffuse_colors = panel.ViewObject.DiffuseColor
+        original_display_mode = str(panel.ViewObject.DisplayMode)
+        original_line_color = panel.ViewObject.LineColor
+        original_line_width = float(panel.ViewObject.LineWidth)
+        original_coloring = bool(getattr(panel.ViewObject, "Coloring", False))
+        had_face_colors = "FaceColors" in tuple(getattr(panel, "PropertiesList", ()))
+        original_face_colors = list(getattr(panel, "FaceColors", ())) if had_face_colors else []
         face_count = len(panel.Mesh.Facets)
         diagnostic_palette = (
             (0.14, 0.32, 0.78),
@@ -407,18 +409,37 @@ def main():
             (0.13, 0.30, 0.75),
             (0.15, 0.33, 0.77),
         )
-        panel.ViewObject.DiffuseColor = [
-            diagnostic_palette[index % len(diagnostic_palette)] for index in range(face_count)
-        ]
-        events()
-        save_png(view, OUT / "checkpoint-000.png", "blanket initial state")
-        log(
-            "blanket-initial-view=passed display=Flat Lines mesh-topology=visible "
-            f"facets={face_count} diagnostic-colors={len(diagnostic_palette)}"
-        )
-        panel.ViewObject.DiffuseColor = original_diffuse_colors
-        panel.ViewObject.DisplayMode = "Shaded"
-        events()
+        try:
+            if not had_face_colors:
+                panel.addProperty(
+                    "App::PropertyColorList",
+                    "FaceColors",
+                    "View",
+                    "Temporary per-face colours for the initial diagnostic still",
+                )
+            panel.FaceColors = [
+                diagnostic_palette[index % len(diagnostic_palette)] for index in range(face_count)
+            ]
+            panel.ViewObject.Coloring = True
+            panel.ViewObject.DisplayMode = "Flat Lines"
+            panel.ViewObject.LineColor = (0.02, 0.06, 0.15)
+            panel.ViewObject.LineWidth = 1.4
+            events()
+            save_png(view, OUT / "checkpoint-000.png", "blanket initial state")
+            log(
+                "blanket-initial-view=passed display=Flat Lines mesh-topology=visible "
+                f"facets={face_count} diagnostic-colors={len(diagnostic_palette)}"
+            )
+        finally:
+            panel.ViewObject.Coloring = original_coloring
+            if had_face_colors:
+                panel.FaceColors = original_face_colors
+            else:
+                panel.removeProperty("FaceColors")
+            panel.ViewObject.DisplayMode = original_display_mode or "Shaded"
+            panel.ViewObject.LineColor = original_line_color
+            panel.ViewObject.LineWidth = original_line_width
+            events()
 
         initial_points = tuple(
             tuple(float(value) for value in point)
