@@ -479,7 +479,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "if index == 6:" in panel
     assert "SHIRT_ARMHOLE_EDGE_RATIO = 0.76" in source
     assert "SHIRT_ARMHOLE_HEIGHT_RATIO = 0.84" in source
-    assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO = 0.80" in source
+    assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO = 0.82" in source
     assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO * panel_width" in panel
     assert "(1.0 - SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO) * panel_width" in panel
     assert "for index in (1, 7)" in panel
