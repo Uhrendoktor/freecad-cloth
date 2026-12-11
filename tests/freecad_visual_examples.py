@@ -1,6 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Deterministic basic cloth example: a blanket draped over a cube."""
 
+import json
 import math
 import os
 import runpy
@@ -605,7 +606,7 @@ def main():
             triangles,
             initial_mesh_vertices,
         )
-        log("blanket-mesh-edge-diagnostics=" + __import__("json").dumps(edge_diagnostics, sort_keys=True))
+        log("blanket-mesh-edge-diagnostics=" + json.dumps(edge_diagnostics, sort_keys=True))
         mesh_result = validate_mesh(vertices, triangles, prefer_trimesh=False)
         shape = mesh_shape_sanity(vertices, triangles)
         final_drape = inspect_drape(vertices, avatar_points, target_height=60.0, target_width=180.0)
