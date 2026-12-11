@@ -149,12 +149,21 @@ def mesh_snapshot(panel):
     return points, faces
 
 
-def mesh_edge_diagnostics(vertices, triangles, reference_vertices, limit=12):
+def mesh_edge_diagnostics(vertices, triangles, reference_vertices, reference_triangles, limit=12):
     """Describe the longest final mesh edges and their initial lengths.
 
     The records localize isolated spikes without changing solver state or
     acceptance thresholds.
     """
+    reference_edges = set()
+    for triangle in reference_triangles:
+        if len(triangle) == 3:
+            a, b, c = (int(index) for index in triangle)
+            reference_edges.update(
+                (min(left, right), max(left, right))
+                for left, right in ((a, b), (b, c), (c, a))
+            )
+
     adjacent_faces = {}
     for face_index, triangle in enumerate(triangles):
         if len(triangle) != 3:
@@ -170,6 +179,7 @@ def mesh_edge_diagnostics(vertices, triangles, reference_vertices, limit=12):
         initial_length = (
             math.dist(reference_vertices[left], reference_vertices[right])
             if reference_vertices is not None
+            and (left, right) in reference_edges
             and left < len(reference_vertices)
             and right < len(reference_vertices)
             else None
@@ -178,6 +188,7 @@ def mesh_edge_diagnostics(vertices, triangles, reference_vertices, limit=12):
             {
                 "edge": [left, right],
                 "final_length_mm": float(current_length),
+                "reference_edge_present": (left, right) in reference_edges,
                 "initial_length_mm": (
                     None if initial_length is None else float(initial_length)
                 ),
@@ -605,6 +616,7 @@ def main():
             vertices,
             triangles,
             initial_mesh_vertices,
+            initial_mesh_triangles,
         )
         log("blanket-mesh-edge-diagnostics=" + json.dumps(edge_diagnostics, sort_keys=True))
         mesh_result = validate_mesh(vertices, triangles, prefer_trimesh=False)
