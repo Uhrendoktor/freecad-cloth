@@ -258,6 +258,7 @@ def test_canonical_workflow_pr_validation_contract() -> None:
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
 
+
 def test_workbench_benchmark_merge_script_is_checked_in() -> None:
     """Ensure the canonical workbench benchmark merger is checked in."""
     root = Path(__file__).resolve().parents[1]

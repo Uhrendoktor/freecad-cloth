@@ -333,6 +333,7 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     assert "runner_watchdog" not in shared
     assert "needs: [local_runner_readiness]" in shared
 
+
 def test_main_publication_requires_artifacts_from_a_matching_full_validation_tree() -> None:
     """Require exact-tree full validation before publishing main documentation assets."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(

@@ -138,7 +138,14 @@ def test_find_validated_run_discovers_runs_on_later_pages() -> None:
             return json.dumps({"workflow_runs": first_page})
         if "actions/runs/88/jobs" in arguments[1]:
             return json.dumps(
-                {"jobs": [{"name": "PR and merge validation / Required merge validation", "conclusion": "success"}]}
+                {
+                    "jobs": [
+                        {
+                            "name": "PR and merge validation / Required merge validation",
+                            "conclusion": "success",
+                        }
+                    ]
+                }
             )
         if "git/commits/later-sha" in arguments[1]:
             return "source-tree\n"

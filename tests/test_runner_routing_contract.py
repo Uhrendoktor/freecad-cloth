@@ -57,6 +57,7 @@ def test_one_canonical_workflow() -> None:
     assert "Required merge validation" in entry
     assert "workflow_run:" not in shared
 
+
 def test_guarded_rebase_uses_the_verified_conflict_resolver() -> None:
     """Keep workflow wiring small and restrict conflict resolution to proven safe cases."""
     source = WORKFLOW.read_text(encoding="utf-8")
