@@ -486,6 +486,7 @@ def test_pull_requests_and_merge_queue_share_full_validation() -> None:
     assert "if: ${{ always()" in gate
     assert "[full-validation]" not in entry
 
+
 def test_every_canonical_job_uses_the_configured_github_hosted_runner() -> None:
     """Route canonical jobs through a configured GPU group or CPU-only fallback."""
     source = WORKFLOW.read_text(encoding="utf-8")
