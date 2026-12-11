@@ -10,8 +10,9 @@ import pytest
 
 from tools.ci import find_validated_visual_run as lookup
 
-_REQUIRED_GATE = "Full validation (explicit request) / Required validation gate"
-_DISPATCH_GATE = "Full validation / Required validation gate"
+_REQUIRED_GATE = "Validation engine / Required validation gate"
+_FULL_EVIDENCE_GATE = "Validation engine / Accumulated artifact budget"
+_DISPATCH_GATE = _REQUIRED_GATE
 
 
 @pytest.mark.parametrize(
@@ -59,7 +60,10 @@ def test_find_validated_run_requires_exact_gate_and_identical_git_tree() -> None
         "source-tree\n",
         json.dumps({"workflow_runs": []}),
         json.dumps({"workflow_runs": [{"id": 1234, "head_sha": "validated-sha"}]}),
-        json.dumps({"jobs": [{"name": _REQUIRED_GATE, "conclusion": "success"}]}),
+        json.dumps({"jobs": [
+            {"name": _REQUIRED_GATE, "conclusion": "success"},
+            {"name": _FULL_EVIDENCE_GATE, "conclusion": "success"},
+        ]}),
         "source-tree\n",
     ]
     with patch.object(lookup, "run_github_cli", side_effect=responses):
@@ -79,7 +83,10 @@ def test_find_validated_run_accepts_a_successful_main_workflow_dispatch() -> Non
         if "event=workflow_dispatch" in arguments[1]:
             return json.dumps({"workflow_runs": [{"id": 2345, "head_sha": "main-validation-sha"}]})
         if "actions/runs/2345/jobs" in arguments[1]:
-            return json.dumps({"jobs": [{"name": _DISPATCH_GATE, "conclusion": "success"}]})
+            return json.dumps({"jobs": [
+                {"name": _DISPATCH_GATE, "conclusion": "success"},
+                {"name": _FULL_EVIDENCE_GATE, "conclusion": "success"},
+            ]})
         if "git/commits/main-validation-sha" in arguments[1]:
             return "source-tree\n"
         raise AssertionError(f"Unexpected GitHub CLI request: {arguments}")
@@ -108,7 +115,7 @@ def test_find_validated_run_rejects_the_fast_feedback_gate() -> None:
             {
                 "jobs": [
                     {
-                        "name": "Explicit full validation / Required validation gate",
+                        "name": _REQUIRED_GATE,
                         "conclusion": "success",
                     }
                 ]
@@ -132,13 +139,16 @@ def test_find_validated_run_discovers_runs_on_later_pages() -> None:
         calls.append(arguments)
         if arguments[0] == "api" and "git/commits/source-sha" in arguments[1]:
             return "source-tree\n"
-        if "merge-validation.yml" in arguments[1] and "page=2" in arguments[1]:
+        if "commit-validation.yml" in arguments[1] and "event=merge_group" in arguments[1] and "page=2" in arguments[1]:
             return json.dumps({"workflow_runs": [{"id": 88, "head_sha": "later-sha"}]})
-        if "merge-validation.yml" in arguments[1]:
+        if "commit-validation.yml" in arguments[1] and "event=merge_group" in arguments[1]:
             return json.dumps({"workflow_runs": first_page})
         if "actions/runs/88/jobs" in arguments[1]:
             return json.dumps(
-                {"jobs": [{"name": "Required pre-merge validation", "conclusion": "success"}]}
+                {"jobs": [
+                    {"name": _REQUIRED_GATE, "conclusion": "success"},
+                    {"name": _FULL_EVIDENCE_GATE, "conclusion": "success"},
+                ]}
             )
         if "git/commits/later-sha" in arguments[1]:
             return "source-tree\n"
@@ -156,7 +166,10 @@ def test_find_validated_run_rejects_a_different_git_tree() -> None:
         "source-tree\n",
         json.dumps({"workflow_runs": []}),
         json.dumps({"workflow_runs": [{"id": 1234, "head_sha": "validated-sha"}]}),
-        json.dumps({"jobs": [{"name": _REQUIRED_GATE, "conclusion": "success"}]}),
+        json.dumps({"jobs": [
+            {"name": _REQUIRED_GATE, "conclusion": "success"},
+            {"name": _FULL_EVIDENCE_GATE, "conclusion": "success"},
+        ]}),
         "different-tree\n",
         json.dumps({"workflow_runs": []}),
     ]

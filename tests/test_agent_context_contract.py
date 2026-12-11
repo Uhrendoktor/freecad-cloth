@@ -157,19 +157,19 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
         "canonical-execution.yml",
         "commit-validation.yml",
         "main-publication.yml",
-        "merge-validation.yml",
     ):
         assert name in development
+    assert "merge-validation.yml" not in development
     assert (
         "[Development guide's CI contract](DEVELOPMENT.md#non-negotiable-ci-contract)" in validation
     )
     assert "commit-validation.yml" not in validation
     assert "one reusable workflow engine" in development
     assert "one event-driven workflow" not in development
+    assert "same caller job name" in development
     assert "## Composite action boundaries" in development
     assert "Canonical CI structure" not in development
     assert "[UI style guide](UI_STYLE_GUIDE.md)" in development
-
 
 def test_agent_and_research_indexes_do_not_describe_deleted_status_files() -> None:
     agent_index = (ROOT / "docs" / "agents" / "README.md").read_text(encoding="utf-8")

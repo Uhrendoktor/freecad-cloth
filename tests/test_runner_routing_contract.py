@@ -41,19 +41,21 @@ def _job_block(source: str, job: str) -> str:
 
 
 def test_one_canonical_workflow() -> None:
-    """Require the canonical reusable workflow and its three callers only."""
+    """Require one reusable engine, one unified validation entrypoint, and main publication."""
     workflow_dir = ROOT / ".github" / "workflows"
     workflows = sorted(path.name for path in workflow_dir.glob("*.yml"))
     assert workflows == [
         "canonical-execution.yml",
         "commit-validation.yml",
         "main-publication.yml",
-        "merge-validation.yml",
     ]
     shared = WORKFLOW.read_text(encoding="utf-8")
+    entrypoint = (workflow_dir / "commit-validation.yml").read_text(encoding="utf-8")
     assert "workflow_call:" in shared
     assert "workflow_run:" not in shared
-
+    assert "pull_request:" in entrypoint
+    assert "merge_group:" in entrypoint
+    assert "name: Validation engine" in entrypoint
 
 def test_guarded_rebase_uses_the_verified_conflict_resolver() -> None:
     """Keep workflow wiring small and restrict conflict resolution to proven safe cases."""
@@ -553,23 +555,23 @@ def test_runner_readiness_gates_quality_and_image_work() -> None:
 
 
 def test_manual_validation_and_publication_use_gpu_group_with_cpu_fallback() -> None:
-    """Route dispatch, publication and merge validation through the hosted runner setting."""
+    """Route PR, queue, manual and publication execution through the configured hosted runner."""
     workflows = ROOT / ".github" / "workflows"
-    commit = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
-    merge = (workflows / "merge-validation.yml").read_text(encoding="utf-8")
+    validation = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
     publication = (workflows / "main-publication.yml").read_text(encoding="utf-8")
-    for source in (commit, merge, publication):
+    for source in (validation, publication):
         assert "FREECAD_CUDA_RUNNER_GROUP != ''" in source
         assert 'format(\'{{"group":"{0}"}}\'' in source
         assert "runner_mode" not in source
         assert "fallback_source_run" not in source
-    assert "workflow_dispatch:" in commit
-    assert "execution_mode: full" in commit
-    assert "runs-on: ubuntu-latest" in merge
+    assert "workflow_dispatch:" in validation
+    assert "merge_group:" in validation
+    assert "execution_mode:" in validation
+    assert "'full'" in validation
+    assert "name: Validation engine" in validation
     assert "push:" in publication
     assert "branches: [main]" in publication
     assert "workflow_dispatch:" not in publication
-
 
 def test_reusable_dependency_environments_and_docker_images_are_persistent() -> None:
     """Reuse the FreeCAD image, dependency-keyed venv, pip cache, and local Docker images."""
@@ -604,17 +606,18 @@ def test_no_privileged_runner_discovery_or_second_workflow() -> None:
         "canonical-execution.yml",
         "commit-validation.yml",
         "main-publication.yml",
-        "merge-validation.yml",
     }
     assert all("workflow_run:" not in source for source in sources.values())
     shared = sources["canonical-execution.yml"]
+    validation = sources["commit-validation.yml"]
     for marker in ("CLOTH_RUNNER_DISCOVERY_TOKEN", "runner_router:", "*/5 * * * *"):
         assert marker not in shared
     maintenance = _job_block(shared, "maintenance-cleanup")
     assert "runs-on: ${{ fromJSON(inputs.runner_target) }}" in maintenance
     assert "github.event_name == 'schedule'" in maintenance
     assert "RUN MAINTENANCE CLEANUP" in maintenance
-
+    assert "merge_group:" in validation
+    assert "Required pre-merge validation" not in validation
 
 def test_pr_checkout_is_credential_free_and_uses_head_sha() -> None:
     """Keep PR checkout pinned to its head SHA without persisted checkout credentials."""

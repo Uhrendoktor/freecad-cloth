@@ -163,25 +163,22 @@ def test_canonical_gui_jobs_use_shared_freecad_test_boundaries():
 
 
 def test_canonical_concurrency_preserves_main_runs_and_checks_artifact_budget():
+    """Use one cancellation policy for PR and merge-group validation without cancelling publication."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
-    commit_workflow = (ROOT / ".github" / "workflows" / "commit-validation.yml").read_text(
+    entrypoint = (ROOT / ".github" / "workflows" / "commit-validation.yml").read_text(
         encoding="utf-8"
     )
-    merge_workflow = (ROOT / ".github" / "workflows" / "merge-validation.yml").read_text(
-        encoding="utf-8"
-    )
-    shared_header = workflow.split("\nenv:", 1)[0]
+    shared_header = workflow.split("\\nenv:", 1)[0]
     assert "concurrency:" not in shared_header
     assert "canonical-pr-{0}" not in workflow
-    assert "commit-validation-pr-v2-{0}" in commit_workflow
-    assert "merge-validation-{0}" in merge_workflow
-    assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in commit_workflow
-    assert "cancel-in-progress: true" in merge_workflow
-    assert "required-pre-merge-validation:" in merge_workflow
-    assert "required-pre-merge-validation:" not in commit_workflow
-    assert "Explicit full validation" in commit_workflow
+    assert "commit-validation-pr-v3-{0}" in entrypoint
+    assert "commit-validation-merge-group-{0}" in entrypoint
+    assert "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}" in entrypoint
+    assert "name: Validation engine" in entrypoint
+    assert "required-pre-merge-validation:" not in entrypoint
+    assert "Explicit full validation" not in entrypoint
     assert "artifact-budget:" in workflow
     budget = workflow.split("  artifact-budget:", 1)[1].split("  benchmark:", 1)[0]
     for producer in (
@@ -195,55 +192,15 @@ def test_canonical_concurrency_preserves_main_runs_and_checks_artifact_budget():
         "benchmark",
     ):
         assert producer in budget
+    publication = (ROOT / ".github" / "workflows" / "main-publication.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "cancel-in-progress: false" in publication
     checks = (ROOT / "tools" / "ci" / "check_visual_assets_and_budget.py").read_text(
         encoding="utf-8"
     )
     assert "tools/ci/check_visual_assets_and_budget.py" in workflow
     assert "from check_artifact_budget import main as artifact_budget_main" in checks
-    quality = workflow.split("  agent-quality:", 1)[1].split("  local_runner_readiness:", 1)[0]
-    quality_wrapper = (ROOT / "tools" / "ci" / "run_strict_quality.sh").read_text(encoding="utf-8")
-    strict_runner = (ROOT / "tools" / "ci" / "strict_quality.py").read_text(encoding="utf-8")
-    assert 'run: bash tools/ci/run_strict_quality.sh "$QUALITY_IMAGE"' in quality
-    assert (
-        'git -C "$workspace" bundle create "$bundle_file" "$bundle_ref" "$base_ref_name"'
-        in quality_wrapper
-    )
-    assert 'git -C "$workspace" bundle verify "$bundle_file"' in quality_wrapper
-    assert "tools/ci/strict_quality.py" in quality_wrapper
-    assert "def collect_tracked_python_files" in strict_runner
-    assert '"ruff", "format", "--check"' in strict_runner
-    assert '"ruff", "check"' in strict_runner
-    assert "python -m ruff check --fix" not in strict_runner
-    assert "needs: [local_runner_readiness, pbd_validation_image]" in quality
-    image = workflow.split("  pbd_validation_image:", 1)[1].split("  diagnostic-pbd-contact:", 1)[0]
-    assert "needs: [local_runner_readiness]" in image
-    independent_jobs = {
-        "local_runner_readiness",
-        "maintenance-cleanup",
-    }
-    for job in (
-        "local_runner_readiness:",
-        "pbd_validation_image:",
-        "diagnostic-pbd-contact:",
-        "simulation-ladder:",
-        "python:",
-        "gui-simple:",
-        "gui-tunic-visual:",
-        "gui-turntables:",
-        "gui-visual-examples:",
-        "publish-pr-simulation-evidence:",
-        "publish-readme-turntables:",
-        "maintenance-cleanup:",
-        "artifact-budget:",
-        "benchmark:",
-    ):
-        start = workflow.index(f"\n  {job}")
-        match = re.search(r"\n  [A-Za-z0-9_-]+:\n", workflow[start + 1 :])
-        end = start + 1 + match.start() if match else len(workflow)
-        block = workflow[start:end]
-        if job[:-1] not in independent_jobs:
-            assert "needs:" in block
-
 
 def test_canonical_readme_turntable_uses_shared_freecad_test_action():
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(

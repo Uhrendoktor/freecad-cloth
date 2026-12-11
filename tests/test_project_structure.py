@@ -210,55 +210,54 @@ def test_human_documentation_contract() -> None:
 
 
 def test_canonical_workflow_pr_validation_contract() -> None:
-    """Preserve the canonical workflow's trusted event and validation boundaries."""
+    """Preserve the unified PR/merge-group entrypoint and trusted reusable engine boundary."""
     root = Path(__file__).resolve().parents[1]
     workflows = root / ".github" / "workflows"
     shared = (workflows / "canonical-execution.yml").read_text(encoding="utf-8")
-    commit = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
-    merge = (workflows / "merge-validation.yml").read_text(encoding="utf-8")
+    entrypoint = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
     publication = (workflows / "main-publication.yml").read_text(encoding="utf-8")
+    inventory = sorted(path.name for path in workflows.glob("*.yml"))
 
     require(
         condition=("workflow_call:" in shared),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        message="test_canonical_workflow_pr_validation_contract: reusable engine is required",
     )
     require(
-        condition=("pull_request:" not in shared),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("pull_request:" not in shared and "merge_group:" not in shared),
+        message="test_canonical_workflow_pr_validation_contract: triggers stay in the entrypoint",
     )
     require(
-        condition=("pull_request_target:" not in shared + commit + merge + publication),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("pull_request_target:" not in shared + entrypoint + publication),
+        message="test_canonical_workflow_pr_validation_contract: privileged PR trigger is forbidden",
     )
     require(
-        condition=("types: [opened, synchronize, reopened, ready_for_review, edited]" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("types: [opened, synchronize, reopened, ready_for_review, edited]" in entrypoint),
+        message="test_canonical_workflow_pr_validation_contract: PR lifecycle triggers are required",
     )
     require(
-        condition=("workflow_dispatch:" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("merge_group:" in entrypoint and "types: [checks_requested]" in entrypoint),
+        message="test_canonical_workflow_pr_validation_contract: merge queue uses checks_requested",
     )
     require(
-        condition=("branches: [main]" in publication),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("name: Validation engine" in entrypoint),
+        message="test_canonical_workflow_pr_validation_contract: one stable caller job is required",
     )
     require(
-        condition=("merge_group:" in merge),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("contains(github.event.pull_request.title, '[full-validation]')" in entrypoint),
+        message="test_canonical_workflow_pr_validation_contract: full PR mode remains explicit",
     )
     require(
-        condition=("types: [checks_requested]" in merge),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("workflow_dispatch:" in entrypoint and "schedule:" in entrypoint),
+        message="test_canonical_workflow_pr_validation_contract: manual and scheduled triggers remain",
     )
     require(
-        condition=("Required pre-merge validation" in merge),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("branches: [main]" in publication and "execution_mode: publication" in publication),
+        message="test_canonical_workflow_pr_validation_contract: publication remains main-only",
     )
     require(
-        condition=("required-pre-merge-validation:" not in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=(inventory == ["canonical-execution.yml", "commit-validation.yml", "main-publication.yml"]),
+        message="test_canonical_workflow_pr_validation_contract: redundant merge wrapper is removed",
     )
-
 
 def test_workbench_benchmark_merge_script_is_checked_in() -> None:
     """Ensure the canonical workbench benchmark merger is checked in."""
