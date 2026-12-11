@@ -285,8 +285,15 @@ class QualitySimulationProxy:
         if callable(touch):
             touch()
 
-    def mustExecute(self, obj) -> int:
-        """Force one recompute after restore while leaving normal edits signature-driven."""
+    def mustExecute(self, obj: _QualityScene) -> int:
+        """Request the recompute needed to rebuild a restored native solver.
+
+        Args:
+            obj: Restored simulation feature whose transient solver must be rebuilt.
+
+        Returns:
+            One when document restoration requires a solver rebuild, otherwise zero.
+        """
         return int(bool(getattr(self, "_needs_restore_recompute", False)))
 
     def set_preview_mesh_publisher(
