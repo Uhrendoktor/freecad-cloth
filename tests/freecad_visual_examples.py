@@ -526,13 +526,9 @@ def main():
 
         def trace_collision_projection(stage: str = "unspecified") -> None:
             nonlocal projection_calls
-            before = tuple(
-                tuple(float(value) for value in point) for point in backend.positions()
-            )
+            before = tuple(tuple(float(value) for value in point) for point in backend.positions())
             original_project_collision_positions(stage=stage)
-            after = tuple(
-                tuple(float(value) for value in point) for point in backend.positions()
-            )
+            after = tuple(tuple(float(value) for value in point) for point in backend.positions())
             projection_calls += 1
             if projection_calls in {15, 30, 60, 120}:
                 before_edges = mesh_edge_diagnostics(
@@ -562,7 +558,7 @@ def main():
                     )
                 )
 
-        setattr(backend, "_project_collision_positions", trace_collision_projection)
+        backend._project_collision_positions = trace_collision_projection
         log(
             "blanket-solver-config particle_distance=%.1f iterations=%d particles=%d backend=%s"
             % (
