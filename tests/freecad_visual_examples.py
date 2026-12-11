@@ -1,6 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Deterministic basic cloth example: a blanket draped over a cube."""
 
+import math
 import os
 import runpy
 import site
@@ -145,6 +146,54 @@ def mesh_snapshot(panel):
     points = tuple((float(vertex.x), float(vertex.y), float(vertex.z)) for vertex in vertices)
     faces = tuple(tuple(int(index) for index in triangle) for triangle in triangles)
     return points, faces
+
+
+def mesh_edge_diagnostics(vertices, triangles, reference_vertices, limit=12):
+    """Describe the longest final mesh edges and their initial lengths.
+
+    The records localize isolated spikes without changing solver state or
+    acceptance thresholds.
+    """
+    adjacent_faces = {}
+    for face_index, triangle in enumerate(triangles):
+        if len(triangle) != 3:
+            continue
+        a, b, c = (int(index) for index in triangle)
+        for left, right in ((a, b), (b, c), (c, a)):
+            edge = (min(left, right), max(left, right))
+            adjacent_faces.setdefault(edge, []).append(int(face_index))
+
+    records = []
+    for (left, right), face_indices in adjacent_faces.items():
+        current_length = math.dist(vertices[left], vertices[right])
+        initial_length = (
+            math.dist(reference_vertices[left], reference_vertices[right])
+            if reference_vertices is not None
+            and left < len(reference_vertices)
+            and right < len(reference_vertices)
+            else None
+        )
+        records.append(
+            {
+                "edge": [left, right],
+                "final_length_mm": float(current_length),
+                "initial_length_mm": (
+                    None if initial_length is None else float(initial_length)
+                ),
+                "stretch_ratio": (
+                    None
+                    if initial_length is None or initial_length <= 1e-9
+                    else float(current_length / initial_length)
+                ),
+                "adjacent_triangles": face_indices,
+                "endpoints_mm": [
+                    [float(value) for value in vertices[left]],
+                    [float(value) for value in vertices[right]],
+                ],
+            }
+        )
+    records.sort(key=lambda item: float(item["final_length_mm"]), reverse=True)
+    return records[: max(1, int(limit))]
 
 
 def render_motion(
@@ -442,6 +491,7 @@ def main():
             f"facets={len(panel.Mesh.Facets)} diagnostic-colors={len(BLANKET_DIAGNOSTIC_PALETTE)}"
         )
 
+        initial_mesh_vertices, initial_mesh_triangles = mesh_snapshot(panel)
         initial_points = tuple(
             tuple(float(value) for value in point)
             for point in scene.Proxy._base_or_restore().backend.positions()
@@ -550,6 +600,12 @@ def main():
             raise RuntimeError(msg)
 
         vertices, triangles = mesh_snapshot(panel)
+        edge_diagnostics = mesh_edge_diagnostics(
+            vertices,
+            triangles,
+            initial_mesh_vertices,
+        )
+        log("blanket-mesh-edge-diagnostics=" + __import__("json").dumps(edge_diagnostics, sort_keys=True))
         mesh_result = validate_mesh(vertices, triangles, prefer_trimesh=False)
         shape = mesh_shape_sanity(vertices, triangles)
         final_drape = inspect_drape(vertices, avatar_points, target_height=60.0, target_width=180.0)
