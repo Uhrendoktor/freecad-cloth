@@ -401,11 +401,7 @@ def _validate_reusable_workflow_trust(text: str) -> None:
             "and refuse unvalidated publication"
         )
         raise SystemExit(msg)
-    if "
-concurrency:
-" in text.split("
-jobs:
-", 1)[0]:
+    if "\nconcurrency:\n" in text.split("\njobs:\n", 1)[0]:
         msg = "concurrency belongs to entry workflows, not the shared reusable workflow"
         raise SystemExit(msg)
     if "pull_request_target" in text:

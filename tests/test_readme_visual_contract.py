@@ -302,10 +302,10 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     shared = (workflows / "canonical-execution.yml").read_text(encoding="utf-8")
     commits = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
     publication = (workflows / "main-publication.yml").read_text(encoding="utf-8")
-    trigger_header = shared.split("\\nenv:", 1)[0]
+    trigger_header = shared.split("\nenv:", 1)[0]
 
     assert "workflow_call:" in trigger_header
-    assert "\\nconcurrency:\\n" not in shared.split("\\njobs:\\n", 1)[0]
+    assert "\nconcurrency:\n" not in shared.split("\njobs:\n", 1)[0]
     assert "  push:" not in trigger_header
     assert "  pull_request:" not in trigger_header
     assert "  merge_group:" not in trigger_header
@@ -327,8 +327,8 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     assert "execution_mode: publication" in publication
     assert "workflow_run:" not in commits
     assert "workflow_run:" not in publication
-    assert "\\nenv:\\n" not in commits
-    assert "\\nenv:\\n" not in publication
+    assert "\nenv:\n" not in commits
+    assert "\nenv:\n" not in publication
     assert "CLOTH_SIMULATION_BACKEND: position-based-dynamics" in shared
     assert "Required validation gate" in shared
     assert "runs-on: ${{ fromJSON(inputs.runner_target) }}" in shared

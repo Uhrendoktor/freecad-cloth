@@ -150,9 +150,9 @@ def _warn_candidate(run_id: int, error: Exception) -> None:
 def find_validated_run(repository: str, source_sha: str) -> tuple[int, str]:
     """Find a successful validation run whose required gate and Git tree match.
 
-    Merge-queue validation is preferred, followed by an explicit full pull-request run and
-    then a manually dispatched full run (including a manual validation of main). Each source
-    requires its own exact successful gate and the identical Git tree.
+    Merge-group candidates are preferred, followed by full pull-request validation and
+    then a manually dispatched full run (including a manual validation of main). Every source
+    must pass the same required gate and the full-only artifact-budget marker on the identical Git tree.
 
     Args:
         repository: GitHub repository in owner/name form.
