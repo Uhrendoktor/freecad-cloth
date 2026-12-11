@@ -232,7 +232,7 @@ class QualitySimulationProxy:
         """Persist only the schema marker; solver state is rebuilt on document restore."""
         return {"schema": 1}
 
-    def __setstate__(self, _state: object) -> None:
+    def __setstate__(self, _state: dict[str, int]) -> None:
         """Recreate transient state when FreeCAD unpickles this FeaturePython proxy."""
         self._preview_mesh_publisher = None
         self._restore_base()
