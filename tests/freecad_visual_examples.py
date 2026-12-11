@@ -437,8 +437,34 @@ def main():
         piece.Sketch.Placement = placement
 
         cube = doc.addObject("Part::Feature", "BlanketTargetCube")
-        cube.Label = "Collision Target — Cube"
-        cube.Shape = __import__("Part").makeBox(180.0, 180.0, 60.0, App.Vector(-90.0, -90.0, 0.0))
+        cube.Label = "Collision Target — Rounded Cube"
+        part = __import__("Part")
+        sharp_cube = part.makeBox(180.0, 180.0, 60.0, App.Vector(-90.0, -90.0, 0.0))
+        cube_shape = sharp_cube.makeFillet(10.0, sharp_cube.Edges)
+        if cube_shape.isNull() or not cube_shape.isValid() or not cube_shape.isClosed():
+            raise RuntimeError("rounded blanket collision target is not a valid closed solid")
+        cube_bounds = cube_shape.BoundBox
+        expected_bounds = (-90.0, 90.0, -90.0, 90.0, 0.0, 60.0)
+        actual_bounds = (
+            float(cube_bounds.XMin),
+            float(cube_bounds.XMax),
+            float(cube_bounds.YMin),
+            float(cube_bounds.YMax),
+            float(cube_bounds.ZMin),
+            float(cube_bounds.ZMax),
+        )
+        if any(abs(actual - expected) > 1e-6 for actual, expected in zip(actual_bounds, expected_bounds, strict=True)):
+            raise RuntimeError("rounded blanket collision target changed the authored bounding extents")
+        cube.Shape = cube_shape
+        log(
+            "blanket-target-geometry=rounded-cube radius_mm=10.0 filleted_edges=%d "
+            "bounds_mm=%s faces=%d"
+            % (
+                len(sharp_cube.Edges),
+                json.dumps(actual_bounds),
+                len(cube_shape.Faces),
+            )
+        )
         doc.recompute()
 
         import time
