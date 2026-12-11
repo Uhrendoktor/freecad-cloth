@@ -210,12 +210,11 @@ def test_human_documentation_contract() -> None:
 
 
 def test_canonical_workflow_pr_validation_contract() -> None:
-    """Preserve the canonical workflow's trusted event and validation boundaries."""
+    """Preserve the canonical workflow's trusted PR, merge-queue, and publication boundaries."""
     root = Path(__file__).resolve().parents[1]
     workflows = root / ".github" / "workflows"
     shared = (workflows / "canonical-execution.yml").read_text(encoding="utf-8")
     commit = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
-    merge = (workflows / "merge-validation.yml").read_text(encoding="utf-8")
     publication = (workflows / "main-publication.yml").read_text(encoding="utf-8")
 
     require(
@@ -227,7 +226,7 @@ def test_canonical_workflow_pr_validation_contract() -> None:
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
     require(
-        condition=("pull_request_target:" not in shared + commit + merge + publication),
+        condition=("pull_request_target:" not in shared + commit + publication),
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
     require(
@@ -243,22 +242,21 @@ def test_canonical_workflow_pr_validation_contract() -> None:
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
     require(
-        condition=("merge_group:" in merge),
+        condition=("merge_group:" in commit),
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
     require(
-        condition=("types: [checks_requested]" in merge),
+        condition=("types: [checks_requested]" in commit),
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
     require(
-        condition=("Required pre-merge validation" in merge),
+        condition=("Required merge validation" in commit),
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
     require(
-        condition=("required-pre-merge-validation:" not in commit),
+        condition=("required-merge-validation:" in commit),
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
-
 
 def test_workbench_benchmark_merge_script_is_checked_in() -> None:
     """Ensure the canonical workbench benchmark merger is checked in."""

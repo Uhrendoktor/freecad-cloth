@@ -10,8 +10,8 @@ import pytest
 
 from tools.ci import find_validated_visual_run as lookup
 
-_REQUIRED_GATE = "Full validation (explicit request) / Required validation gate"
-_DISPATCH_GATE = "Full validation / Required validation gate"
+_REQUIRED_GATE = "PR and merge validation / Required merge validation"
+_DISPATCH_GATE = "PR and merge validation / Full validation / Required validation gate"
 
 
 @pytest.mark.parametrize(
@@ -108,7 +108,7 @@ def test_find_validated_run_rejects_the_fast_feedback_gate() -> None:
             {
                 "jobs": [
                     {
-                        "name": "Explicit full validation / Required validation gate",
+                        "name": "PR and merge validation / Fast validation / Required validation gate",
                         "conclusion": "success",
                     }
                 ]
@@ -132,13 +132,13 @@ def test_find_validated_run_discovers_runs_on_later_pages() -> None:
         calls.append(arguments)
         if arguments[0] == "api" and "git/commits/source-sha" in arguments[1]:
             return "source-tree\n"
-        if "merge-validation.yml" in arguments[1] and "page=2" in arguments[1]:
+        if "commit-validation.yml" in arguments[1] and "page=2" in arguments[1]:
             return json.dumps({"workflow_runs": [{"id": 88, "head_sha": "later-sha"}]})
-        if "merge-validation.yml" in arguments[1]:
+        if "commit-validation.yml" in arguments[1]:
             return json.dumps({"workflow_runs": first_page})
         if "actions/runs/88/jobs" in arguments[1]:
             return json.dumps(
-                {"jobs": [{"name": "Required pre-merge validation", "conclusion": "success"}]}
+                {"jobs": [{"name": "PR and merge validation / Required merge validation", "conclusion": "success"}]}
             )
         if "git/commits/later-sha" in arguments[1]:
             return "source-tree\n"

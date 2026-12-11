@@ -138,7 +138,8 @@ def test_path_specific_agent_instructions_are_narrow_and_scoped() -> None:
     assert "single reusable execution engine" in workflows
     assert "commit-validation.yml" in workflows
     assert "main-publication.yml" in workflows
-    assert "merge-validation.yml" in workflows
+    assert "merge_group" in workflows
+    assert "merge-validation.yml" not in workflows
     assert "only event-driven workflow" not in workflows
 
 
@@ -157,7 +158,6 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
         "canonical-execution.yml",
         "commit-validation.yml",
         "main-publication.yml",
-        "merge-validation.yml",
     ):
         assert name in development
     assert (
@@ -165,6 +165,9 @@ def test_ci_documentation_distinguishes_shared_engine_from_entrypoints() -> None
     )
     assert "commit-validation.yml" not in validation
     assert "one reusable workflow engine" in development
+    assert "Two thin entrypoints" in development
+    assert "merge-queue candidate" in development
+    assert "merge-validation.yml" not in development
     assert "one event-driven workflow" not in development
     assert "## Composite action boundaries" in development
     assert "Canonical CI structure" not in development
