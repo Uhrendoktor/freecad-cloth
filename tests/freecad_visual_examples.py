@@ -36,6 +36,12 @@ os.environ.setdefault("CLOTH_PBD_COLLISION_MODE", "mesh")
 OUT = Path(os.environ.get("CLOTH_SCREENSHOT_DIR", "docs/images/generated")) / "blanket-example"
 OUT.mkdir(parents=True, exist_ok=True)
 LOG = OUT / "blanket-visual.log"
+BLANKET_DIAGNOSTIC_PALETTE = (
+    (0.14, 0.32, 0.78),
+    (0.16, 0.34, 0.80),
+    (0.13, 0.30, 0.75),
+    (0.15, 0.33, 0.77),
+)
 
 
 def log(message):
@@ -74,6 +80,26 @@ def save_png(view, path, state):
             metrics["distinct_rgb"],
         )
     )
+
+
+def apply_blanket_diagnostic_view(panel):
+    """Apply a temporary mesh-readable style to a blanket evidence frame."""
+    face_count = len(panel.Mesh.Facets)
+    if "FaceColors" not in tuple(getattr(panel, "PropertiesList", ())):
+        panel.addProperty(
+            "App::PropertyColorList",
+            "FaceColors",
+            "View",
+            "Temporary per-face colours for blanket evidence captures",
+        )
+    panel.FaceColors = [
+        BLANKET_DIAGNOSTIC_PALETTE[index % len(BLANKET_DIAGNOSTIC_PALETTE)]
+        for index in range(face_count)
+    ]
+    panel.ViewObject.Coloring = True
+    panel.ViewObject.DisplayMode = "Flat Lines"
+    panel.ViewObject.LineColor = (0.02, 0.06, 0.15)
+    panel.ViewObject.LineWidth = 1.4
 
 
 def make_rectangle_sketch(doc, name, width, height):
@@ -208,7 +234,9 @@ def render_motion(
                     frame_drape.lateral_span_ratio,
                 )
             )
-        events()
+        if target_step in motion_indices or target_step in checkpoint_names:
+            apply_blanket_diagnostic_view(panel)
+            events()
         if target_step in motion_indices:
             save_png(
                 view,
@@ -402,44 +430,13 @@ def main():
         original_coloring = bool(getattr(panel.ViewObject, "Coloring", False))
         had_face_colors = "FaceColors" in tuple(getattr(panel, "PropertiesList", ()))
         original_face_colors = list(getattr(panel, "FaceColors", ())) if had_face_colors else []
-        face_count = len(panel.Mesh.Facets)
-        diagnostic_palette = (
-            (0.14, 0.32, 0.78),
-            (0.16, 0.34, 0.80),
-            (0.13, 0.30, 0.75),
-            (0.15, 0.33, 0.77),
+        apply_blanket_diagnostic_view(panel)
+        events()
+        save_png(view, OUT / "checkpoint-000.png", "blanket initial state")
+        log(
+            "blanket-initial-view=passed display=Flat Lines mesh-topology=visible "
+            f"facets={len(panel.Mesh.Facets)} diagnostic-colors={len(BLANKET_DIAGNOSTIC_PALETTE)}"
         )
-        try:
-            if not had_face_colors:
-                panel.addProperty(
-                    "App::PropertyColorList",
-                    "FaceColors",
-                    "View",
-                    "Temporary per-face colours for the initial diagnostic still",
-                )
-            panel.FaceColors = [
-                diagnostic_palette[index % len(diagnostic_palette)] for index in range(face_count)
-            ]
-            panel.ViewObject.Coloring = True
-            panel.ViewObject.DisplayMode = "Flat Lines"
-            panel.ViewObject.LineColor = (0.02, 0.06, 0.15)
-            panel.ViewObject.LineWidth = 1.4
-            events()
-            save_png(view, OUT / "checkpoint-000.png", "blanket initial state")
-            log(
-                "blanket-initial-view=passed display=Flat Lines mesh-topology=visible "
-                f"facets={face_count} diagnostic-colors={len(diagnostic_palette)}"
-            )
-        finally:
-            panel.ViewObject.Coloring = original_coloring
-            if had_face_colors:
-                panel.FaceColors = original_face_colors
-            else:
-                panel.removeProperty("FaceColors")
-            panel.ViewObject.DisplayMode = original_display_mode or "Shaded"
-            panel.ViewObject.LineColor = original_line_color
-            panel.ViewObject.LineWidth = original_line_width
-            events()
 
         initial_points = tuple(
             tuple(float(value) for value in point)
@@ -482,6 +479,7 @@ def main():
         )
         prewarm_min_z = min(float(vertex[2]) for vertex in prewarm_vertices)
         prewarm_clearance = prewarm_min_z - cube_top_z
+        apply_blanket_diagnostic_view(panel)
         events()
         save_png(view, OUT / "motion-000.png", "blanket motion step 0")
         log(
@@ -519,6 +517,17 @@ def main():
             best_drape = progress_drape
             best_drape_clearance = progress_clearance
             best_drape_step = progress_step
+
+        panel.ViewObject.Coloring = original_coloring
+        if had_face_colors:
+            panel.FaceColors = original_face_colors
+        else:
+            panel.removeProperty("FaceColors")
+        panel.ViewObject.DisplayMode = original_display_mode or "Shaded"
+        panel.ViewObject.LineColor = original_line_color
+        panel.ViewObject.LineWidth = original_line_width
+        events()
+        log("blanket-capture-style=restored display=%s" % str(panel.ViewObject.DisplayMode))
 
         final_points = tuple(
             tuple(float(value) for value in point)
