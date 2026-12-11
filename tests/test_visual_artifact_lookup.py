@@ -10,7 +10,7 @@ import pytest
 
 from tools.ci import find_validated_visual_run as lookup
 
-_REQUIRED_GATE = "PR and merge validation / Required merge validation"
+_REQUIRED_GATE = "Required merge validation"
 _DISPATCH_GATE = "Full validation / Required validation gate"
 
 
@@ -141,7 +141,7 @@ def test_find_validated_run_discovers_runs_on_later_pages() -> None:
                 {
                     "jobs": [
                         {
-                            "name": "PR and merge validation / Required merge validation",
+                            "name": "Required merge validation",
                             "conclusion": "success",
                         }
                     ]

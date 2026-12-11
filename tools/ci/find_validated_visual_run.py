@@ -22,12 +22,12 @@ _VALIDATION_SOURCES = (
     (
         "commit-validation.yml",
         "merge_group",
-        "PR and merge validation / Required merge validation",
+        "Required merge validation",
     ),
     (
         "commit-validation.yml",
         "pull_request",
-        "PR and merge validation / Required merge validation",
+        "Required merge validation",
     ),
     (
         "commit-validation.yml",

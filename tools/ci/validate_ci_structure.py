@@ -387,7 +387,7 @@ def _validate_reusable_workflow_trust(text: str) -> None:
         "commit-validation.yml",
         "merge_group",
         "pull_request",
-        "PR and merge validation / Required merge validation",
+        "Required merge validation",
         "workflow_dispatch",
         "Full validation / Required validation gate",
         "event={event}",

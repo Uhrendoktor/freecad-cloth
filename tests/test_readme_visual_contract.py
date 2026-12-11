@@ -362,7 +362,7 @@ def test_main_publication_requires_artifacts_from_a_matching_full_validation_tre
     assert "status=success" in lookup
     assert "HTTP\\s+50[234]" in lookup
     assert "_MAX_RUN_PAGES" in lookup
-    assert "PR and merge validation / Required merge validation" in lookup
+    assert "Required merge validation" in lookup
     assert "Full validation / Required validation gate" in lookup
     assert "Full validation (explicit request)" not in lookup
     commit_workflow = (ROOT / ".github" / "workflows" / "commit-validation.yml").read_text(
