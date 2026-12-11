@@ -49,7 +49,7 @@ Every module in `freecad_cloth/` and `tools/` has a module docstring. Public dom
 
 ## Non-negotiable CI contract
 
-There is one reusable workflow engine: `.github/workflows/canonical-execution.yml`. Two thin entrypoints delegate to it: `commit-validation.yml` handles full validation for every eligible pull request and merge-queue candidate, plus scheduled/manual validation; `main-publication.yml` handles main-branch documentation publication and guarded rebase activations. The same top-level `Required merge validation` job is emitted for pull-request and merge-group events. Keep trigger routing in the entrypoints and job definitions in the shared engine; do not add a parallel validation engine.
+There is one reusable workflow engine: `.github/workflows/canonical-execution.yml`. Two thin entrypoints delegate to it: `commit-validation.yml` handles full validation for every eligible pull request and merge-queue candidate, plus scheduled/manual validation; `main-publication.yml` handles main-branch documentation publication and guarded rebase activations. The same top-level `Required merge validation` job is emitted for pull-request and merge-group events. A temporary `Explicit full validation / Accumulated artifact budget` check mirrors that result only to keep the current ruleset working until its required context is changed. Remove that compatibility check after the ruleset requires `Required merge validation`. Keep trigger routing in the entrypoints and job definitions in the shared engine; do not add a parallel validation engine.
 
 ### Runner routing
 

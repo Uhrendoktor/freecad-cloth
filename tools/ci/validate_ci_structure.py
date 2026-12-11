@@ -340,6 +340,8 @@ def _validate_entrypoint_workflows() -> None:
         "schedule:",
         "name: Required merge validation",
         "needs: [full-validation, maintenance-cleanup]",
+        "name: Explicit full validation / Accumulated artifact budget",
+        "needs: [required-merge-validation]",
     )
     invalid_commit_workflow = (
         any(marker not in commit_workflow for marker in required_commit_markers)
