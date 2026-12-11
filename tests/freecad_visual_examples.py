@@ -149,7 +149,9 @@ def mesh_snapshot(panel):
     return points, faces
 
 
-def mesh_edge_diagnostics(vertices, triangles, reference_vertices, reference_triangles, limit=12):
+def mesh_edge_diagnostics(
+    vertices, triangles, reference_vertices, reference_triangles, limit=12
+):
     """Describe the longest final mesh edges and their initial lengths.
 
     The records localize isolated spikes without changing solver state or
