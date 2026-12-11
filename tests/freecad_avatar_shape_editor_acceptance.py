@@ -540,7 +540,7 @@ def run():
                 )
         finally:
             if shape_recorder._started:
-                shape_recorder.stop()
+                shape_recorder.stop(max_colors=40)
 
         # Re-enable viewport handles for the distinct hip-measurement clip.
         panel.dimension_gizmo_toggle.setChecked(True)
@@ -693,7 +693,7 @@ def run():
                 )
         finally:
             if dimension_recorder._started:
-                dimension_recorder.stop()
+                dimension_recorder.stop(max_colors=40)
 
         _events()
         metrics = _capture_screen(Path("artifacts/avatar-shape-editor.png"))
