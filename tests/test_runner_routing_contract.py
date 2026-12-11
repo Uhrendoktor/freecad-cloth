@@ -577,6 +577,7 @@ def test_manual_validation_and_publication_use_gpu_group_with_cpu_fallback() -> 
     assert "push:" in publication
     assert "branches: [main]" in publication
 
+
 def test_reusable_dependency_environments_and_docker_images_are_persistent() -> None:
     """Reuse the FreeCAD image, dependency-keyed venv, pip cache, and local Docker images."""
     quality = _job_block(WORKFLOW.read_text(encoding="utf-8"), "agent-quality")
