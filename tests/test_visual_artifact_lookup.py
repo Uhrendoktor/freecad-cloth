@@ -11,7 +11,7 @@ import pytest
 from tools.ci import find_validated_visual_run as lookup
 
 _REQUIRED_GATE = "PR and merge validation / Required merge validation"
-_DISPATCH_GATE = "PR and merge validation / Full validation / Required validation gate"
+_DISPATCH_GATE = "Full validation / Required validation gate"
 
 
 @pytest.mark.parametrize(

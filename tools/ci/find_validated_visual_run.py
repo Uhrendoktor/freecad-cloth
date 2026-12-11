@@ -32,7 +32,7 @@ _VALIDATION_SOURCES = (
     (
         "commit-validation.yml",
         "workflow_dispatch",
-        "PR and merge validation / Full validation / Required validation gate",
+        "Full validation / Required validation gate",
     ),
 )
 
