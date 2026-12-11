@@ -226,11 +226,17 @@ def _make_tunic_piece(
         end_vector = App.Vector(end[0], end[1], 0.0)
         midpoint = None
         if index == 2:
-            midpoint = App.Vector(x_offset + SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO * panel_width, armhole_mid_z, 0.0)
+            midpoint = App.Vector(
+                x_offset + SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO * panel_width, armhole_mid_z, 0.0
+            )
         elif index == 4:
             midpoint = App.Vector(0.5 * (start[0] + end[0]), scoop_z, 0.0)
         elif index == 6:
-            midpoint = App.Vector(x_offset + (1.0 - SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO) * panel_width, armhole_mid_z, 0.0)
+            midpoint = App.Vector(
+                x_offset + (1.0 - SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO) * panel_width,
+                armhole_mid_z,
+                0.0,
+            )
         if midpoint is None:
             geometry.append(Part.LineSegment(start_vector, end_vector))
         else:
