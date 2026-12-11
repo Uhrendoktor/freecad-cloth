@@ -517,10 +517,52 @@ def main():
         )
 
         initial_mesh_vertices, initial_mesh_triangles = mesh_snapshot(panel)
+        backend = scene.Proxy._base_or_restore().backend
         initial_points = tuple(
-            tuple(float(value) for value in point)
-            for point in scene.Proxy._base_or_restore().backend.positions()
+            tuple(float(value) for value in point) for point in backend.positions()
         )
+        original_project_collision_positions = backend._project_collision_positions
+        projection_calls: int = 0
+
+        def trace_collision_projection(stage: str = "unspecified") -> None:
+            nonlocal projection_calls
+            before = tuple(
+                tuple(float(value) for value in point) for point in backend.positions()
+            )
+            original_project_collision_positions(stage=stage)
+            after = tuple(
+                tuple(float(value) for value in point) for point in backend.positions()
+            )
+            projection_calls += 1
+            if projection_calls in {15, 30, 60, 120}:
+                before_edges = mesh_edge_diagnostics(
+                    before,
+                    initial_mesh_triangles,
+                    initial_mesh_vertices,
+                    initial_mesh_triangles,
+                    limit=6,
+                )
+                after_edges = mesh_edge_diagnostics(
+                    after,
+                    initial_mesh_triangles,
+                    initial_mesh_vertices,
+                    initial_mesh_triangles,
+                    limit=6,
+                )
+                log(
+                    "blanket-collision-projection-delta="
+                    + json.dumps(
+                        {
+                            "step": projection_calls,
+                            "stage": stage,
+                            "before": before_edges,
+                            "after": after_edges,
+                        },
+                        sort_keys=True,
+                    )
+                )
+
+        setattr(backend, "_project_collision_positions", trace_collision_projection)
         log(
             "blanket-solver-config particle_distance=%.1f iterations=%d particles=%d backend=%s"
             % (
