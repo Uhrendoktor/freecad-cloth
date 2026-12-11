@@ -1,12 +1,14 @@
 name: Commit validation
 run-name: Commit validation
 
-# PR updates run fast feedback by default. Use [ui-validation] for focused UI regressions or [full-validation] only for an explicitly requested full run.
-# Merge-queue candidates always receive the dedicated Required pre-merge validation gate.
+# One caller job name provides the same required check context for PR and merge-queue events.
+# Ordinary PRs get fast feedback; [full-validation] PRs and merge-group candidates get full validation.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
       diagnostic_controls:
@@ -29,8 +31,8 @@ on:
     - cron: '0 3 * * *'
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('commit-validation-pr-v2-{0}', github.event.pull_request.number) || format('commit-validation-{0}-{1}-{2}', github.event_name, github.ref, github.workflow) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'pull_request' && format('commit-validation-pr-v3-{0}', github.event.pull_request.number) || github.event_name == 'merge_group' && format('commit-validation-merge-group-{0}', github.sha) || format('commit-validation-{0}-{1}-{2}', github.event_name, github.ref, github.workflow) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 permissions:
   actions: read
@@ -38,11 +40,9 @@ permissions:
   packages: read
 
 jobs:
-  fast-feedback:
-    # Preserve the required "Explicit full validation" check context; this alias still selects execution_mode: fast.
-    name: Explicit full validation
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && !contains(github.event.pull_request.title, '[full-validation]') }}
-    # Ceiling required by full/publication jobs in the reusable workflow; fast jobs are explicitly read-only there.
+  validation-engine:
+    name: Validation engine
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && !startsWith(github.event.pull_request.title, 'RUN MAINTENANCE CLEANUP')) || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
     permissions:
       actions: write
       contents: write
@@ -50,24 +50,9 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/canonical-execution.yml
     with:
-      execution_mode: fast
-      diagnostic_controls: false
-      pr_number: ""
-      runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
-
-  explicit-full-validation:
-    name: Full validation (explicit request)
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.title, '[full-validation]') && !startsWith(github.event.pull_request.title, 'RUN MAINTENANCE CLEANUP') }}
-    permissions:
-      actions: write
-      contents: write
-      packages: write
-      pull-requests: write
-    uses: ./.github/workflows/canonical-execution.yml
-    with:
-      execution_mode: full
-      diagnostic_controls: false
-      pr_number: ${{ github.event.pull_request.number }}
+      execution_mode: ${{ (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[full-validation]'))) && 'full' || (github.event_name == 'schedule' && 'scheduled' || 'fast') }}
+      diagnostic_controls: ${{ inputs.diagnostic_controls || false }}
+      pr_number: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number) || inputs.pr_number || '' }}
       runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
 
   maintenance-cleanup:
@@ -107,33 +92,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: timeout --signal=TERM --kill-after=5s 600s python3 tools/ci/maintenance_cleanup.py --branches-and-runs-only
-
-  full-validation:
-    name: Full validation
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.execution_mode == 'full' }}
-    permissions:
-      actions: write
-      contents: write
-      packages: write
-      pull-requests: write
-    uses: ./.github/workflows/canonical-execution.yml
-    with:
-      execution_mode: full
-      diagnostic_controls: ${{ inputs.diagnostic_controls || false }}
-      pr_number: ${{ inputs.pr_number || '' }}
-      runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
-
-  scheduled-validation:
-    name: Scheduled static validation
-    if: ${{ github.event_name == 'schedule' }}
-    permissions:
-      actions: write
-      contents: write
-      packages: write
-      pull-requests: write
-    uses: ./.github/workflows/canonical-execution.yml
-    with:
-      execution_mode: scheduled
-      diagnostic_controls: false
-      pr_number: ""
-      runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}

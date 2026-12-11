@@ -55,7 +55,7 @@ Implementation code belongs under `freecad_cloth/`. The repository intentionally
 
 `freecad_cloth.sewing.SeamGraph` is the canonical seam-graph implementation. `freecad_cloth.pattern.SeamReference` owns semantic edge references. New code should import the owning module directly.
 
-`canonical-execution.yml` is the single reusable workflow for shared CI jobs. Event-specific entry points are `commit-validation.yml` (fast PR feedback), `merge-validation.yml` (full merge-queue validation), and `main-publication.yml` (main-only documentation publication). Do not add a second execution engine, recursive workflow triggers, or weaker acceptance checks.
+`canonical-execution.yml` is the single reusable workflow for shared CI jobs. Event entrypoints are `commit-validation.yml` (PR fast/full, merge-queue full, manual and scheduled validation) and `main-publication.yml` (main-only documentation publication and guarded rebase activations). PR and merge-queue validation use one caller job name so the ruleset sees one stable check context. Do not add a second execution engine, recursive workflow triggers, or weaker acceptance checks.
 
 ## Planning contract
 

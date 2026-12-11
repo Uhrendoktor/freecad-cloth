@@ -20,18 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_DIR = ROOT / ".github/workflows"
 WORKFLOW = WORKFLOW_DIR / "canonical-execution.yml"
 COMMIT_VALIDATION_WORKFLOW = WORKFLOW_DIR / "commit-validation.yml"
-MERGE_VALIDATION_WORKFLOW = WORKFLOW_DIR / "merge-validation.yml"
 MAIN_PUBLICATION_WORKFLOW = WORKFLOW_DIR / "main-publication.yml"
-WORKFLOW_FILES = tuple(
-    sorted(
-        (
-            WORKFLOW,
-            COMMIT_VALIDATION_WORKFLOW,
-            MERGE_VALIDATION_WORKFLOW,
-            MAIN_PUBLICATION_WORKFLOW,
-        )
-    )
-)
+WORKFLOW_FILES = tuple(sorted((WORKFLOW, COMMIT_VALIDATION_WORKFLOW, MAIN_PUBLICATION_WORKFLOW)))
 PYRIGHT_CONFIG = ROOT / "pyrightconfig.json"
 PYRIGHT_LEGACY_CONFIG = ROOT / "pyrightconfig.agent-strict.json"
 TY_CONFIG = ROOT / "ty.toml"
@@ -329,61 +319,46 @@ def _validate_workflow_dispatch_contract(text: str) -> None:
 
 
 def _validate_entrypoint_workflows() -> None:
-    """Require fast feedback, explicit full validation, merge gating, and publication ownership.
+    """Require one event entrypoint for PR, merge-queue, manual, and scheduled validation.
 
     Raises:
-        SystemExit: If event-specific workflows do not preserve the required validation gates.
+        SystemExit: If the unified entrypoint or main-only publication caller is incomplete.
     """
     commit_workflow = COMMIT_VALIDATION_WORKFLOW.read_text(encoding="utf-8")
-    merge_workflow = MERGE_VALIDATION_WORKFLOW.read_text(encoding="utf-8")
     publication_workflow = MAIN_PUBLICATION_WORKFLOW.read_text(encoding="utf-8")
-    full_validation_workflow = merge_workflow.split("  full-validation:", 1)[1].split(
-        "  required-pre-merge-validation:", 1
-    )[0]
-    merge_gate = merge_workflow.split("  required-pre-merge-validation:", 1)[1]
-
-    required_commit_markers = (
+    required_validation_markers = (
         "pull_request:",
-        "execution_mode: fast",
-        "explicit-full-validation:",
-        "[full-validation]",
         "types: [opened, synchronize, reopened, ready_for_review, edited]",
-        "workflow_dispatch:",
-    )
-    invalid_commit_workflow = (
-        any(marker not in commit_workflow for marker in required_commit_markers)
-        or "merge_group:" in commit_workflow
-    )
-    required_merge_markers = (
         "merge_group:",
-        "name: Required pre-merge validation",
+        "types: [checks_requested]",
+        "workflow_dispatch:",
+        "schedule:",
+        "name: Validation engine",
+        "uses: ./.github/workflows/canonical-execution.yml",
+        "contains(github.event.pull_request.title, '[full-validation]')",
+        "github.event_name == 'merge_group'",
+        "execution_mode:",
     )
-    invalid_merge_workflow = (
-        any(marker not in merge_workflow for marker in required_merge_markers)
-        or "workflow_dispatch:" in merge_workflow
-        or "pull_request:" in merge_workflow
-        or "if: ${{ always() }}" not in merge_gate
-        or "needs: [full-validation]" not in merge_gate
+    invalid_validation_workflow = (
+        any(marker not in commit_workflow for marker in required_validation_markers)
+        or "Required pre-merge validation" in commit_workflow
+        or "merge-validation.yml" in commit_workflow
+        or "Full validation (explicit request)" in commit_workflow
     )
-    invalid_full_validation = "execution_mode: full" not in full_validation_workflow
-    if invalid_commit_workflow or invalid_merge_workflow or invalid_full_validation:
-        msg = (
-            "commit-validation.yml must provide fast feedback; "
-            "merge-validation.yml must gate merge-group full validation"
-        )
-        raise SystemExit(msg)
-
     required_publication_markers = (
         "push:",
         "branches: [main]",
         "uses: ./.github/workflows/canonical-execution.yml",
         "execution_mode: publication",
     )
-    if (
-        any(marker not in publication_workflow for marker in required_publication_markers)
-        or "RUN REBASE: PR #" in publication_workflow
-    ):
-        msg = "main-publication.yml must route all main pushes through canonical publication/rebase selection"
+    invalid_publication_workflow = any(
+        marker not in publication_workflow for marker in required_publication_markers
+    )
+    if invalid_validation_workflow or invalid_publication_workflow:
+        msg = (
+            "commit-validation.yml must route PR and merge_group events through the same "
+            "Validation engine caller; main-publication.yml must remain main-only"
+        )
         raise SystemExit(msg)
 
 
@@ -403,13 +378,12 @@ def _validate_reusable_workflow_trust(text: str) -> None:
     )
     required_lookup_markers = (
         "No successful full-validation run matched source tree",
-        "merge-validation.yml",
-        "merge_group",
         "commit-validation.yml",
+        "merge_group",
         "pull_request",
-        "Full validation (explicit request) / Required validation gate",
+        "Validation engine / Required validation gate",
+        "Validation engine / Accumulated artifact budget",
         "workflow_dispatch",
-        "Full validation / Required validation gate",
         "event={event}",
         "status=success",
         "candidate_tree == source_tree",
@@ -419,18 +393,19 @@ def _validate_reusable_workflow_trust(text: str) -> None:
     lookup_text = (ROOT / "tools" / "ci" / "find_validated_visual_run.py").read_text(
         encoding="utf-8"
     )
-    merge_workflow = MERGE_VALIDATION_WORKFLOW.read_text(encoding="utf-8")
-    if (
-        any(marker not in text for marker in required_workflow_markers)
-        or any(marker not in lookup_text for marker in required_lookup_markers)
-        or "Required pre-merge validation" not in merge_workflow
+    if any(marker not in text for marker in required_workflow_markers) or any(
+        marker not in lookup_text for marker in required_lookup_markers
     ):
         msg = (
             "reusable workflow must enforce mode-specific validation "
             "and refuse unvalidated publication"
         )
         raise SystemExit(msg)
-    if "\nconcurrency:\n" in text.split("\njobs:\n", 1)[0]:
+    if "
+concurrency:
+" in text.split("
+jobs:
+", 1)[0]:
         msg = "concurrency belongs to entry workflows, not the shared reusable workflow"
         raise SystemExit(msg)
     if "pull_request_target" in text:
@@ -608,7 +583,7 @@ def main() -> int:
     files = tuple(sorted(WORKFLOW_DIR.glob("*.y*ml")))
     if files != WORKFLOW_FILES:
         msg = (
-            "expected commit/merge/publication entry points plus one reusable workflow, "
+            "expected one reusable workflow, one unified validation entry point, and main publication, "
             f"found: {files}"
         )
         raise SystemExit(msg)

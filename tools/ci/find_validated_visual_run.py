@@ -18,18 +18,12 @@ _TRANSIENT_GITHUB_ERROR = re.compile(
 _MAX_ATTEMPTS = 5
 _MAX_RUN_PAGES = 4
 _RUNS_PER_PAGE = 25
+_REQUIRED_VALIDATION_GATE = "Validation engine / Required validation gate"
+_FULL_VALIDATION_EVIDENCE_GATE = "Validation engine / Accumulated artifact budget"
 _VALIDATION_SOURCES = (
-    ("merge-validation.yml", "merge_group", "Required pre-merge validation"),
-    (
-        "commit-validation.yml",
-        "pull_request",
-        "Full validation (explicit request) / Required validation gate",
-    ),
-    (
-        "commit-validation.yml",
-        "workflow_dispatch",
-        "Full validation / Required validation gate",
-    ),
+    ("commit-validation.yml", "merge_group"),
+    ("commit-validation.yml", "pull_request"),
+    ("commit-validation.yml", "workflow_dispatch"),
 )
 
 JsonScalar: TypeAlias = str | int | float | bool | None
@@ -107,7 +101,15 @@ def _workflow_runs(payload: JsonValue) -> list[JsonValue]:
 
 
 def _has_exact_successful_gate(payload: JsonValue, required_gate: str) -> bool:
-    """Return whether exactly one job has the required name and successful conclusion."""
+    """Return whether exactly one job has the required name and successful conclusion.
+
+    Args:
+        payload: GitHub Actions job inventory for one completed workflow run.
+        required_gate: Exact displayed job name whose success is required.
+
+    Returns:
+        True only when exactly one job matches the required successful context.
+    """
     if not _is_json_object(payload):
         return False
     jobs = payload.get("jobs")
@@ -121,6 +123,20 @@ def _has_exact_successful_gate(payload: JsonValue, required_gate: str) -> bool:
         and job.get("conclusion") == "success"
     )
     return matches == 1
+
+
+def _is_full_validation_run(payload: JsonValue) -> bool:
+    """Require the full-only artifact-budget job in addition to the stable required gate.
+
+    Args:
+        payload: GitHub Actions job inventory for one completed workflow run.
+
+    Returns:
+        True only when both the stable gate and full-validation evidence marker passed.
+    """
+    return _has_exact_successful_gate(
+        payload, _REQUIRED_VALIDATION_GATE
+    ) and _has_exact_successful_gate(payload, _FULL_VALIDATION_EVIDENCE_GATE)
 
 
 def _warn_candidate(run_id: int, error: Exception) -> None:
@@ -154,7 +170,7 @@ def find_validated_run(repository: str, source_sha: str) -> tuple[int, str]:
     if not source_tree:
         raise RuntimeError(f"Could not resolve Git tree for source commit {source_sha}")
 
-    for workflow, event, required_gate in _VALIDATION_SOURCES:
+    for workflow, event in _VALIDATION_SOURCES:
         for page in range(1, _MAX_RUN_PAGES + 1):
             runs_endpoint = (
                 f"repos/{repository}/actions/workflows/{workflow}/runs"
@@ -182,7 +198,7 @@ def find_validated_run(repository: str, source_sha: str) -> tuple[int, str]:
                             ]
                         )
                     )
-                    if not _has_exact_successful_gate(jobs_payload, required_gate):
+                    if not _is_full_validation_run(jobs_payload):
                         continue
                     candidate_tree = run_github_cli(
                         [
