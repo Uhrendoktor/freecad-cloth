@@ -453,7 +453,10 @@ def main():
             float(cube_bounds.ZMin),
             float(cube_bounds.ZMax),
         )
-        if any(abs(actual - expected) > 1e-6 for actual, expected in zip(actual_bounds, expected_bounds, strict=True)):
+        if any(
+            abs(actual - expected) > 1e-6
+            for actual, expected in zip(actual_bounds, expected_bounds, strict=True)
+        ):
             raise RuntimeError("rounded blanket collision target changed the authored bounding extents")
         cube.Shape = cube_shape
         log(
