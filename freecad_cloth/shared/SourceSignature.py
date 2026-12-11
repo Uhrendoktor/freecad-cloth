@@ -228,6 +228,7 @@ def _shape_content_signature(
             pass
     return ("Unknown",)
 
+
 def _geometry_signature(
     target: FreeCADDocumentObjectProtocol,
     deflection: float = 1.0,
