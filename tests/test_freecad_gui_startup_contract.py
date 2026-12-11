@@ -170,7 +170,7 @@ def test_canonical_concurrency_preserves_main_runs_and_checks_artifact_budget():
     entrypoint = (ROOT / ".github" / "workflows" / "commit-validation.yml").read_text(
         encoding="utf-8"
     )
-    shared_header = workflow.split("\\nenv:", 1)[0]
+    shared_header = workflow.split("\nenv:", 1)[0]
     assert "concurrency:" not in shared_header
     assert "canonical-pr-{0}" not in workflow
     assert "commit-validation-pr-v3-{0}" in entrypoint
