@@ -1549,7 +1549,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
                 f"cloth-pbd-native-step-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
             )
             self._emit_stitch_gap_diagnostic("after-native")
-            self._emit_diagnostic(
+            _emit_diagnostic(
                 f"cloth-pbd-first-body-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
             )
             self._emit_stitch_gap_diagnostic("after-first-body")
