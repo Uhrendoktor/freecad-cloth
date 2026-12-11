@@ -232,6 +232,12 @@ class QualitySimulationProxy:
         """Persist only the schema marker; solver state is rebuilt on document restore."""
         return {"schema": 1}
 
+    def __setstate__(self, _state: object) -> None:
+        """Recreate transient state when FreeCAD unpickles this FeaturePython proxy."""
+        self._preview_mesh_publisher = None
+        self._restore_base()
+        self._needs_restore_recompute = True
+
     @staticmethod
     def _new_base():
         from freecad_cloth.simulation.SimulationObjects import SimulationProxy
@@ -269,11 +275,19 @@ class QualitySimulationProxy:
         self._preview_mesh_publisher = None
         self._restore_base()
         self.seam_stitch_pairs = {}
-        # A restored proxy starts without its transient native PBD backend. Mark
-        # the document object dirty so the next document recompute rebuilds it.
+        # FreeCAD's restored proxy must keep its owning feature reference. Explicitly
+        # reattach both directions and request one recompute to rebuild the transient
+        # native PBD backend from the saved document properties.
+        self.Object = obj
+        obj.Proxy = self
+        self._needs_restore_recompute = True
         touch = getattr(obj, "touch", None)
         if callable(touch):
             touch()
+
+    def mustExecute(self, obj) -> int:
+        """Force one recompute after restore while leaving normal edits signature-driven."""
+        return int(bool(getattr(self, "_needs_restore_recompute", False)))
 
     def set_preview_mesh_publisher(
         self,
@@ -405,6 +419,7 @@ class QualitySimulationProxy:
         if steps > base.last_steps:
             self._advance(scene, base, steps - base.last_steps)
         self._publish_state(scene, base)
+        self._needs_restore_recompute = False
 
     def advance_preview_frame(self, obj):
         """Advance one interactive frame without triggering a document recompute.

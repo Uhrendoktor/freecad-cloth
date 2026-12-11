@@ -1507,9 +1507,10 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         # travels during one native batch. Run those targets one native substep at
         # a time and project between them; otherwise the sheet can tunnel entirely
         # through the target before the post-step projection gets a chance to run.
+        collision_projector = getattr(self, "_collision_projector", None)
         collision_substeps = (
             self._substeps
-            if self._collision_projector is not None
+            if collision_projector is not None
             and collision_triangle_count <= 64
             and self._substeps > 1
             else 1
