@@ -177,7 +177,7 @@ def test_canonical_concurrency_preserves_main_runs_and_checks_artifact_budget():
     assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in commit_workflow
     assert "required-merge-validation:" in commit_workflow
     assert "Required merge validation" in commit_workflow
-    assert "Explicit full validation" not in commit_workflow
+    assert "Explicit full validation / Accumulated artifact budget" in commit_workflow
     assert "artifact-budget:" in workflow
     budget = workflow.split("  artifact-budget:", 1)[1].split("  benchmark:", 1)[0]
     for producer in (
