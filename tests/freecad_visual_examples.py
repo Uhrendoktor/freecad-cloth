@@ -9,7 +9,7 @@ import site
 import sys
 import traceback
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence, TypedDict
 
 TESTS_DIR = Path(__file__).resolve().parent
 if str(TESTS_DIR) not in sys.path:
@@ -149,7 +149,23 @@ def mesh_snapshot(panel):
     return points, faces
 
 
-def mesh_edge_diagnostics(vertices, triangles, reference_vertices, reference_triangles, limit=12):
+class MeshEdgeDiagnostic(TypedDict):
+    edge: list[int]
+    final_length_mm: float
+    reference_edge_present: bool
+    initial_length_mm: float | None
+    stretch_ratio: float | None
+    adjacent_triangles: list[int]
+    endpoints_mm: list[list[float]]
+
+
+def mesh_edge_diagnostics(
+    vertices: Sequence[Sequence[float]],
+    triangles: Sequence[Sequence[int]],
+    reference_vertices: Sequence[Sequence[float]],
+    reference_triangles: Sequence[Sequence[int]],
+    limit: int = 12,
+) -> list[MeshEdgeDiagnostic]:
     """Describe the longest final mesh edges and their initial lengths.
 
     The records localize isolated spikes without changing solver state or
@@ -172,13 +188,12 @@ def mesh_edge_diagnostics(vertices, triangles, reference_vertices, reference_tri
             edge = (min(left, right), max(left, right))
             adjacent_faces.setdefault(edge, []).append(int(face_index))
 
-    records = []
+    records: list[MeshEdgeDiagnostic] = []
     for (left, right), face_indices in adjacent_faces.items():
         current_length = math.dist(vertices[left], vertices[right])
         initial_length = (
             math.dist(reference_vertices[left], reference_vertices[right])
-            if reference_vertices is not None
-            and (left, right) in reference_edges
+            if (left, right) in reference_edges
             and left < len(reference_vertices)
             and right < len(reference_vertices)
             else None
