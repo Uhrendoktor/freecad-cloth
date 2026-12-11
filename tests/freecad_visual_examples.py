@@ -457,7 +457,9 @@ def main():
             abs(actual - expected) > 1e-6
             for actual, expected in zip(actual_bounds, expected_bounds, strict=True)
         ):
-            raise RuntimeError("rounded blanket collision target changed the authored bounding extents")
+            raise RuntimeError(
+                "rounded blanket collision target changed the authored bounding extents"
+            )
         cube.Shape = cube_shape
         log(
             "blanket-target-geometry=rounded-cube radius_mm=10.0 filleted_edges=%d "
