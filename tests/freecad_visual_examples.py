@@ -2,15 +2,13 @@
 """Deterministic basic cloth example: a blanket draped over a cube."""
 
 import json
-import math
 import os
 import runpy
 import site
 import sys
 import traceback
-from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING
 
 TESTS_DIR = Path(__file__).resolve().parent
 if str(TESTS_DIR) not in sys.path:
@@ -148,77 +146,6 @@ def mesh_snapshot(panel):
     points = tuple((float(vertex.x), float(vertex.y), float(vertex.z)) for vertex in vertices)
     faces = tuple(tuple(int(index) for index in triangle) for triangle in triangles)
     return points, faces
-
-
-class MeshEdgeDiagnostic(TypedDict):
-    edge: list[int]
-    final_length_mm: float
-    reference_edge_present: bool
-    initial_length_mm: float | None
-    stretch_ratio: float | None
-    adjacent_triangles: list[int]
-    endpoints_mm: list[list[float]]
-
-
-def mesh_edge_diagnostics(
-    vertices: Sequence[Sequence[float]],
-    triangles: Sequence[Sequence[int]],
-    reference_vertices: Sequence[Sequence[float]],
-    reference_triangles: Sequence[Sequence[int]],
-    limit: int = 12,
-) -> list[MeshEdgeDiagnostic]:
-    """Describe the longest final mesh edges and their initial lengths.
-
-    The records localize isolated spikes without changing solver state or
-    acceptance thresholds.
-    """
-    reference_edges = set()
-    for triangle in reference_triangles:
-        if len(triangle) == 3:
-            a, b, c = (int(index) for index in triangle)
-            reference_edges.update(
-                (min(left, right), max(left, right)) for left, right in ((a, b), (b, c), (c, a))
-            )
-
-    adjacent_faces = {}
-    for face_index, triangle in enumerate(triangles):
-        if len(triangle) != 3:
-            continue
-        a, b, c = (int(index) for index in triangle)
-        for left, right in ((a, b), (b, c), (c, a)):
-            edge = (min(left, right), max(left, right))
-            adjacent_faces.setdefault(edge, []).append(int(face_index))
-
-    records: list[MeshEdgeDiagnostic] = []
-    for (left, right), face_indices in adjacent_faces.items():
-        current_length = math.dist(vertices[left], vertices[right])
-        initial_length = (
-            math.dist(reference_vertices[left], reference_vertices[right])
-            if (left, right) in reference_edges
-            and left < len(reference_vertices)
-            and right < len(reference_vertices)
-            else None
-        )
-        records.append(
-            {
-                "edge": [left, right],
-                "final_length_mm": float(current_length),
-                "reference_edge_present": (left, right) in reference_edges,
-                "initial_length_mm": (None if initial_length is None else float(initial_length)),
-                "stretch_ratio": (
-                    None
-                    if initial_length is None or initial_length <= 1e-9
-                    else float(current_length / initial_length)
-                ),
-                "adjacent_triangles": face_indices,
-                "endpoints_mm": [
-                    [float(value) for value in vertices[left]],
-                    [float(value) for value in vertices[right]],
-                ],
-            }
-        )
-    records.sort(key=lambda item: float(item["final_length_mm"]), reverse=True)
-    return records[: max(1, int(limit))]
 
 
 def render_motion(
@@ -547,49 +474,10 @@ def main():
             f"facets={len(panel.Mesh.Facets)} diagnostic-colors={len(BLANKET_DIAGNOSTIC_PALETTE)}"
         )
 
-        initial_mesh_vertices, initial_mesh_triangles = mesh_snapshot(panel)
         backend = scene.Proxy._base_or_restore().backend
         initial_points = tuple(
             tuple(float(value) for value in point) for point in backend.positions()
         )
-        original_project_collision_positions = backend._project_collision_positions
-        projection_calls: int = 0
-
-        def trace_collision_projection(stage: str = "unspecified") -> None:
-            nonlocal projection_calls
-            before = tuple(tuple(float(value) for value in point) for point in backend.positions())
-            original_project_collision_positions(stage=stage)
-            after = tuple(tuple(float(value) for value in point) for point in backend.positions())
-            projection_calls += 1
-            if projection_calls in {15, 30, 60, 120}:
-                before_edges = mesh_edge_diagnostics(
-                    before,
-                    initial_mesh_triangles,
-                    initial_mesh_vertices,
-                    initial_mesh_triangles,
-                    limit=6,
-                )
-                after_edges = mesh_edge_diagnostics(
-                    after,
-                    initial_mesh_triangles,
-                    initial_mesh_vertices,
-                    initial_mesh_triangles,
-                    limit=6,
-                )
-                log(
-                    "blanket-collision-projection-delta="
-                    + json.dumps(
-                        {
-                            "step": projection_calls,
-                            "stage": stage,
-                            "before": before_edges,
-                            "after": after_edges,
-                        },
-                        sort_keys=True,
-                    )
-                )
-
-        backend._project_collision_positions = trace_collision_projection
         log(
             "blanket-solver-config particle_distance=%.1f iterations=%d particles=%d backend=%s"
             % (
@@ -694,13 +582,6 @@ def main():
             raise RuntimeError(msg)
 
         vertices, triangles = mesh_snapshot(panel)
-        edge_diagnostics = mesh_edge_diagnostics(
-            vertices,
-            triangles,
-            initial_mesh_vertices,
-            initial_mesh_triangles,
-        )
-        log("blanket-mesh-edge-diagnostics=" + json.dumps(edge_diagnostics, sort_keys=True))
         mesh_result = validate_mesh(vertices, triangles, prefer_trimesh=False)
         shape = mesh_shape_sanity(vertices, triangles)
         final_drape = inspect_drape(vertices, avatar_points, target_height=60.0, target_width=180.0)
