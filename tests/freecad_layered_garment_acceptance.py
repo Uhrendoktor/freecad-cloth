@@ -1459,9 +1459,7 @@ def run_acceptance() -> None:
                 try:
                     curve = piece.Sketch.Geometry[geometry_index]
                     raw_parameter = getattr(curve, endpoint)
-                    parameter = float(
-                        raw_parameter() if callable(raw_parameter) else raw_parameter
-                    )
+                    parameter = float(raw_parameter() if callable(raw_parameter) else raw_parameter)
                     evaluator = getattr(curve, "valueAt", None)
                     if not callable(evaluator):
                         evaluator = getattr(curve, "value", None)
