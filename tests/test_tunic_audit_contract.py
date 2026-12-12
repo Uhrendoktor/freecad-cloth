@@ -4,6 +4,7 @@
 from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
+from types import ModuleType
 
 from freecad_cloth.shared.Collision import CollisionSurface
 
@@ -325,6 +326,78 @@ def test_canonical_tunic_has_two_curved_open_armholes() -> None:
     assert 'front_edge_ids[6], back_edge_ids[6], "TunicLeftArmhole"' not in source, (
         "Contract failed: 'front_edge_ids[6], back_edge_ids[6], \"..."
     )
+
+
+def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
+    """Select the valid inward minor arc when the first circle normal yields a major sweep."""
+    import math
+    from types import ModuleType
+
+    class _FakeVector:
+        def __init__(self, x: float, y: float, z: float = 0.0) -> None:
+            self.x = float(x)
+            self.y = float(y)
+            self.z = float(z)
+
+    class _FakeCircle:
+        def __init__(self, center: _FakeVector, normal_z: float, radius: float) -> None:
+            self.center = center
+            self.normal_z = float(normal_z)
+            self.radius = float(radius)
+
+        def valueAt(self, parameter: float) -> _FakeVector:
+            return _FakeVector(
+                self.center.x + self.radius * math.cos(parameter),
+                self.center.y + self.normal_z * self.radius * math.sin(parameter),
+                self.center.z,
+            )
+
+        def value(self, parameter: float) -> _FakeVector:
+            return self.valueAt(parameter)
+
+    class _FakeArc:
+        def __init__(self, circle: _FakeCircle, start: float, end: float) -> None:
+            self.circle = circle
+            self.start = float(start)
+            self.end = float(end)
+
+        def valueAt(self, parameter: float) -> _FakeVector:
+            return self.circle.valueAt(parameter)
+
+        def value(self, parameter: float) -> _FakeVector:
+            return self.valueAt(parameter)
+
+    part_api = ModuleType("Part")
+    app_api = ModuleType("FreeCAD")
+    setattr(
+        part_api,
+        "Circle",
+        lambda center, normal, radius: _FakeCircle(center, normal.z, radius),
+    )
+    setattr(
+        part_api,
+        "ArcOfCircle",
+        lambda circle, start, end: _FakeArc(circle, start, end),
+    )
+    setattr(app_api, "Vector", _FakeVector)
+
+    start = _FakeVector(0.76, 0.0)
+    end = _FakeVector(0.94, 0.10)
+    midpoint = _FakeVector(0.82, 0.05)
+    helper = import_module("tests.support.freecad_arc_geometry")
+    arc = helper.arc_through_midpoint(part_api, app_api, start, end, midpoint)
+
+    assert isinstance(arc, _FakeArc)
+    assert arc.circle.normal_z == -1.0
+    assert 0.0 < arc.end - arc.start < math.pi
+    for expected, parameter in (
+        (start, arc.start),
+        (end, arc.end),
+        (midpoint, arc.start + 0.5 * (arc.end - arc.start)),
+    ):
+        actual = arc.valueAt(parameter)
+        assert math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-5
+
 
 
 def test_simulation_proxy_serializes_only_rebuildable_metadata() -> None:
