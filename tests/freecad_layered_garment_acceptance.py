@@ -1412,7 +1412,44 @@ def run_acceptance() -> None:
             shirt_hem_width,
         )
         shirt = {"front": shirt_front, "back": shirt_back}
+        def measure_surface_sample(
+            placement: App.Placement,
+            evaluator: Callable[[float], App.Vector],
+            parameter: float,
+        ) -> tuple[tuple[float, float, float], tuple[float, float, float], float]:
+            """Map one Sketcher curve sample to world space and its nearest mannequin surface.
+
+            Args:
+                placement: Native placement of the shirt pattern panel.
+                evaluator: Native curve evaluator for the selected Sketcher edge.
+                parameter: Curve parameter to evaluate.
+
+            Returns:
+                World point, nearest mannequin point, and their distance in millimetres.
+
+            Raises:
+                AttributeError: If the evaluator cannot map a point into world coordinates.
+                ValueError: If the resulting coordinates are invalid for distance measurement.
+            """
+            local_point = evaluator(parameter)
+            world_point = placement.multVec(local_point)
+            world = (
+                float(world_point.x),
+                float(world_point.y),
+                float(world_point.z),
+            )
+            nearest = min(
+                body_surface.vertices,
+                key=lambda vertex: math.dist(
+                    world,
+                    tuple(float(value) for value in vertex),
+                ),
+            )
+            nearest_point = tuple(float(value) for value in nearest)
+            return world, nearest_point, math.dist(world, nearest_point)
+
         underarm_records = []
+        shoulder_records = []
         for panel_side, piece in sorted(shirt.items()):
             for arm_side, geometry_index, endpoint in (
                 ("right", 2, "FirstParameter"),
@@ -1421,34 +1458,26 @@ def run_acceptance() -> None:
                 try:
                     curve = piece.Sketch.Geometry[geometry_index]
                     raw_parameter = getattr(curve, endpoint)
-                    parameter = float(raw_parameter() if callable(raw_parameter) else raw_parameter)
+                    parameter = float(
+                        raw_parameter() if callable(raw_parameter) else raw_parameter
+                    )
                     evaluator = getattr(curve, "valueAt", None)
                     if not callable(evaluator):
                         evaluator = getattr(curve, "value", None)
                     if not callable(evaluator):
                         raise AttributeError("native armhole curve has no valueAt/value evaluator")
-                    local_point = evaluator(parameter)
-                    world_point = piece.Placement.multVec(local_point)
-                    world = (
-                        float(world_point.x),
-                        float(world_point.y),
-                        float(world_point.z),
+                    world, nearest_point, surface_distance = measure_surface_sample(
+                        piece.Placement,
+                        evaluator,
+                        parameter,
                     )
-                    nearest = min(
-                        body_surface.vertices,
-                        key=lambda vertex: math.dist(
-                            world,
-                            tuple(float(value) for value in vertex),
-                        ),
-                    )
-                    nearest_point = tuple(float(value) for value in nearest)
                     underarm_records.append(
                         {
                             "panel": panel_side,
                             "arm_side": arm_side,
                             "world_mm": world,
                             "nearest_mannequin_point_mm": nearest_point,
-                            "nearest_surface_distance_mm": math.dist(world, nearest_point),
+                            "nearest_surface_distance_mm": surface_distance,
                             "drop_below_shoulder_mm": shoulder_z - world[2],
                         }
                     )
@@ -1460,18 +1489,19 @@ def run_acceptance() -> None:
                             "diagnostic_error": str(exc),
                         }
                     )
-        _log("shirt-armhole-world-diagnostics=" + json.dumps(underarm_records, sort_keys=True))
-        shoulder_records = []
-        for panel_side, piece in sorted(shirt.items()):
             for edge_index, shoulder_side in ((3, "right"), (5, "left")):
                 try:
                     curve = piece.Sketch.Geometry[edge_index]
-                    raw_first = getattr(curve, "FirstParameter")
-                    raw_last = getattr(curve, "LastParameter")
                     first_parameter = float(
-                        raw_first() if callable(raw_first) else raw_first
+                        curve.FirstParameter()
+                        if callable(curve.FirstParameter)
+                        else curve.FirstParameter
                     )
-                    last_parameter = float(raw_last() if callable(raw_last) else raw_last)
+                    last_parameter = float(
+                        curve.LastParameter()
+                        if callable(curve.LastParameter)
+                        else curve.LastParameter
+                    )
                     evaluator = getattr(curve, "valueAt", None)
                     if not callable(evaluator):
                         evaluator = getattr(curve, "value", None)
@@ -1484,21 +1514,11 @@ def run_acceptance() -> None:
                         ("midpoint", 0.5 * (first_parameter + last_parameter)),
                         ("last", last_parameter),
                     ):
-                        local_point = evaluator(parameter)
-                        world_point = piece.Placement.multVec(local_point)
-                        world = (
-                            float(world_point.x),
-                            float(world_point.y),
-                            float(world_point.z),
+                        world, nearest_point, surface_distance = measure_surface_sample(
+                            piece.Placement,
+                            evaluator,
+                            parameter,
                         )
-                        nearest = min(
-                            body_surface.vertices,
-                            key=lambda vertex: math.dist(
-                                world,
-                                tuple(float(value) for value in vertex),
-                            ),
-                        )
-                        nearest_point = tuple(float(value) for value in nearest)
                         shoulder_records.append(
                             {
                                 "panel": panel_side,
@@ -1507,7 +1527,7 @@ def run_acceptance() -> None:
                                 "sample": sample_name,
                                 "world_mm": world,
                                 "nearest_mannequin_point_mm": nearest_point,
-                                "nearest_surface_distance_mm": math.dist(world, nearest_point),
+                                "nearest_surface_distance_mm": surface_distance,
                             }
                         )
                 except (AttributeError, IndexError, TypeError, ValueError, RuntimeError) as exc:
@@ -1519,6 +1539,7 @@ def run_acceptance() -> None:
                             "diagnostic_error": str(exc),
                         }
                     )
+        _log("shirt-armhole-world-diagnostics=" + json.dumps(underarm_records, sort_keys=True))
         _log(
             "shirt-shoulder-world-diagnostics="
             + json.dumps(shoulder_records, sort_keys=True)
