@@ -1131,6 +1131,32 @@ def run_acceptance() -> None:
                 minimum_samples=50,
             )
         )
+        shoulder_reference_front_y, shoulder_reference_back_y, shoulder_reference_sample_count = (
+            sample_local_torso_depth(
+                body_surface.vertices,
+                center_x_mm=center_x,
+                center_z_mm=shoulder_z + 10.0,
+                half_width_mm=max(80.0, 0.30 * shoulder_width),
+                half_height_mm=22.0,
+                minimum_samples=50,
+            )
+        )
+        _log(
+            "shirt-shoulder-reference-depth "
+            + json.dumps(
+                {
+                    "current_reference_z_mm": shirt_torso_reference_z,
+                    "current_front_y_mm": shirt_torso_front_y,
+                    "current_back_y_mm": shirt_torso_back_y,
+                    "current_sample_count": shirt_torso_sample_count,
+                    "shoulder_reference_z_mm": shoulder_z + 10.0,
+                    "shoulder_front_y_mm": shoulder_reference_front_y,
+                    "shoulder_back_y_mm": shoulder_reference_back_y,
+                    "shoulder_sample_count": shoulder_reference_sample_count,
+                },
+                sort_keys=True,
+            )
+        )
         shirt_clearance = SHIRT_BODY_CLEARANCE_MM
         shirt_front_y = shirt_torso_front_y - shirt_clearance
         shirt_back_y = shirt_torso_back_y + shirt_clearance
