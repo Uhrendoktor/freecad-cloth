@@ -1461,6 +1461,68 @@ def run_acceptance() -> None:
                         }
                     )
         _log("shirt-armhole-world-diagnostics=" + json.dumps(underarm_records, sort_keys=True))
+        shoulder_records = []
+        for panel_side, piece in sorted(shirt.items()):
+            for edge_index, shoulder_side in ((3, "right"), (5, "left")):
+                try:
+                    curve = piece.Sketch.Geometry[edge_index]
+                    raw_first = getattr(curve, "FirstParameter")
+                    raw_last = getattr(curve, "LastParameter")
+                    first_parameter = float(
+                        raw_first() if callable(raw_first) else raw_first
+                    )
+                    last_parameter = float(raw_last() if callable(raw_last) else raw_last)
+                    evaluator = getattr(curve, "valueAt", None)
+                    if not callable(evaluator):
+                        evaluator = getattr(curve, "value", None)
+                    if not callable(evaluator):
+                        raise AttributeError(
+                            "native shoulder curve has no valueAt/value evaluator"
+                        )
+                    for sample_name, parameter in (
+                        ("first", first_parameter),
+                        ("midpoint", 0.5 * (first_parameter + last_parameter)),
+                        ("last", last_parameter),
+                    ):
+                        local_point = evaluator(parameter)
+                        world_point = piece.Placement.multVec(local_point)
+                        world = (
+                            float(world_point.x),
+                            float(world_point.y),
+                            float(world_point.z),
+                        )
+                        nearest = min(
+                            body_surface.vertices,
+                            key=lambda vertex: math.dist(
+                                world,
+                                tuple(float(value) for value in vertex),
+                            ),
+                        )
+                        nearest_point = tuple(float(value) for value in nearest)
+                        shoulder_records.append(
+                            {
+                                "panel": panel_side,
+                                "shoulder_side": shoulder_side,
+                                "edge_index": edge_index,
+                                "sample": sample_name,
+                                "world_mm": world,
+                                "nearest_mannequin_point_mm": nearest_point,
+                                "nearest_surface_distance_mm": math.dist(world, nearest_point),
+                            }
+                        )
+                except (AttributeError, IndexError, TypeError, ValueError, RuntimeError) as exc:
+                    shoulder_records.append(
+                        {
+                            "panel": panel_side,
+                            "shoulder_side": shoulder_side,
+                            "edge_index": edge_index,
+                            "diagnostic_error": str(exc),
+                        }
+                    )
+        _log(
+            "shirt-shoulder-world-diagnostics="
+            + json.dumps(shoulder_records, sort_keys=True)
+        )
         if len(underarm_records) != 4 or any(
             "diagnostic_error" in record for record in underarm_records
         ):
