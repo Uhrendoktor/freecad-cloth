@@ -1505,9 +1505,7 @@ def run_acceptance() -> None:
                     if not callable(evaluator):
                         evaluator = getattr(curve, "value", None)
                     if not callable(evaluator):
-                        raise AttributeError(
-                            "native shoulder curve has no valueAt/value evaluator"
-                        )
+                        raise AttributeError("native shoulder curve has no valueAt/value evaluator")
                     for sample_name, parameter in (
                         ("first", first_parameter),
                         ("midpoint", 0.5 * (first_parameter + last_parameter)),
@@ -1539,10 +1537,7 @@ def run_acceptance() -> None:
                         }
                     )
         _log("shirt-armhole-world-diagnostics=" + json.dumps(underarm_records, sort_keys=True))
-        _log(
-            "shirt-shoulder-world-diagnostics="
-            + json.dumps(shoulder_records, sort_keys=True)
-        )
+        _log("shirt-shoulder-world-diagnostics=" + json.dumps(shoulder_records, sort_keys=True))
         if len(underarm_records) != 4 or any(
             "diagnostic_error" in record for record in underarm_records
         ):
