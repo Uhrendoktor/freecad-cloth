@@ -195,7 +195,7 @@ def _select_circle_sweep(
     geometry: _CircleGeometry,
     points: tuple[_Point2D, _Point2D, _Point2D],
 ) -> _CircleSweep | None:
-    """Find a circle orientation whose positive sweep contains all three points.
+    """Find a minor-circle orientation whose positive sweep contains all three points.
 
     Args:
         part_api: FreeCAD Part module used to construct native circles.
@@ -219,7 +219,10 @@ def _select_circle_sweep(
         middle_angle = _parameter_for_point(midpoint, geometry, axes)
         sweep = (end_angle - start_angle) % _FULL_TURN_RADIANS
         middle_sweep = (middle_angle - start_angle) % _FULL_TURN_RADIANS
-        if sweep > _MINIMUM_SWEEP_RADIANS and middle_sweep <= sweep + _MINIMUM_SWEEP_RADIANS:
+        if (
+            _MINIMUM_SWEEP_RADIANS < sweep < math.pi
+            and middle_sweep <= sweep + _MINIMUM_SWEEP_RADIANS
+        ):
             return _CircleSweep(circle, normal_z, start_angle, sweep, middle_sweep)
     return None
 
