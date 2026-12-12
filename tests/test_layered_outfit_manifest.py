@@ -135,16 +135,7 @@ def _valid_artifact(root: Path) -> Path:
             "contact_count": 0 if step == 60 else 24,
             "corrected_particle_count": 0 if step == 60 else 32,
             "contact_observed_so_far": True,
-            "support_pin_count": 20,
-            "shirt_support_pin_count": 2,
-            "shirt_shoulder_support_pin_count": 4,
-            "shirt_hem_support_pin_count": 10,
-            "waistband_support_pin_count": 4,
-            "maximum_support_pin_drift_mm": 0.0,
-            "maximum_shirt_support_pin_drift_mm": 0.0,
-            "maximum_shirt_shoulder_support_pin_drift_mm": 0.0,
-            "maximum_shirt_hem_support_pin_drift_mm": 0.0,
-            "maximum_waistband_support_pin_drift_mm": 0.0,
+            "pin_count": 0,
             "remaining_contact_count": 0,
             "max_penetration_before_mm": 1.0,
             "residual_penetration_mm": 0.0,
@@ -300,7 +291,7 @@ def _valid_artifact(root: Path) -> Path:
     }
     manifest = {
         "schema": "freecad-cloth.layered-outfit",
-        "schema_version": 4,
+        "schema_version": 5,
         "provenance": {
             "commit_sha": "a" * 40,
             "document": "layered-outfit.FCStd",
@@ -321,86 +312,7 @@ def _valid_artifact(root: Path) -> Path:
             "inter_cloth_clearance_mm": 8.0,
             **shared_outfit_scene_fields,
             "particle_distance_mm": 24.0,
-            "support_pins": {
-                "mode": "Explicit",
-                "particle_indices": [0, 1],
-                "count": 2,
-            },
-            "shirt_supports": [
-                {
-                    "panel_id": "shirt-torso-" + side,
-                    "anchor_role": "torso-centerline-stabilizer",
-                    "particle_index": index,
-                    "target_mm": [float(index), 0.0, 150.0],
-                    "position_mm": [float(index), 0.0, 150.0],
-                    "target_deviation_mm": 0.0,
-                    "centerline_x_mm": 0.0,
-                    "centerline_offset_mm": float(index),
-                    "target_height_z_mm": 150.0,
-                    "height_offset_mm": 0.0,
-                    "design_target_mm": [0.0, 0.0, 150.0],
-                    "design_target_deviation_mm": float(index),
-                    "clearance_mm": 25.0,
-                }
-                for index, side in enumerate(("right", "left"))
-            ],
-            "shirt_hem_support_pins": {
-                "mode": "Explicit",
-                "particle_indices": list(range(6, 16)),
-                "count": 10,
-            },
-            "shirt_shoulder_support_pins": {
-                "mode": "Explicit",
-                "particle_indices": list(range(2, 6)),
-                "count": 4,
-            },
-            "shirt_shoulder_supports": [
-                {
-                    "panel_id": panel_id,
-                    "anchor_role": "shoulder-side-stabilizer",
-                    "support_id": panel_id,
-                    "particle_index": particle_index,
-                    "target_mm": [x, y, 135.0],
-                    "position_mm": [x, y, 135.0],
-                    "target_deviation_mm": 0.0,
-                    "clearance_mm": 25.0,
-                }
-                for particle_index, panel_id, x, y in (
-                    (2, "shirt-front-left-shoulder", -80.0, -95.0),
-                    (3, "shirt-front-right-shoulder", 80.0, -95.0),
-                    (4, "shirt-back-left-shoulder", -80.0, 95.0),
-                    (5, "shirt-back-right-shoulder", 80.0, 95.0),
-                )
-            ],
-            "shirt_hem_supports": [
-                {
-                    "panel_id": "shirt-hem-" + side,
-                    "anchor_role": "tucked-hem-stabilizer",
-                    "support_id": "shirt-hem-" + side + "-" + str(ordinal),
-                    "particle_index": particle_index,
-                    "target_mm": [float(particle_index), 0.0, 110.0],
-                    "position_mm": [float(particle_index), 0.0, 110.0],
-                    "target_deviation_mm": 0.0,
-                    "clearance_mm": 20.0,
-                }
-                for side, start in (("front", 6), ("back", 11))
-                for ordinal, particle_index in enumerate(range(start, start + 5))
-            ],
-            "waistband_support_pins": {
-                "mode": "Explicit",
-                "particle_indices": list(range(16, 20)),
-                "count": 4,
-            },
-            "waistband_supports": [
-                {
-                    "panel_id": "waistband-" + side,
-                    "particle_index": index + 16,
-                    "target_mm": [float(index), 0.0, 100.0],
-                    "position_mm": [float(index), 25.0, 100.0],
-                    "clearance_mm": 25.0,
-                }
-                for index, side in enumerate(("front", "right", "back", "left"))
-            ],
+            "pin_constraints": {"mode": "None", "count": 0},
         },
         "scene_map": scene_map,
         "checkpoints": checkpoints,
@@ -411,11 +323,7 @@ def _valid_artifact(root: Path) -> Path:
             "garment_groups_preserved": True,
             "body_clearance_by_group_preserved": True,
             "contact_rebuilt_after_reload": True,
-            "support_pins_preserved": True,
-            "shirt_supports_preserved_after_reload": True,
-            "shirt_shoulder_supports_preserved_after_reload": True,
-            "shirt_hem_supports_preserved_after_reload": True,
-            "waistband_support_pins_preserved": True,
+            "pin_free_configuration_preserved": True,
             "saved_step_count": 60,
             "restored_step_count": 60,
             "post_reload_step_count": 1,
@@ -426,32 +334,6 @@ def _valid_artifact(root: Path) -> Path:
     path = root / "layered-outfit-manifest.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
     return path
-
-
-def test_validator_rejects_missing_shirt_hem_anchors(tmp_path: Path) -> None:
-    """Ten native hem anchors are required independently of torso/shoulder anchors."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["shirt_hem_supports"] = []
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="ten distributed native hem support records"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_missing_shirt_shoulder_anchors(tmp_path: Path) -> None:
-    """All four shoulder-side panel anchors must be explicitly persisted."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["shirt_shoulder_support_pins"]["particle_indices"] = [2, 3]
-    manifest["outfit"]["shirt_shoulder_support_pins"]["count"] = 2
-    manifest["outfit"]["shirt_shoulder_supports"] = manifest["outfit"]["shirt_shoulder_supports"][
-        :2
-    ]
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="four unique particle indices"):
-        validate_manifest(manifest_path)
 
 
 def test_validator_rejects_invalid_armhole_world_geometry(tmp_path: Path) -> None:
@@ -591,28 +473,44 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     )
     source = source_path.read_text(encoding="utf-8")
+    assert '"shirt-shoulder-world-diagnostics="' in source
     panel = source.split("def _make_tunic_piece(", 1)[1].split("\ndef _make_ring(", 1)[0]
     assert "if index == 2:" in panel
     assert "if index == 4:" in panel
     assert "if index == 6:" in panel
-    assert "0.84 * panel_width, armhole_mid_z" in panel
-    assert "0.16 * panel_width, armhole_mid_z" in panel
+    assert "SHIRT_ARMHOLE_EDGE_RATIO = 0.76" in source
+    assert "SHIRT_ARMHOLE_HEIGHT_RATIO = 0.84" in source
+    assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO = 0.82" in source
+    assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO * panel_width" in panel
+    assert "(1.0 - SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO) * panel_width" in panel
     assert "for index in (1, 7)" in panel
     assert 'type(geometry[index]).__name__.lower() != "linesegment"' in panel
     assert "shirt side seams must remain stable native Sketcher lines" in panel
     assert "panel.ViewObject.PointColor" not in source
     assert "0.741 * panel_width" not in panel
     assert "0.259 * panel_width" not in panel
-    assert "armhole_z = 0.80 * garment_height" in panel
+    assert "armhole_z = SHIRT_ARMHOLE_HEIGHT_RATIO * garment_height" in panel
     assert "armhole_z = 0.62 * garment_height" not in panel
-    assert "SHIRT_SUPPORT_TARGET_BELOW_SHOULDER_MM = 30.0" in source
-    assert "shirt_support_target_z = shoulder_z - SHIRT_SUPPORT_TARGET_BELOW_SHOULDER_MM" in source
-    assert "shirt_panel_width = max(420.0, shoulder_width + 40.0)" in source
+    assert "SHIRT_NECKLINE_RATIO = 0.60" in source
+    assert "SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0" in source
+    assert "SHIRT_SHOULDER_EDGE_RATIO = 0.88" in source
+    assert (
+        "shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM" in source
+    )
+    assert 'scene.PinMode = "None"' in source
+    assert "scene.PinSelection = []" in source
+    assert "assert_unpinned(" in source
+    assert (
+        'scene, "initial solver build", log=_log, backend=backend, example="layered outfit"'
+        in source
+    )
+    assert '"pin_constraints": {"mode": str(scene.PinMode), "count": 0}' in source
+    assert "shirt_panel_width = max(" in source
+    assert "(shoulder_width + 40.0) / SHIRT_SHOULDER_EDGE_RATIO" in source
     assert "shirt_hem_width = max(480.0, shirt_panel_width + 10.0)" in source
     assert "CHECKPOINTS = (0, 5, 15, 60)" in source
-    assert "SHIRT_HEM_SUPPORTS_PER_PANEL = 5" in source
-    assert "samples_per_chain=SHIRT_HEM_SUPPORTS_PER_PANEL" in source
-    assert "SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE" in source
+    assert "support_pin" not in source
+    assert "backend.pin(" not in source
     assert 'evaluator = getattr(curve, "valueAt", None)' in source
     assert 'evaluator = getattr(curve, "value", None)' in source
 
@@ -664,114 +562,116 @@ def test_validator_rejects_missing_body_standoff_persistence(tmp_path: Path) -> 
         validate_manifest(manifest_path)
 
 
-def test_validator_rejects_missing_shirt_torso_supports(tmp_path: Path) -> None:
-    """The shaped shirt must retain two bounded front/back torso-centerline stabilizers."""
+def test_public_garment_fixtures_never_create_pin_constraints() -> None:
+    """All public/example garment runs must let cloth move freely under gravity and contact."""
+    root = Path(__file__).resolve().parents[1]
+    fixture_paths = (
+        "tests/freecad_visual_examples.py",
+        "tests/freecad_simulation_turntable.py",
+        "tests/freecad_layered_garment_acceptance.py",
+        "tests/freecad_garment_e2e_smoke.py",
+        "tests/freecad_simulation_quality_acceptance.py",
+        "tests/freecad_realtime_benchmark.py",
+        "tests/freecad_drape_debug.py",
+        "tests/freecad_screenshot_source.py",
+        "tests/freecad_smoke.py",
+    )
+    for relative_path in fixture_paths:
+        source = (root / relative_path).read_text(encoding="utf-8")
+        assert ".pin(" not in source, f"{relative_path} applies a native solver pin"
+        assert 'PinMode = "None"' in source, f"{relative_path} must explicitly set PinMode=None"
+        assert "PinSelection = []" in source, (
+            f"{relative_path} must explicitly clear its particle selection"
+        )
+        assert 'PinMode = "Explicit"' not in source, f"{relative_path} enables explicit pin mode"
+        for line in source.splitlines():
+            if "PinSelection =" in line:
+                selection = line.split("=", 1)[1].strip()
+                assert selection in {"[]", "()", "list()"}, (
+                    f"{relative_path} contains a non-empty fixed-particle selection: {line}"
+                )
+
+
+def test_backend_micro_benchmark_uses_no_fixed_particles() -> None:
+    """The non-GUI two-panel cloth benchmark must also remain a free drape."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "tests/drape_backend_micro.py").read_text(encoding="utf-8")
+    assert "system.pin(" not in source
+    assert "pins=" not in source
+    assert "micro backend must contain zero native pin constraints" in source
+    assert "micro backend acquired a pin during free-drape simulation" in source
+    assert '"pin_count": 0' in source
+
+
+def test_pbd_diagnostic_ladders_never_offer_pinned_rungs() -> None:
+    """The cube/avatar simulation examples must stay pin-free like garment examples."""
+    root = Path(__file__).resolve().parents[1]
+    helper = (root / "tests/support/pbd_contact_helpers.py").read_text(encoding="utf-8")
+    for relative_path, pinned_case in (
+        ("tests/freecad_pbd_cube_ladder.py", "rung-1-cube-pinned"),
+        ("tests/freecad_pbd_avatar_ladder.py", "rung-6-avatar-pinned"),
+    ):
+        source = (root / relative_path).read_text(encoding="utf-8")
+        assert pinned_case not in source
+        assert '"pin_mode": "Automatic"' not in source
+        assert '"pin_mode": "None"' in source
+        assert ".pin(" not in source
+    assert 'scene.PinMode = "None"' in helper
+    assert "native solver contains forbidden fixed particles" in helper
+
+
+def test_validator_rejects_explicit_pin_mode(tmp_path: Path) -> None:
+    """No layered garment fixture may opt into explicit pin constraints."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["support_pins"]["particle_indices"] = []
-    manifest["outfit"]["support_pins"]["count"] = 0
+    manifest["outfit"]["pin_constraints"]["mode"] = "Explicit"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="must use PinMode=None"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_nonzero_pin_inventory(tmp_path: Path) -> None:
+    """A pin-free example must reject any non-zero native pin count."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["outfit"]["pin_constraints"]["count"] = 1
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="zero native pin constraints"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_pin_constraints_at_any_checkpoint(tmp_path: Path) -> None:
+    """Every saved checkpoint must prove that the solver remains unpinned."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["checkpoints"][1]["pin_count"] = 1
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="zero pin constraints"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_legacy_pin_derived_support_fields(tmp_path: Path) -> None:
+    """A legacy support inventory must not be reinterpreted as a pin-free case."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["outfit"]["shirt_supports"] = []
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="two unique particle indices"):
+    with pytest.raises(ValueError, match="pin-derived garment support metadata"):
         validate_manifest(manifest_path)
 
 
-def test_validator_rejects_airborne_shirt_torso_support(tmp_path: Path) -> None:
-    """A torso-centerline stabilizer far from the mannequin must invalidate the artifact."""
+def test_validator_requires_pin_free_save_reload_evidence(tmp_path: Path) -> None:
+    """The native FCStd round trip must preserve its empty pin configuration."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["shirt_supports"][0]["clearance_mm"] = 90.0
+    manifest["persistence"]["pin_free_configuration_preserved"] = False
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="shirt support stand-off is outside"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_shirt_support_detached_from_authored_target(tmp_path: Path) -> None:
-    """The chosen support particle must remain at its persisted PatternIR mesh target."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["shirt_supports"][0]["position_mm"][0] += 20.0
-    manifest["outfit"]["shirt_supports"][0]["target_deviation_mm"] = 20.0
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="persisted PatternIR mesh target"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_shirt_torso_support_outside_centerline_band(tmp_path: Path) -> None:
-    """A torso-centerline stabilizer must stay inside its authored panel support band."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    support = manifest["outfit"]["shirt_supports"][0]
-    support["position_mm"][0] += 100.0
-    support["target_mm"][0] += 100.0
-    support["centerline_offset_mm"] = 100.0
-    support["design_target_deviation_mm"] = 100.0
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="outside the allowed centerline band"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_shirt_torso_support_outside_height_band(tmp_path: Path) -> None:
-    """A torso-centerline stabilizer must stay within its authored hip-relative height band."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    support = manifest["outfit"]["shirt_supports"][0]
-    support["position_mm"][2] += 50.0
-    support["target_mm"][2] += 50.0
-    support["height_offset_mm"] = 50.0
-    support["design_target_deviation_mm"] = 50.0
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="outside the allowed height band"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_missing_waistband_support_pins(tmp_path: Path) -> None:
-    """The waistband must retain four local support pins around the waist."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["waistband_support_pins"]["particle_indices"] = []
-    manifest["outfit"]["waistband_support_pins"]["count"] = 0
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="four unique particle indices"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_airborne_waistband_support(tmp_path: Path) -> None:
-    """A waistband pin far from its anatomical target must invalidate the artifact."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["waistband_supports"][0]["clearance_mm"] = 120.0
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="stand-off is outside the anatomical support range"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_waistband_support_pin_drift(tmp_path: Path) -> None:
-    """Waistband top anchors must remain fixed throughout all native checkpoints."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["checkpoints"][1]["maximum_waistband_support_pin_drift_mm"] = 0.01
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="waistband support pin drift"):
-        validate_manifest(manifest_path)
-
-
-def test_validator_rejects_shirt_support_pin_drift(tmp_path: Path) -> None:
-    """Support anchors must remain fixed throughout all native solver checkpoints."""
-    manifest_path = _valid_artifact(tmp_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["checkpoints"][1]["maximum_shirt_support_pin_drift_mm"] = 0.01
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="shirt support pin drift"):
+    with pytest.raises(ValueError, match="PinMode=None and empty native pin state"):
         validate_manifest(manifest_path)
 
 

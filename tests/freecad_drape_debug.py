@@ -1,10 +1,10 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-"""Fast visual/structural A-B audit for the canonical tunic drape.
+"""Fast visual/structural audit for the canonical unpinned tunic drape.
 
 Runs the production cloth avatar + native Sketcher tunic fixture with the selected
-backend, highlights authored seams and pinned vertices, and writes checkpoint
-screenshots plus topology metrics. This intentionally avoids the heavy turntable
-and full GUI acceptance suite.
+backend, highlights authored seams and writes checkpoint screenshots plus
+topology metrics. No garment particle is fixed; seams, gravity and collision alone
+govern the cloth.
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, cast
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+
+from tests.support.freecad_pin_free import assert_unpinned
 
 if TYPE_CHECKING:
     from PySide2 import QtWidgets
@@ -218,9 +220,7 @@ def _triangle_degeneracy(positions, triangles):
     }
 
 
-def _metrics(
-    backend, stitches, pin_indices, initial_pins, target_vertices, triangles, requested_step
-):
+def _metrics(backend, stitches, target_vertices, triangles, requested_step):
     from freecad_cloth.common.MeshValidation import nearest_target_clearance
 
     positions = backend.positions()
@@ -228,10 +228,6 @@ def _metrics(
     for a, b in stitches:
         pa, pb = positions[int(a)], positions[int(b)]
         seam_gaps.append(math.dist(pa, pb))
-    pin_drifts = []
-    for index, initial in zip(pin_indices, initial_pins, strict=False):
-        current = positions[int(index)]
-        pin_drifts.append(math.dist(current, initial))
     xs = [float(p[0]) for p in positions]
     ys = [float(p[1]) for p in positions]
     zs = [float(p[2]) for p in positions]
@@ -243,7 +239,6 @@ def _metrics(
         "centroid": [sum(xs) / len(xs), sum(ys) / len(ys), sum(zs) / len(zs)],
         "maximum_seam_gap_mm": max(seam_gaps) if seam_gaps else 0.0,
         "seam_gaps_mm": seam_gaps,
-        "maximum_pin_drift_mm": max(pin_drifts) if pin_drifts else 0.0,
         "minimum_vertex_to_target_mm": (
             nearest_target_clearance(positions, target_vertices)
             if positions and target_vertices
@@ -273,6 +268,8 @@ def run():
 
     doc = App.newDocument("ClothDrapeDebug")
     scene = create_quality_simulation_scene(doc)
+    scene.PinMode = "None"
+    scene.PinSelection = []
     avatar = getattr(getattr(scene, "DrapeTarget", None), "SourceObject", None)
     if avatar is None:
         msg = "production avatar missing"
@@ -334,7 +331,7 @@ def run():
 
     # Mirror the wider neckline and landmark-derived shoulder headroom in the lightweight diagnostic.
     front, front_outline = make_piece("DebugTunicFront", front_y, 0.72, 0.03)
-    back, back_outline = make_piece("DebugTunicBack", back_y, 0.72, 0.03)
+    back, _back_outline = make_piece("DebugTunicBack", back_y, 0.72, 0.03)
     for edge_a, edge_b, seam_id in SEAMS:
         from freecad_cloth.pattern.PatternModel import Seam
         from freecad_cloth.pattern.PatternObjects import add_seam
@@ -364,39 +361,11 @@ def run():
     doc.recompute()
 
     front_positions, front_triangles, _ = quality_piece_mesh(front, 0.0, scene.ParticleDistance)
-    back_positions, back_triangles, _ = quality_piece_mesh(back, 0.0, scene.ParticleDistance)
+    _back_positions, back_triangles, _ = quality_piece_mesh(back, 0.0, scene.ParticleDistance)
     triangles = tuple(front_triangles) + tuple(
         (a + len(front_positions), b + len(front_positions), c + len(front_positions))
         for a, b, c in back_triangles
     )
-
-    def pin_indices(piece, outline, positions):
-        x_offset = 0.5 * (float(hem_width) - float(panel_width))
-        targets = (
-            (x_offset + 0.06 * panel_width, 0.94 * garment_height),
-            (x_offset + 0.94 * panel_width, 0.94 * garment_height),
-        )
-        result = []
-        available = list(range(len(positions)))
-        for local_x, local_y in targets:
-            target = piece.Placement.multVec(App.Vector(local_x, local_y, 0.0))
-            index = min(
-                available,
-                key=lambda i: (
-                    (positions[i][0] - target.x) ** 2
-                    + (positions[i][1] - target.y) ** 2
-                    + (positions[i][2] - target.z) ** 2
-                ),
-            )
-            result.append(index)
-            available.remove(index)
-        return tuple(result)
-
-    front_pins = pin_indices(front, front_outline, front_positions)
-    back_pins_local = pin_indices(back, back_outline, back_positions)
-    pins = tuple(front_pins + tuple(len(front_positions) + i for i in back_pins_local))
-    scene.PinSelection = [str(i) for i in pins]
-    doc.recompute()
 
     for source in (doc.getObject("DebugTunicFront"), doc.getObject("DebugTunicBack")):
         if source is not None:
@@ -418,10 +387,9 @@ def run():
     if not stitches:
         msg = "production seam graph produced no stitches"
         raise RuntimeError(msg)
-    backend.pin(pins)
     backend.set_stitches(stitches, compliance=0.0)
+    assert_unpinned(scene, "initial native solver", log=log, backend=backend, example="debug tunic")
     target_vertices = [tuple(v) for v in avatar.Mesh.Points]
-    initial_pins = tuple(backend.positions()[i] for i in pins)
 
     debug_group = doc.addObject("App::DocumentObjectGroup", "DrapeDebug")
     seam_colors = ((1.0, 0.85, 0.0), (1.0, 0.45, 0.0), (0.2, 1.0, 0.2), (0.2, 0.8, 1.0))
@@ -434,10 +402,6 @@ def run():
         ]
         debug_group.addObject(
             _debug_line(doc, f"DebugSeam_{seam_id}", [(p.x, p.y, p.z) for p in world], color)
-        )
-    for index, initial in enumerate(initial_pins):
-        debug_group.addObject(
-            _debug_sphere(doc, "DebugPin_%02d" % index, initial, (1.0, 0.2, 1.0), 13.0)
         )
     for panel_obj in scene.DrapePanels:
         _style_mesh(panel_obj)
@@ -459,9 +423,10 @@ def run():
                 panel.step(target_step - current)
             doc.recompute()
             events()
-            values = _metrics(
-                backend, stitches, pins, initial_pins, target_vertices, triangles, target_step
+            assert_unpinned(
+                scene, "step %d" % target_step, log=log, backend=backend, example="debug tunic"
             )
+            values = _metrics(backend, stitches, target_vertices, triangles, target_step)
             values["backend_requested"] = backend_requested
             metrics.append(values)
             view = Gui.activeDocument().activeView()

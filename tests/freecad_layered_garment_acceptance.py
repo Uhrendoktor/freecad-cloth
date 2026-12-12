@@ -3,7 +3,7 @@
 
 The fixture constructs a shaped two-panel sleeveless shirt shell and a four-panel
 A-line skirt. A four-panel waistband is sewn into the skirt. Native Sketcher
-profiles, semantic seams, independent garment groups, hem/waist supports and
+profiles, semantic seams, independent garment groups, free drape and
 solver particle contacts are checked in one saved FreeCAD document.
 """
 
@@ -30,13 +30,12 @@ if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 
 from support.freecad_bootstrap import prepare_repository_root
+from support.freecad_pin_free import assert_unpinned
 from support.layered_outfit_support import (
     boundary_bounds_mm,
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
     sample_local_torso_depth,
-    select_landmark_supports,
-    select_top_boundary_supports,
 )
 
 ROOT = prepare_repository_root(__file__)
@@ -63,33 +62,25 @@ MINIMUM_SEAMS = 16
 MINIMUM_CONTACTS = 1
 MAXIMUM_RESIDUAL_PENETRATION_MM = 0.5
 MINIMUM_BODY_CLEARANCE_MM = 5.0
-MAXIMUM_WAISTBAND_SUPPORT_STANDOFF_MM = 45.0
-MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM = 45.0
 MAXIMUM_EARLY_SEAM_GAP_MM = 100.0
 MAXIMUM_FINAL_SEAM_GAP_MM = 12.0
-MAXIMUM_SHIRT_SUPPORT_TARGET_DEVIATION_MM = 5.0
-MAXIMUM_SHIRT_SUPPORT_CENTERLINE_OFFSET_MM = 80.0
-MAXIMUM_SHIRT_SUPPORT_HEIGHT_OFFSET_MM = 35.0
+SHIRT_TORSO_REFERENCE_HALF_HEIGHT_MM = 35.0
 MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
-SHIRT_SUPPORT_TARGET_BELOW_SHOULDER_MM = 30.0
-SHIRT_SHOULDER_SUPPORT_BELOW_SHOULDER_MM = 15.0
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_X_OFFSET_MM = 55.0
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_HEIGHT_OFFSET_MM = 45.0
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM = 30.0
+SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0
+SHIRT_SHOULDER_EDGE_RATIO = 0.88
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
-SHIRT_SUPPORT_ANCHOR_ROLE = "torso-centerline-stabilizer"
-SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE = "shoulder-side-stabilizer"
-SHIRT_HEM_SUPPORT_ANCHOR_ROLE = "tucked-hem-stabilizer"
-SHIRT_HEM_SUPPORTS_PER_PANEL = 5
 INTER_GARMENT_CLEARANCE_MM = 8.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
 SKIRT_BODY_CLEARANCE_MM = 6.0
 MINIMUM_WAISTBAND_BODY_STANDOFF_MM = 6.0
 WAISTBAND_HEIGHT_MM = 100.0
-SHIRT_NECKLINE_RATIO = 0.72
+SHIRT_NECKLINE_RATIO = 0.60
 SHIRT_NECKLINE_DROP = 0.03
+SHIRT_ARMHOLE_EDGE_RATIO = 0.76
+SHIRT_ARMHOLE_HEIGHT_RATIO = 0.84
+SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO = 0.82
 SKIRT_HEM_FLARE_MM = 65.0
 
 
@@ -213,7 +204,7 @@ def _make_tunic_piece(
 
     neck_z = (1.0 - neck_drop) * garment_height
     x_offset = 0.5 * (hem_width - panel_width)
-    armhole_z = 0.80 * garment_height
+    armhole_z = SHIRT_ARMHOLE_HEIGHT_RATIO * garment_height
     shoulder_z = 0.94 * garment_height
     scoop_depth = 0.12 * garment_height
     scoop_z = neck_z - scoop_depth
@@ -221,12 +212,12 @@ def _make_tunic_piece(
     points = (
         (0.0, 0.0),
         (hem_width, 0.0),
-        (x_offset + 0.82 * panel_width, armhole_z),
+        (x_offset + SHIRT_ARMHOLE_EDGE_RATIO * panel_width, armhole_z),
         (x_offset + 0.94 * panel_width, shoulder_z),
         (x_offset + neck_ratio * panel_width, neck_z),
         (x_offset + (1.0 - neck_ratio) * panel_width, neck_z),
         (x_offset + 0.06 * panel_width, shoulder_z),
-        (x_offset + 0.18 * panel_width, armhole_z),
+        (x_offset + (1.0 - SHIRT_ARMHOLE_EDGE_RATIO) * panel_width, armhole_z),
     )
     sketch = doc.addObject("Sketcher::SketchObject", name + "Source")
     geometry = []
@@ -235,11 +226,17 @@ def _make_tunic_piece(
         end_vector = App.Vector(end[0], end[1], 0.0)
         midpoint = None
         if index == 2:
-            midpoint = App.Vector(x_offset + 0.84 * panel_width, armhole_mid_z, 0.0)
+            midpoint = App.Vector(
+                x_offset + SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO * panel_width, armhole_mid_z, 0.0
+            )
         elif index == 4:
             midpoint = App.Vector(0.5 * (start[0] + end[0]), scoop_z, 0.0)
         elif index == 6:
-            midpoint = App.Vector(x_offset + 0.16 * panel_width, armhole_mid_z, 0.0)
+            midpoint = App.Vector(
+                x_offset + (1.0 - SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO) * panel_width,
+                armhole_mid_z,
+                0.0,
+            )
         if midpoint is None:
             geometry.append(Part.LineSegment(start_vector, end_vector))
         else:
@@ -1123,20 +1120,20 @@ def run_acceptance() -> None:
         # Its lower front/back planes are derived from the waistband envelope,
         # while the upper planes still follow measured torso depth.
         shirt_bottom_z = waistband_top_z
-        shirt_support_target_z = shoulder_z - SHIRT_SUPPORT_TARGET_BELOW_SHOULDER_MM
-        shirt_support_torso_front_y, shirt_support_torso_back_y, shirt_support_sample_count = (
+        shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM
+        shirt_torso_front_y, shirt_torso_back_y, shirt_torso_sample_count = (
             sample_local_torso_depth(
                 body_surface.vertices,
                 center_x_mm=center_x,
-                center_z_mm=shirt_support_target_z,
+                center_z_mm=shirt_torso_reference_z,
                 half_width_mm=max(80.0, 0.30 * shoulder_width),
-                half_height_mm=MAXIMUM_SHIRT_SUPPORT_HEIGHT_OFFSET_MM,
+                half_height_mm=SHIRT_TORSO_REFERENCE_HALF_HEIGHT_MM,
                 minimum_samples=50,
             )
         )
         shirt_clearance = SHIRT_BODY_CLEARANCE_MM
-        shirt_front_y = shirt_support_torso_front_y - shirt_clearance
-        shirt_back_y = shirt_support_torso_back_y + shirt_clearance
+        shirt_front_y = shirt_torso_front_y - shirt_clearance
+        shirt_back_y = shirt_torso_back_y + shirt_clearance
         shirt_midplane_y = 0.5 * (shirt_front_y + shirt_back_y)
 
         waistband_surface_front_y = center_y - radius_y
@@ -1170,14 +1167,14 @@ def run_acceptance() -> None:
             shirt_hem_front_y,
             shirt_bottom_z,
             shirt_front_y,
-            shirt_support_target_z,
+            shirt_torso_reference_z,
             shirt_bottom_z,
         )
         shirt_back_panel_base_y, shirt_back_depth_slope = panel_depth_profile_placement_y(
             shirt_hem_back_y,
             shirt_bottom_z,
             shirt_back_y,
-            shirt_support_target_z,
+            shirt_torso_reference_z,
             shirt_bottom_z,
         )
         shirt_front_rotation = App.Rotation(
@@ -1197,12 +1194,12 @@ def run_acceptance() -> None:
                     "waistband_bottom_z_mm": waistband_bottom_z,
                     "waistband_top_z_mm": waistband_top_z,
                     "shirt_hem_z_mm": shirt_bottom_z,
-                    "support_z_mm": shirt_support_target_z,
+                    "support_z_mm": shirt_torso_reference_z,
                     "hip_slice_front_y_mm": hip_min_y,
                     "hip_slice_back_y_mm": hip_max_y,
-                    "support_slice_front_y_mm": shirt_support_torso_front_y,
-                    "support_slice_back_y_mm": shirt_support_torso_back_y,
-                    "support_slice_sample_count": shirt_support_sample_count,
+                    "torso_reference_slice_front_y_mm": shirt_torso_front_y,
+                    "torso_reference_slice_back_y_mm": shirt_torso_back_y,
+                    "torso_reference_sample_count": shirt_torso_sample_count,
                     "waistband_surface_front_y_mm": waistband_surface_front_y,
                     "waistband_surface_back_y_mm": waistband_surface_back_y,
                     "shirt_hem_front_y_mm": shirt_hem_front_y,
@@ -1211,8 +1208,8 @@ def run_acceptance() -> None:
                     "back_panel_base_y_mm": shirt_back_panel_base_y,
                     "front_depth_slope_mm_per_mm": shirt_front_depth_slope,
                     "back_depth_slope_mm_per_mm": shirt_back_depth_slope,
-                    "front_support_target_y_mm": shirt_front_y,
-                    "back_support_target_y_mm": shirt_back_y,
+                    "front_torso_reference_y_mm": shirt_front_y,
+                    "back_torso_reference_y_mm": shirt_back_y,
                     "waistband_center_y_mm": center_y,
                     "waistband_radius_y_mm": radius_y,
                     "front_layer_gap_mm": shirt_waistband_front_gap_mm,
@@ -1226,7 +1223,7 @@ def run_acceptance() -> None:
             + json.dumps(
                 {
                     "hip_slice_center_y_mm": hip_center_y,
-                    "shirt_support_midplane_y_mm": shirt_midplane_y,
+                    "shirt_torso_midplane_y_mm": shirt_midplane_y,
                     "shirt_hem_midplane_y_mm": 0.5 * (shirt_hem_front_y + shirt_hem_back_y),
                     "waistband_center_y_mm": center_y,
                     "shirt_hem_z_mm": shirt_bottom_z,
@@ -1300,12 +1297,12 @@ def run_acceptance() -> None:
                     "hip_slice_max_abs_x_point_mm": [float(value) for value in hip_x_extreme],
                     "hip_slice_y_min_point_mm": [float(value) for value in hip_y_minimum],
                     "hip_slice_y_max_point_mm": [float(value) for value in hip_y_maximum],
-                    "shirt_support_z_mm": shirt_support_target_z,
-                    "shirt_support_depth_y_mm": [
-                        shirt_support_torso_front_y,
-                        shirt_support_torso_back_y,
+                    "shirt_torso_reference_z_mm": shirt_torso_reference_z,
+                    "shirt_torso_depth_y_mm": [
+                        shirt_torso_front_y,
+                        shirt_torso_back_y,
                     ],
-                    "shirt_support_depth_sample_count": shirt_support_sample_count,
+                    "shirt_torso_sample_count": shirt_torso_sample_count,
                     "skirt_radii_mm": [radius_x, radius_y],
                     "hip_slice_center_y_mm": hip_center_y,
                     "skirt_center_y_mm": center_y,
@@ -1376,7 +1373,10 @@ def run_acceptance() -> None:
         # Use the same shaped front/back torso patterns as the canonical tunic
         # audit instead of a four-sided rectangular tube. The open neckline and
         # armholes are retained as authored Sketcher arcs and semantic edges.
-        shirt_panel_width = max(420.0, shoulder_width + 40.0)
+        shirt_panel_width = max(
+            420.0,
+            (shoulder_width + 40.0) / SHIRT_SHOULDER_EDGE_RATIO,
+        )
         shirt_hem_width = max(480.0, shirt_panel_width + 10.0)
         shirt_garment_height = (shoulder_z - shirt_bottom_z + 20.0) / 0.94
         if not math.isfinite(shirt_garment_height) or shirt_garment_height <= 0.0:
@@ -1412,7 +1412,45 @@ def run_acceptance() -> None:
             shirt_hem_width,
         )
         shirt = {"front": shirt_front, "back": shirt_back}
+
+        def measure_surface_sample(
+            placement: App.Placement,
+            evaluator: Callable[[float], App.Vector],
+            parameter: float,
+        ) -> tuple[tuple[float, float, float], tuple[float, float, float], float]:
+            """Map one Sketcher curve sample to world space and its nearest mannequin surface.
+
+            Args:
+                placement: Native placement of the shirt pattern panel.
+                evaluator: Native curve evaluator for the selected Sketcher edge.
+                parameter: Curve parameter to evaluate.
+
+            Returns:
+                World point, nearest mannequin point, and their distance in millimetres.
+
+            Raises:
+                AttributeError: If the evaluator cannot map a point into world coordinates.
+                ValueError: If the resulting coordinates are invalid for distance measurement.
+            """
+            local_point = evaluator(parameter)
+            world_point = placement.multVec(local_point)
+            world = (
+                float(world_point.x),
+                float(world_point.y),
+                float(world_point.z),
+            )
+            nearest = min(
+                body_surface.vertices,
+                key=lambda vertex: math.dist(
+                    world,
+                    tuple(float(value) for value in vertex),
+                ),
+            )
+            nearest_point = tuple(float(value) for value in nearest)
+            return world, nearest_point, math.dist(world, nearest_point)
+
         underarm_records = []
+        shoulder_records = []
         for panel_side, piece in sorted(shirt.items()):
             for arm_side, geometry_index, endpoint in (
                 ("right", 2, "FirstParameter"),
@@ -1427,28 +1465,18 @@ def run_acceptance() -> None:
                         evaluator = getattr(curve, "value", None)
                     if not callable(evaluator):
                         raise AttributeError("native armhole curve has no valueAt/value evaluator")
-                    local_point = evaluator(parameter)
-                    world_point = piece.Placement.multVec(local_point)
-                    world = (
-                        float(world_point.x),
-                        float(world_point.y),
-                        float(world_point.z),
+                    world, nearest_point, surface_distance = measure_surface_sample(
+                        piece.Placement,
+                        evaluator,
+                        parameter,
                     )
-                    nearest = min(
-                        body_surface.vertices,
-                        key=lambda vertex: math.dist(
-                            world,
-                            tuple(float(value) for value in vertex),
-                        ),
-                    )
-                    nearest_point = tuple(float(value) for value in nearest)
                     underarm_records.append(
                         {
                             "panel": panel_side,
                             "arm_side": arm_side,
                             "world_mm": world,
                             "nearest_mannequin_point_mm": nearest_point,
-                            "nearest_surface_distance_mm": math.dist(world, nearest_point),
+                            "nearest_surface_distance_mm": surface_distance,
                             "drop_below_shoulder_mm": shoulder_z - world[2],
                         }
                     )
@@ -1460,7 +1488,56 @@ def run_acceptance() -> None:
                             "diagnostic_error": str(exc),
                         }
                     )
+            for edge_index, shoulder_side in ((3, "right"), (5, "left")):
+                try:
+                    curve = piece.Sketch.Geometry[edge_index]
+                    first_parameter = float(
+                        curve.FirstParameter()
+                        if callable(curve.FirstParameter)
+                        else curve.FirstParameter
+                    )
+                    last_parameter = float(
+                        curve.LastParameter()
+                        if callable(curve.LastParameter)
+                        else curve.LastParameter
+                    )
+                    evaluator = getattr(curve, "valueAt", None)
+                    if not callable(evaluator):
+                        evaluator = getattr(curve, "value", None)
+                    if not callable(evaluator):
+                        raise AttributeError("native shoulder curve has no valueAt/value evaluator")
+                    for sample_name, parameter in (
+                        ("first", first_parameter),
+                        ("midpoint", 0.5 * (first_parameter + last_parameter)),
+                        ("last", last_parameter),
+                    ):
+                        world, nearest_point, surface_distance = measure_surface_sample(
+                            piece.Placement,
+                            evaluator,
+                            parameter,
+                        )
+                        shoulder_records.append(
+                            {
+                                "panel": panel_side,
+                                "shoulder_side": shoulder_side,
+                                "edge_index": edge_index,
+                                "sample": sample_name,
+                                "world_mm": world,
+                                "nearest_mannequin_point_mm": nearest_point,
+                                "nearest_surface_distance_mm": surface_distance,
+                            }
+                        )
+                except (AttributeError, IndexError, TypeError, ValueError, RuntimeError) as exc:
+                    shoulder_records.append(
+                        {
+                            "panel": panel_side,
+                            "shoulder_side": shoulder_side,
+                            "edge_index": edge_index,
+                            "diagnostic_error": str(exc),
+                        }
+                    )
         _log("shirt-armhole-world-diagnostics=" + json.dumps(underarm_records, sort_keys=True))
+        _log("shirt-shoulder-world-diagnostics=" + json.dumps(shoulder_records, sort_keys=True))
         if len(underarm_records) != 4 or any(
             "diagnostic_error" in record for record in underarm_records
         ):
@@ -1532,7 +1609,7 @@ def run_acceptance() -> None:
                 shirt_front_y,
                 shirt_back_y,
                 shirt_clearance,
-                shirt_support_sample_count,
+                shirt_torso_sample_count,
             )
         )
         doc.recompute()
@@ -1662,15 +1739,12 @@ def run_acceptance() -> None:
             "skirt-waistband-stitch-pair-counts="
             + json.dumps(skirt_waistband_stitch_pair_counts, sort_keys=True)
         )
-        # Two upper-torso centerline stabilizers suspend the front and back panels
-        # above the waist. Keeping the anchors on actual PatternIR particles lets
-        # the shoulder/side seams settle without allowing the shirt to slide down.
+        # Every garment panel remains free. Authored seams, gravity, mannequin
+        # collision and inter-garment contact are the only drape constraints.
         import numpy as np
 
-        initial_positions = np.asarray(backend.positions(), dtype=np.float64)
         shirt_piece_names = {str(piece.Name) for piece in shirt.values()}
         skirt_piece_names = {str(piece.Name) for piece in skirt.values()}
-        waistband_piece_names = {str(piece.Name): side for side, piece in waistband.items()}
         shirt_particle_indices = tuple(
             sorted(
                 {
@@ -1682,568 +1756,24 @@ def run_acceptance() -> None:
             )
         )
         if not shirt_particle_indices:
-            raise RuntimeError("shirt panels have no solver particles for drape-fit diagnostics")
-        panel_name_by_piece = {
-            str(piece_name): str(panel_name)
-            for panel_name, piece_name in base.panel_piece_names.items()
-        }
-        shirt_support_chains: dict[str, tuple[int, ...]] = {}
-        shirt_support_targets_by_chain: dict[str, tuple[float, float, float]] = {}
-        shirt_support_ideal_targets_by_chain: dict[str, tuple[float, float, float]] = {}
-        shirt_support_centerline_offsets: dict[str, float] = {}
-        shirt_support_height_offsets: dict[str, float] = {}
-        shirt_support_design_target_deviations: dict[str, float] = {}
-        for side in ("front", "back"):
-            panel_name = panel_name_by_piece.get(str(shirt[side].Name))
-            if panel_name is None:
-                raise RuntimeError("shirt %s solver panel identity is missing" % side)
-            panel_particles = tuple(int(index) for index in base.panel_indices.get(panel_name, ()))
-            chain = tuple(
-                index
-                for index in panel_particles
-                if abs(float(initial_positions[index][0]) - float(center_x))
-                <= MAXIMUM_SHIRT_SUPPORT_CENTERLINE_OFFSET_MM
-                and abs(float(initial_positions[index][2]) - shirt_support_target_z)
-                <= MAXIMUM_SHIRT_SUPPORT_HEIGHT_OFFSET_MM
-            )
-            if not chain:
-                raise RuntimeError(
-                    "shirt %s has no PatternIR mesh vertices in the torso-centerline support zone"
-                    % side
-                )
-            support_name = "shirt-%s-torso-centerline" % side
-            shirt_support_chains[support_name] = chain
-            target_y = shirt_front_y if side == "front" else shirt_back_y
-            ideal_target = (
-                float(center_x),
-                float(target_y),
-                float(shirt_support_target_z),
-            )
-            shirt_support_ideal_targets_by_chain[support_name] = ideal_target
-            shirt_support_targets_by_chain[support_name] = ideal_target
-
-        shirt_shoulder_support_chains: dict[str, tuple[int, ...]] = {}
-        shirt_shoulder_support_targets_by_chain: dict[str, tuple[float, float, float]] = {}
-        shirt_shoulder_support_roles_by_chain: dict[str, str] = {}
-        shirt_shoulder_support_target_z = shoulder_z - SHIRT_SHOULDER_SUPPORT_BELOW_SHOULDER_MM
-        for panel_side in ("front", "back"):
-            panel_name = panel_name_by_piece.get(str(shirt[panel_side].Name))
-            if panel_name is None:
-                raise RuntimeError(
-                    "shirt %s shoulder support solver panel identity is missing" % panel_side
-                )
-            panel_particles = tuple(int(index) for index in base.panel_indices.get(panel_name, ()))
-            target_y = shirt_front_y if panel_side == "front" else shirt_back_y
-            for shoulder_side in ("left", "right"):
-                # Front/back armholes are asymmetric after torso shaping. Anchor
-                # laterally to each authored armhole endpoint rather than applying
-                # one shoulder-width fraction to both panel boundaries.
-                target_x = armhole_target_x_by_panel_and_side[(panel_side, shoulder_side)]
-                support_name = "shirt-%s-%s-shoulder" % (panel_side, shoulder_side)
-                shoulder_target_position = (
-                    target_x,
-                    float(target_y),
-                    float(shirt_shoulder_support_target_z),
-                )
-                chain = tuple(
-                    index
-                    for index in panel_particles
-                    if abs(float(initial_positions[index][0]) - target_x)
-                    <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_X_OFFSET_MM
-                    and abs(float(initial_positions[index][2]) - shirt_shoulder_support_target_z)
-                    <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_HEIGHT_OFFSET_MM
-                )
-                if not chain:
-                    raise RuntimeError(
-                        "shirt %s %s shoulder zone has no PatternIR mesh particles"
-                        % (panel_side, shoulder_side)
-                    )
-                shirt_shoulder_support_chains[support_name] = chain
-                shirt_shoulder_support_targets_by_chain[support_name] = shoulder_target_position
-                shirt_shoulder_support_roles_by_chain[support_name] = (
-                    SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE
-                )
-
-        shirt_hem_support_chains: dict[str, tuple[int, ...]] = {}
-        for side in ("front", "back"):
-            panel_name = panel_name_by_piece.get(str(shirt[side].Name))
-            if panel_name is None:
-                raise RuntimeError("shirt %s hem solver panel identity is missing" % side)
-            boundary_chains = base.panel_boundary_edges.get(panel_name, ())
-            if len(boundary_chains) <= SEAM_BOTTOM_EDGE:
-                raise RuntimeError("shirt panel has no semantic hem boundary: " + panel_name)
-            chain = tuple(int(index) for index in boundary_chains[SEAM_BOTTOM_EDGE])
-            if len(chain) < 3:
-                raise RuntimeError("shirt hem boundary has too few solver particles: " + panel_name)
-            shirt_hem_support_chains["shirt-%s-hem" % side] = chain
+            raise RuntimeError("shirt panels have no solver particles for free-drape diagnostics")
         shirt_hem_boundary_indices = tuple(
-            sorted({index for chain in shirt_hem_support_chains.values() for index in chain})
+            sorted(
+                {
+                    int(index)
+                    for panel_name, piece_name in base.panel_piece_names.items()
+                    if piece_name in shirt_piece_names
+                    and len(base.panel_boundary_edges.get(panel_name, ())) > SEAM_BOTTOM_EDGE
+                    for index in base.panel_boundary_edges[panel_name][SEAM_BOTTOM_EDGE]
+                }
+            )
         )
         if len(shirt_hem_boundary_indices) < 6:
             raise RuntimeError("authored shirt hem boundaries have too few unique particles")
+        assert_unpinned(
+            scene, "initial solver build", log=_log, backend=backend, example="layered outfit"
+        )
 
-        waistband_top_chains: dict[str, tuple[int, ...]] = {}
-        waistband_targets_by_chain: dict[str, tuple[float, float, float]] = {}
-        waistband_top_z = waistband_bottom_z + waistband_height
-        target_by_side = {
-            "front": (center_x, center_y - radius_y, waistband_top_z),
-            "right": (center_x + radius_x, center_y, waistband_top_z),
-            "back": (center_x, center_y + radius_y, waistband_top_z),
-            "left": (center_x - radius_x, center_y, waistband_top_z),
-        }
-        for piece_name, side in waistband_piece_names.items():
-            panel_name = panel_name_by_piece.get(piece_name)
-            if panel_name is None:
-                raise RuntimeError("waistband solver panel identity is missing: " + piece_name)
-            boundary_chains = base.panel_boundary_edges.get(panel_name, ())
-            if len(boundary_chains) <= SEAM_TOP_EDGE:
-                raise RuntimeError("waistband panel has no semantic top boundary: " + panel_name)
-            chain = tuple(int(index) for index in boundary_chains[SEAM_TOP_EDGE])
-            if not chain:
-                raise RuntimeError("waistband top boundary has no solver particles: " + panel_name)
-            waistband_top_chains[panel_name] = chain
-            waistband_targets_by_chain[panel_name] = target_by_side[side]
-        if len(waistband_top_chains) != 4:
-            raise RuntimeError("exactly four waistband top boundaries are required")
-
-        from freecad_cloth.simulation.DrapeVisualSanity import points_inside_closed_mesh
-
-        collision_surface = base.collision_surface
-        candidate_indices = tuple(
-            dict.fromkeys(
-                index
-                for chains in (
-                    shirt_support_chains,
-                    shirt_shoulder_support_chains,
-                    shirt_hem_support_chains,
-                    waistband_top_chains,
-                )
-                for chain in chains.values()
-                for index in chain
-            )
-        )
-        candidate_points = tuple(
-            tuple(float(value) for value in initial_positions[index]) for index in candidate_indices
-        )
-        candidate_inside = points_inside_closed_mesh(
-            candidate_points,
-            collision_surface.vertices,
-            collision_surface.triangles,
-            prefer_trimesh=False,
-        )
-        exterior_by_particle = {
-            index: not bool(is_inside)
-            for index, is_inside in zip(candidate_indices, candidate_inside, strict=True)
-        }
-        projector = getattr(backend, "_collision_projector", None)
-        if projector is None:
-            raise RuntimeError(
-                "garment support selection requires the active body collision projector"
-            )
-        clearance_by_particle: dict[int, float] = {}
-        for index in candidate_indices:
-            nearest_point, _normal = projector._nearest_surface_point(initial_positions[index])
-            clearance_by_particle[index] = float(
-                np.linalg.norm(initial_positions[index] - nearest_point)
-            )
-        # Hem supports are fixed solver anchors. They must satisfy the shirt
-        # group's full body standoff, not merely the fixture-wide minimum.
-        hem_clearance_by_particle = {
-            index: (
-                clearance
-                if exterior_by_particle.get(index) is True
-                and SHIRT_BODY_CLEARANCE_MM <= clearance <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM
-                else 0.0
-            )
-            for index, clearance in clearance_by_particle.items()
-        }
-        shoulder_candidate_diagnostics = {}
-        for support_name, chain in shirt_shoulder_support_chains.items():
-            support_target = shirt_shoulder_support_targets_by_chain[support_name]
-            records = [
-                {
-                    "particle_index": int(index),
-                    "position_mm": [float(value) for value in initial_positions[index]],
-                    "exterior": exterior_by_particle.get(index) is True,
-                    "clearance_mm": float(clearance_by_particle[index]),
-                    "target_deviation_mm": math.dist(
-                        tuple(float(value) for value in initial_positions[index]),
-                        support_target,
-                    ),
-                }
-                for index in chain
-            ]
-            records.sort(
-                key=lambda record: (record["target_deviation_mm"], record["particle_index"])
-            )
-            shoulder_candidate_diagnostics[support_name] = {
-                "anchor_role": shirt_shoulder_support_roles_by_chain[support_name],
-                "target_mm": [float(value) for value in support_target],
-                "candidate_particle_count": len(chain),
-                "eligible_count": sum(
-                    record["exterior"]
-                    and SHIRT_BODY_CLEARANCE_MM
-                    <= record["clearance_mm"]
-                    <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM
-                    and record["target_deviation_mm"]
-                    <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM
-                    for record in records
-                ),
-                "nearest_candidates": records[:12],
-            }
-        _log(
-            "shirt-shoulder-full-boundary-candidate-diagnostics="
-            + json.dumps(shoulder_candidate_diagnostics, sort_keys=True)
-        )
-        shirt_shoulder_selected_by_panel = select_landmark_supports(
-            shirt_shoulder_support_chains,
-            shirt_shoulder_support_targets_by_chain,
-            initial_positions,
-            exterior_by_particle,
-            clearance_by_particle,
-            minimum_clearance_mm=SHIRT_BODY_CLEARANCE_MM,
-            maximum_clearance_mm=MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
-        )
-        _log(
-            "shirt-shoulder-selected-support-clearance-diagnostics="
-            + json.dumps(
-                {
-                    support_name: {
-                        "particle_index": int(index),
-                        "position_mm": [float(value) for value in initial_positions[index]],
-                        "target_mm": [
-                            float(value)
-                            for value in shirt_shoulder_support_targets_by_chain[support_name]
-                        ],
-                        "clearance_mm": float(clearance_by_particle[index]),
-                        "exterior": exterior_by_particle.get(index) is True,
-                    }
-                    for support_name, index in sorted(shirt_shoulder_selected_by_panel.items())
-                },
-                sort_keys=True,
-            )
-        )
-        shirt_shoulder_target_deviations = {
-            support_name: math.dist(
-                tuple(float(value) for value in initial_positions[index]),
-                shirt_shoulder_support_targets_by_chain[support_name],
-            )
-            for support_name, index in shirt_shoulder_selected_by_panel.items()
-        }
-        excessive_shoulder_deviation = {
-            support_name: deviation
-            for support_name, deviation in shirt_shoulder_target_deviations.items()
-            if deviation > MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM
-        }
-        if excessive_shoulder_deviation:
-            raise RuntimeError(
-                "semantic shoulder supports exceed %.1f mm target deviation: %s"
-                % (
-                    MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM,
-                    json.dumps(excessive_shoulder_deviation, sort_keys=True),
-                )
-            )
-        _log(
-            "shirt-shoulder-semantic-support-target-deviation-mm="
-            + json.dumps(shirt_shoulder_target_deviations, sort_keys=True)
-        )
-        shirt_hem_selected_by_panel = select_top_boundary_supports(
-            shirt_hem_support_chains,
-            exterior_by_particle,
-            hem_clearance_by_particle,
-            minimum_clearance_mm=SHIRT_BODY_CLEARANCE_MM,
-            samples_per_chain=SHIRT_HEM_SUPPORTS_PER_PANEL,
-        )
-        # Filter CAD-derived panel mesh vertices by the authored torso support
-        # zone and actual mannequin clearance. The selected pin remains on the
-        # Sketcher-backed pattern mesh, not at an invented or airborne location.
-        candidate_chains_by_support: dict[str, tuple[int, ...]] = {}
-        candidate_diagnostics = {}
-        for support_name, chain in shirt_support_chains.items():
-            ideal_target = shirt_support_ideal_targets_by_chain[support_name]
-            candidate_records = []
-            eligible = []
-            for index in chain:
-                position = initial_positions[index]
-                centerline_offset = abs(float(position[0]) - float(center_x))
-                height_offset = abs(float(position[2]) - shirt_support_target_z)
-                clearance = float(clearance_by_particle[index])
-                is_exterior = exterior_by_particle.get(index) is True
-                clearance_ok = (
-                    is_exterior
-                    and MINIMUM_BODY_CLEARANCE_MM <= clearance <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM
-                )
-                if clearance_ok:
-                    eligible.append(index)
-                candidate_records.append(
-                    {
-                        "particle": int(index),
-                        "position_mm": [float(value) for value in position],
-                        "exterior": bool(is_exterior),
-                        "clearance_mm": clearance,
-                        "centerline_offset_mm": centerline_offset,
-                        "height_offset_mm": height_offset,
-                        "design_target_deviation_mm": math.dist(
-                            tuple(float(value) for value in position), ideal_target
-                        ),
-                        "clearance_ok": bool(clearance_ok),
-                        "eligible": bool(clearance_ok),
-                    }
-                )
-            candidate_chains_by_support[support_name] = tuple(eligible)
-            ordered_candidates = sorted(
-                candidate_records,
-                key=lambda record: (
-                    record["design_target_deviation_mm"],
-                    record["particle"],
-                ),
-            )
-            candidate_diagnostics[support_name] = {
-                "ideal_centerline_target_mm": list(ideal_target),
-                "eligible_count": len(eligible),
-                "nearest_panel_mesh_candidates": ordered_candidates[:16],
-                "minimum_clearance_mm": min(
-                    (record["clearance_mm"] for record in candidate_records), default=None
-                ),
-                "maximum_clearance_mm": max(
-                    (record["clearance_mm"] for record in candidate_records), default=None
-                ),
-            }
-        _log(
-            "shirt-torso-support-candidate-diagnostics="
-            + json.dumps(candidate_diagnostics, sort_keys=True)
-        )
-        for support_name, eligible in candidate_chains_by_support.items():
-            if not eligible:
-                raise RuntimeError(
-                    "shirt torso panel %s has no exterior mesh vertex within the "
-                    "5..45 mm mannequin-clearance range in the configured centerline/height zone"
-                    % support_name
-                )
-        shirt_selected_by_panel = select_landmark_supports(
-            candidate_chains_by_support,
-            shirt_support_ideal_targets_by_chain,
-            initial_positions,
-            exterior_by_particle,
-            clearance_by_particle,
-            minimum_clearance_mm=MINIMUM_BODY_CLEARANCE_MM,
-            maximum_clearance_mm=MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
-        )
-        for support_name, index in shirt_selected_by_panel.items():
-            position = tuple(float(value) for value in initial_positions[index])
-            ideal_target = shirt_support_ideal_targets_by_chain[support_name]
-            shirt_support_targets_by_chain[support_name] = position
-            shirt_support_centerline_offsets[support_name] = abs(position[0] - float(center_x))
-            shirt_support_height_offsets[support_name] = abs(position[2] - shirt_support_target_z)
-            shirt_support_design_target_deviations[support_name] = math.dist(
-                position,
-                ideal_target,
-            )
-
-        waistband_selected_by_panel = select_landmark_supports(
-            waistband_top_chains,
-            waistband_targets_by_chain,
-            initial_positions,
-            exterior_by_particle,
-            clearance_by_particle,
-            minimum_clearance_mm=MINIMUM_BODY_CLEARANCE_MM,
-            maximum_clearance_mm=MAXIMUM_WAISTBAND_SUPPORT_STANDOFF_MM,
-        )
-        shirt_support_pin_indices = set(shirt_selected_by_panel.values())
-        shirt_shoulder_support_pin_indices = set(shirt_shoulder_selected_by_panel.values())
-        shirt_hem_support_pin_indices = {
-            int(index) for chain in shirt_hem_selected_by_panel.values() for index in chain
-        }
-        waistband_support_pin_indices = set(waistband_selected_by_panel.values())
-        if len(shirt_support_pin_indices) != 2:
-            raise RuntimeError(
-                "expected two unique shirt torso-centerline stabilizers, got %d"
-                % len(shirt_support_pin_indices)
-            )
-        if len(shirt_shoulder_support_pin_indices) != 4:
-            raise RuntimeError(
-                "expected four front/back shoulder-side shirt supports, got %d"
-                % len(shirt_shoulder_support_pin_indices)
-            )
-        if len(shirt_hem_support_pin_indices) != 2 * SHIRT_HEM_SUPPORTS_PER_PANEL:
-            raise RuntimeError(
-                "expected ten distributed shirt hem supports, got %d"
-                % len(shirt_hem_support_pin_indices)
-            )
-        if len(waistband_support_pin_indices) != 4:
-            raise RuntimeError(
-                "expected four unique anatomical waistband support particles, got %d"
-                % len(waistband_support_pin_indices)
-            )
-        if (
-            shirt_support_pin_indices.intersection(shirt_shoulder_support_pin_indices)
-            or shirt_support_pin_indices.intersection(shirt_hem_support_pin_indices)
-            or shirt_shoulder_support_pin_indices.intersection(shirt_hem_support_pin_indices)
-            or shirt_support_pin_indices.intersection(waistband_support_pin_indices)
-            or shirt_shoulder_support_pin_indices.intersection(waistband_support_pin_indices)
-            or shirt_hem_support_pin_indices.intersection(waistband_support_pin_indices)
-        ):
-            raise RuntimeError(
-                "shirt torso, shoulder, hem and waistband supports cannot reuse native particles"
-            )
-        shirt_all_support_pin_indices = (
-            shirt_support_pin_indices
-            | shirt_shoulder_support_pin_indices
-            | shirt_hem_support_pin_indices
-        )
-        support_pin_indices = shirt_all_support_pin_indices | waistband_support_pin_indices
-        shirt_support_records = [
-            {
-                "panel_id": panel_name,
-                "anchor_role": SHIRT_SUPPORT_ANCHOR_ROLE,
-                "particle_index": int(index),
-                "target_mm": [float(value) for value in shirt_support_targets_by_chain[panel_name]],
-                "position_mm": [float(value) for value in initial_positions[index]],
-                "centerline_x_mm": float(center_x),
-                "centerline_offset_mm": shirt_support_centerline_offsets[panel_name],
-                "target_height_z_mm": float(shirt_support_target_z),
-                "height_offset_mm": shirt_support_height_offsets[panel_name],
-                "design_target_mm": [
-                    float(value) for value in shirt_support_ideal_targets_by_chain[panel_name]
-                ],
-                "design_target_deviation_mm": shirt_support_design_target_deviations[panel_name],
-                "target_deviation_mm": math.dist(
-                    tuple(float(value) for value in initial_positions[index]),
-                    shirt_support_targets_by_chain[panel_name],
-                ),
-                "clearance_mm": float(clearance_by_particle[index]),
-            }
-            for panel_name, index in sorted(shirt_selected_by_panel.items())
-        ]
-        shirt_shoulder_support_records = [
-            {
-                "panel_id": panel_name,
-                "anchor_role": shirt_shoulder_support_roles_by_chain[panel_name],
-                "support_id": panel_name,
-                "particle_index": int(index),
-                "target_mm": [
-                    float(value) for value in shirt_shoulder_support_targets_by_chain[panel_name]
-                ],
-                "position_mm": [float(value) for value in initial_positions[index]],
-                "target_deviation_mm": math.dist(
-                    tuple(float(value) for value in initial_positions[index]),
-                    shirt_shoulder_support_targets_by_chain[panel_name],
-                ),
-                "clearance_mm": float(clearance_by_particle[index]),
-            }
-            for panel_name, index in sorted(shirt_shoulder_selected_by_panel.items())
-        ]
-        shirt_hem_support_records = [
-            {
-                "panel_id": panel_name,
-                "anchor_role": SHIRT_HEM_SUPPORT_ANCHOR_ROLE,
-                "support_id": "%s-%d" % (panel_name, ordinal + 1),
-                "particle_index": int(index),
-                "target_mm": [float(value) for value in initial_positions[index]],
-                "position_mm": [float(value) for value in initial_positions[index]],
-                "target_deviation_mm": 0.0,
-                "clearance_mm": float(clearance_by_particle[index]),
-            }
-            for panel_name, indices in sorted(shirt_hem_selected_by_panel.items())
-            for ordinal, index in enumerate(indices)
-        ]
-        waistband_support_records = [
-            {
-                "panel_id": panel_name,
-                "particle_index": int(index),
-                "target_mm": [float(value) for value in waistband_targets_by_chain[panel_name]],
-                "position_mm": [float(value) for value in initial_positions[index]],
-                "clearance_mm": float(clearance_by_particle[index]),
-            }
-            for panel_name, index in sorted(waistband_selected_by_panel.items())
-        ]
-
-        _log(
-            "shirt-torso-support-selection="
-            + json.dumps(
-                {
-                    panel_name: {
-                        "target_mm": list(shirt_support_targets_by_chain[panel_name]),
-                        "particle": int(index),
-                        "position_mm": [float(value) for value in initial_positions[index]],
-                        "nearest_surface_clearance_mm": clearance_by_particle[index],
-                    }
-                    for panel_name, index in sorted(shirt_selected_by_panel.items())
-                },
-                sort_keys=True,
-            )
-        )
-        _log(
-            "shirt-shoulder-support-selection="
-            + json.dumps(
-                {
-                    panel_name: {
-                        "target_mm": list(shirt_shoulder_support_targets_by_chain[panel_name]),
-                        "particle": int(index),
-                        "position_mm": [float(value) for value in initial_positions[index]],
-                        "nearest_surface_clearance_mm": clearance_by_particle[index],
-                    }
-                    for panel_name, index in sorted(shirt_shoulder_selected_by_panel.items())
-                },
-                sort_keys=True,
-            )
-        )
-        _log(
-            "shirt-hem-support-selection="
-            + json.dumps(
-                {
-                    panel_name: [
-                        {
-                            "particle": int(index),
-                            "position_mm": [float(value) for value in initial_positions[index]],
-                            "clearance_mm": float(clearance_by_particle[index]),
-                        }
-                        for index in indices
-                    ]
-                    for panel_name, indices in sorted(shirt_hem_selected_by_panel.items())
-                },
-                sort_keys=True,
-            )
-        )
-        _log(
-            "waistband-support-selection="
-            + json.dumps(
-                {
-                    panel_name: {
-                        "target_mm": list(waistband_targets_by_chain[panel_name]),
-                        "particle": int(index),
-                        "position_mm": [float(value) for value in initial_positions[index]],
-                        "nearest_surface_clearance_mm": clearance_by_particle[index],
-                    }
-                    for panel_name, index in sorted(waistband_selected_by_panel.items())
-                },
-                sort_keys=True,
-            )
-        )
-        scene.PinMode = "Explicit"
-        scene.PinSelection = [str(index) for index in sorted(support_pin_indices)]
-        doc.recompute()
-        base = scene.Proxy._base_or_restore()
-        backend = base.backend
-        if backend is None:
-            raise RuntimeError(
-                "anatomical garment support-pin rebuild did not initialize the backend"
-            )
-        if set(backend._pin_indices) != support_pin_indices:
-            raise RuntimeError("native PBD did not register all twenty garment supports")
-        shirt_particle_indices = {
-            int(index)
-            for panel_name, piece_name in base.panel_piece_names.items()
-            if piece_name in shirt_piece_names
-            for index in base.panel_indices.get(panel_name, ())
-        }
-        if (
-            set(backend._pin_indices).intersection(shirt_particle_indices)
-            != shirt_all_support_pin_indices
-        ):
-            raise RuntimeError(
-                "the shirt native pin set does not match its torso and hem support anchors"
-            )
         initial_positions = backend.positions()
         initial_panel_positions = np.asarray(initial_positions, dtype=np.float64).copy()
         piece_by_name = {str(piece.Name): piece for piece in pieces}
@@ -2277,101 +1807,6 @@ def run_acceptance() -> None:
             )
         if len(panel_motion_specs) != MINIMUM_PIECES:
             raise RuntimeError("per-panel motion audit must resolve all ten garment panels")
-        support_pin_positions = {
-            index: tuple(float(value) for value in initial_positions[index])
-            for index in support_pin_indices
-        }
-        shirt_support_pin_positions = {
-            index: support_pin_positions[index] for index in shirt_support_pin_indices
-        }
-        shirt_shoulder_support_pin_positions = {
-            index: support_pin_positions[index] for index in shirt_shoulder_support_pin_indices
-        }
-        shirt_hem_support_pin_positions = {
-            index: support_pin_positions[index] for index in shirt_hem_support_pin_indices
-        }
-        waistband_support_pin_positions = {
-            index: support_pin_positions[index] for index in waistband_support_pin_indices
-        }
-        shirt_support_target_deviations = {
-            panel_name: math.dist(
-                tuple(float(value) for value in initial_positions[index]),
-                shirt_support_targets_by_chain[panel_name],
-            )
-            for panel_name, index in shirt_selected_by_panel.items()
-        }
-        maximum_shirt_support_target_deviation_mm = max(
-            shirt_support_target_deviations.values(),
-            default=0.0,
-        )
-        _log(
-            "shirt-torso-support-target-deviation="
-            + json.dumps(
-                shirt_support_target_deviations,
-                sort_keys=True,
-            )
-        )
-        if maximum_shirt_support_target_deviation_mm > MAXIMUM_SHIRT_SUPPORT_TARGET_DEVIATION_MM:
-            raise RuntimeError(
-                "shirt torso-centerline stabilizer deviates %.3f mm from its authored target "
-                "(limit %.3f mm)"
-                % (
-                    maximum_shirt_support_target_deviation_mm,
-                    MAXIMUM_SHIRT_SUPPORT_TARGET_DEVIATION_MM,
-                )
-            )
-        waistband_top_z_values = [
-            waistband_support_pin_positions[index][2] for index in waistband_support_pin_indices
-        ]
-        if max(waistband_top_z_values) - min(waistband_top_z_values) > 1e-5:
-            raise RuntimeError("waistband support pins do not lie on one authored top boundary")
-        if max(abs(value - waistband_top_z) for value in waistband_top_z_values) > 1e-3:
-            raise RuntimeError("waistband support pins are not at the authored waist height")
-        _log(
-            "shirt-torso-support-pins="
-            + json.dumps(
-                {
-                    "mode": str(scene.PinMode),
-                    "count": len(shirt_support_pin_indices),
-                    "particle_indices": sorted(shirt_support_pin_indices),
-                    "positions_mm": {
-                        str(index): list(shirt_support_pin_positions[index])
-                        for index in sorted(shirt_support_pin_indices)
-                    },
-                },
-                sort_keys=True,
-            )
-        )
-        _log(
-            "shirt-shoulder-support-pins="
-            + json.dumps(
-                {
-                    "mode": str(scene.PinMode),
-                    "count": len(shirt_shoulder_support_pin_indices),
-                    "particle_indices": sorted(shirt_shoulder_support_pin_indices),
-                    "positions_mm": {
-                        str(index): list(shirt_shoulder_support_pin_positions[index])
-                        for index in sorted(shirt_shoulder_support_pin_indices)
-                    },
-                },
-                sort_keys=True,
-            )
-        )
-        _log(
-            "waistband-support-pins="
-            + json.dumps(
-                {
-                    "mode": str(scene.PinMode),
-                    "count": len(waistband_support_pin_indices),
-                    "particle_indices": sorted(waistband_support_pin_indices),
-                    "positions_mm": {
-                        str(index): list(waistband_support_pin_positions[index])
-                        for index in sorted(waistband_support_pin_indices)
-                    },
-                },
-                sort_keys=True,
-            )
-        )
         _log(
             "seam-stitch-index-map="
             + json.dumps(
@@ -2549,68 +1984,9 @@ def run_acceptance() -> None:
                         "skirt panels did not move under the PBD simulation: "
                         + repr(stationary_skirt_panels)
                     )
-            maximum_support_pin_drift_mm = max(
-                (
-                    math.dist(support_pin_positions[index], current_positions[index])
-                    for index in support_pin_indices
-                ),
-                default=0.0,
+            assert_unpinned(
+                scene, "step %d" % step, log=_log, backend=backend, example="layered outfit"
             )
-            maximum_shirt_support_pin_drift_mm = max(
-                (
-                    math.dist(shirt_support_pin_positions[index], current_positions[index])
-                    for index in shirt_support_pin_indices
-                ),
-                default=0.0,
-            )
-            maximum_shirt_shoulder_support_pin_drift_mm = max(
-                (
-                    math.dist(
-                        shirt_shoulder_support_pin_positions[index],
-                        current_positions[index],
-                    )
-                    for index in shirt_shoulder_support_pin_indices
-                ),
-                default=0.0,
-            )
-            maximum_shirt_hem_support_pin_drift_mm = max(
-                (
-                    math.dist(
-                        shirt_hem_support_pin_positions[index],
-                        current_positions[index],
-                    )
-                    for index in shirt_hem_support_pin_indices
-                ),
-                default=0.0,
-            )
-            maximum_waistband_support_pin_drift_mm = max(
-                (
-                    math.dist(waistband_support_pin_positions[index], current_positions[index])
-                    for index in waistband_support_pin_indices
-                ),
-                default=0.0,
-            )
-            _log(
-                "garment-support-pin-drift-step=%d total_count=%d shirt_count=%d "
-                "shirt_hem_count=%d waistband_count=%d maximum_mm=%.9f "
-                "shirt_maximum_mm=%.9f shirt_hem_maximum_mm=%.9f waistband_maximum_mm=%.9f"
-                % (
-                    step,
-                    len(support_pin_indices),
-                    len(shirt_support_pin_indices),
-                    len(shirt_hem_support_pin_indices),
-                    len(waistband_support_pin_indices),
-                    maximum_support_pin_drift_mm,
-                    maximum_shirt_support_pin_drift_mm,
-                    maximum_shirt_hem_support_pin_drift_mm,
-                    maximum_waistband_support_pin_drift_mm,
-                )
-            )
-            if maximum_support_pin_drift_mm > 1e-6:
-                raise RuntimeError(
-                    "garment support pin drift %.9f mm exceeds 0.000001 mm at step %d"
-                    % (maximum_support_pin_drift_mm, step)
-                )
             contact_count = int(scene.InterClothContactCount)
             corrected_particle_count = int(scene.InterClothCorrectedParticleCount)
             contact_observed_so_far = contact_observed_so_far or (
@@ -2713,18 +2089,7 @@ def run_acceptance() -> None:
                 "contact_count": contact_count,
                 "corrected_particle_count": corrected_particle_count,
                 "contact_observed_so_far": contact_observed_so_far,
-                "support_pin_count": len(support_pin_indices),
-                "shirt_support_pin_count": len(shirt_support_pin_indices),
-                "shirt_shoulder_support_pin_count": len(shirt_shoulder_support_pin_indices),
-                "shirt_hem_support_pin_count": len(shirt_hem_support_pin_indices),
-                "waistband_support_pin_count": len(waistband_support_pin_indices),
-                "maximum_support_pin_drift_mm": maximum_support_pin_drift_mm,
-                "maximum_shirt_support_pin_drift_mm": maximum_shirt_support_pin_drift_mm,
-                "maximum_shirt_shoulder_support_pin_drift_mm": (
-                    maximum_shirt_shoulder_support_pin_drift_mm
-                ),
-                "maximum_shirt_hem_support_pin_drift_mm": maximum_shirt_hem_support_pin_drift_mm,
-                "maximum_waistband_support_pin_drift_mm": maximum_waistband_support_pin_drift_mm,
+                "pin_count": 0,
                 "remaining_contact_count": int(scene.InterClothRemainingContactCount),
                 "max_penetration_before_mm": float(scene.InterClothMaxPenetration),
                 "residual_penetration_mm": float(scene.InterClothResidualPenetration),
@@ -2902,91 +2267,8 @@ def run_acceptance() -> None:
             "save-reload-backend-lookup-finish ready=%s elapsed_ms=%.1f"
             % (reloaded_backend is not None, 1000.0 * (time.perf_counter() - lifecycle_started))
         )
-        reloaded_selection = tuple(
-            sorted(int(value) for value in getattr(scene, "PinSelection", ()))
-        )
-        if str(scene.PinMode) != "Explicit":
-            raise RuntimeError("explicit waistband support-pin mode did not survive save/reload")
-        if reloaded_selection != tuple(sorted(support_pin_indices)):
-            raise RuntimeError("waistband support-pin selections changed after save/reload")
-        if reloaded_backend is None or set(reloaded_backend._pin_indices) != support_pin_indices:
-            raise RuntimeError("native waistband support pins were not rebuilt after save/reload")
-        reloaded_shirt_particle_indices = {
-            int(index)
-            for panel_name, piece_name in reloaded_base.panel_piece_names.items()
-            if piece_name in shirt_piece_names
-            for index in reloaded_base.panel_indices.get(panel_name, ())
-        }
-        if (
-            set(reloaded_backend._pin_indices).intersection(reloaded_shirt_particle_indices)
-            != shirt_all_support_pin_indices
-        ):
-            raise RuntimeError(
-                "shirt torso, shoulder and hem support anchors were not preserved after save/reload"
-            )
-        reloaded_positions = reloaded_backend.positions()
-        reloaded_pin_drift = max(
-            (
-                math.dist(support_pin_positions[index], reloaded_positions[index])
-                for index in support_pin_indices
-            ),
-            default=0.0,
-        )
-        reloaded_shirt_pin_drift = max(
-            (
-                math.dist(shirt_support_pin_positions[index], reloaded_positions[index])
-                for index in shirt_support_pin_indices
-            ),
-            default=0.0,
-        )
-        reloaded_shirt_shoulder_pin_drift = max(
-            (
-                math.dist(
-                    shirt_shoulder_support_pin_positions[index],
-                    reloaded_positions[index],
-                )
-                for index in shirt_shoulder_support_pin_indices
-            ),
-            default=0.0,
-        )
-        reloaded_shirt_hem_pin_drift = max(
-            (
-                math.dist(
-                    shirt_hem_support_pin_positions[index],
-                    reloaded_positions[index],
-                )
-                for index in shirt_hem_support_pin_indices
-            ),
-            default=0.0,
-        )
-        reloaded_waistband_pin_drift = max(
-            (
-                math.dist(waistband_support_pin_positions[index], reloaded_positions[index])
-                for index in waistband_support_pin_indices
-            ),
-            default=0.0,
-        )
-        if reloaded_pin_drift > 1e-6:
-            raise RuntimeError(
-                "garment support pins moved %.9f mm after save/reload" % reloaded_pin_drift
-            )
-        _log(
-            "shirt-support-pins-save-reload=passed count=%d maximum_drift_mm=%.9f"
-            % (len(shirt_support_pin_indices), reloaded_shirt_pin_drift)
-        )
-        if reloaded_shirt_shoulder_pin_drift > 1e-6:
-            raise RuntimeError("shirt shoulder support pins moved after save/reload")
-        _log(
-            "shirt-shoulder-support-pins-save-reload=passed count=%d maximum_drift_mm=%.9f"
-            % (len(shirt_shoulder_support_pin_indices), reloaded_shirt_shoulder_pin_drift)
-        )
-        _log(
-            "shirt-hem-support-pins-save-reload=passed count=%d maximum_drift_mm=%.9f"
-            % (len(shirt_hem_support_pin_indices), reloaded_shirt_hem_pin_drift)
-        )
-        _log(
-            "waistband-support-pins-save-reload=passed count=%d maximum_drift_mm=%.9f"
-            % (len(waistband_support_pin_indices), reloaded_waistband_pin_drift)
+        assert_unpinned(
+            scene, "save/reload", log=_log, backend=reloaded_backend, example="layered outfit"
         )
         _log(
             "save-reload=passed pieces=%d groups=%d contacts=%d"
@@ -3003,7 +2285,7 @@ def run_acceptance() -> None:
         _log("manifest-build-start")
         manifest = {
             "schema": "freecad-cloth.layered-outfit",
-            "schema_version": 4,
+            "schema_version": 5,
             "provenance": {
                 "commit_sha": os.environ.get("CLOTH_HEAD_SHA", ""),
                 "document": save_path.name,
@@ -3041,31 +2323,8 @@ def run_acceptance() -> None:
                     shirt_waistband_back_gap_mm,
                 ),
                 "particle_distance_mm": float(scene.ParticleDistance),
-                "support_pins": {
-                    "mode": str(scene.PinMode),
-                    "particle_indices": sorted(shirt_support_pin_indices),
-                    "count": len(shirt_support_pin_indices),
-                },
+                "pin_constraints": {"mode": str(scene.PinMode), "count": 0},
                 "shirt_armhole_endpoints": underarm_records,
-                "shirt_supports": shirt_support_records,
-                "shirt_shoulder_support_pins": {
-                    "mode": str(scene.PinMode),
-                    "particle_indices": sorted(shirt_shoulder_support_pin_indices),
-                    "count": len(shirt_shoulder_support_pin_indices),
-                },
-                "shirt_shoulder_supports": shirt_shoulder_support_records,
-                "shirt_hem_support_pins": {
-                    "mode": str(scene.PinMode),
-                    "particle_indices": sorted(shirt_hem_support_pin_indices),
-                    "count": len(shirt_hem_support_pin_indices),
-                },
-                "shirt_hem_supports": shirt_hem_support_records,
-                "waistband_support_pins": {
-                    "mode": str(scene.PinMode),
-                    "particle_indices": sorted(waistband_support_pin_indices),
-                    "count": len(waistband_support_pin_indices),
-                },
-                "waistband_supports": waistband_support_records,
             },
             "scene_map": {
                 "coordinate_system": {
@@ -3119,11 +2378,7 @@ def run_acceptance() -> None:
                 "garment_groups_preserved": True,
                 "body_clearance_by_group_preserved": True,
                 "contact_rebuilt_after_reload": True,
-                "support_pins_preserved": True,
-                "shirt_supports_preserved_after_reload": True,
-                "shirt_shoulder_supports_preserved_after_reload": True,
-                "shirt_hem_supports_preserved_after_reload": True,
-                "waistband_support_pins_preserved": True,
+                "pin_free_configuration_preserved": True,
                 "saved_step_count": saved_step_count,
                 "restored_step_count": restored_step_count,
                 "post_reload_step_count": int(scene.Steps),

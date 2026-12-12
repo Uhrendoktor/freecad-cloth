@@ -27,7 +27,7 @@ MIN_WARMUP_FRAMES = 30
 MANNEQUIN_MOTION_FRAME_COUNT = 10
 BLANKET_CHECKPOINT_COUNT = 5
 BLANKET_MOTION_FRAME_COUNT = 16
-DIAGNOSTIC_CASE_COUNT = 5
+DIAGNOSTIC_CASE_COUNT = 4
 MIN_SDF_RESOLUTION = 16
 MAX_SDF_RESOLUTION = 256
 SDF_PADDING_MM = 200.0
@@ -119,8 +119,8 @@ def _validate_simulation_manifest(
 def validate_simulation() -> None:
     """Validate the canonical simulation collision manifests."""
     specs = (
-        ("cube", ROOT / "cube-ladder-manifest.json", 5, 3.0, "simulation-collision-ladder"),
-        ("avatar", ROOT / "avatar-ladder-manifest.json", 5, 8.0, "simulation-avatar-ladder"),
+        ("cube", ROOT / "cube-ladder-manifest.json", 4, 3.0, "simulation-collision-ladder"),
+        ("avatar", ROOT / "avatar-ladder-manifest.json", 4, 8.0, "simulation-avatar-ladder"),
     )
     for name, path, count, max_penetration, purpose in specs:
         _validate_simulation_manifest(name, path, count, max_penetration, purpose)
@@ -523,6 +523,12 @@ def _validate_diagnostic_record(
         raise SystemExit(msg)
     if record.get("solver", {}).get("backend") != "pbd":
         msg = f"diagnostic {name}: wrong backend"
+        raise SystemExit(msg)
+    if record.get("case", {}).get("pin_mode") != "None":
+        msg = f"diagnostic {name}: example uses a pin mode"
+        raise SystemExit(msg)
+    if record.get("solver", {}).get("pin_count") != 0:
+        msg = f"diagnostic {name}: nonzero native pin inventory"
         raise SystemExit(msg)
     if record.get("solver", {}).get("substeps") != 1:
         msg = f"diagnostic {name}: wrong substeps"

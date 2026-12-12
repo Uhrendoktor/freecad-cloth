@@ -813,12 +813,12 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             f"effective_tolerance_mm={effective_tolerance_mm:.2f} "
             f"resolution={list(self._collision_sdf_resolution)}"
         )
-        # The position-level projection pass is required for high-detail avatar
-        # meshes where native PBD contact resolution leaves residual penetration.
-        # Simple blockers (for example the blanket's 12-triangle cube) already
-        # resolve reliably through native contacts; projecting them can overcorrect
-        # deeply intersecting points and create long mesh spikes.
-        if self._collision_projector is None and len(collision_surface.triangles) >= 1000:
+        # Supplement native contacts with a positional pass for every closed
+        # collision surface. Coarse, unpinned fabric can cross low-poly blockers
+        # between discrete native contacts; the projector keeps it on the exterior
+        # clearance shell. Open/non-manifold targets are rejected by the projector
+        # and continue to use native collision only.
+        if self._collision_projector is None and len(collision_surface.triangles) >= 4:
             try:
                 from freecad_cloth.simulation.MeshCollisionProjector import MeshCollisionProjector
 
@@ -1491,16 +1491,6 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         # Python binding does not expose the vector-parameter setter, so retain
         # the library default and apply only the difference as a velocity kick.
         default_gravity = np.asarray((0.0, -9.81, 0.0), dtype=np.float64)
-        gravity_delta_velocity = (gravity_pbd - default_gravity) * float(dt)
-        if np.any(gravity_delta_velocity):
-            particles = self._model.getParticles()
-            for index in range(self._particle_count):
-                if particles.getMass(index) == 0.0:
-                    continue
-                velocity = np.asarray(particles.getVelocity(index), dtype=np.float64)
-                particles.setVelocity(index, velocity + gravity_delta_velocity)
-
-        self._pbd.TimeManager.getCurrent().setTimeStepSize(float(dt))
         timestep = self._sim.getTimeStep()
         timestep.setValueUInt(
             self._pbd.TimeStepController.MAX_ITERATIONS,
@@ -1510,28 +1500,61 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             self._pbd.TimeStepController.MAX_ITERATIONS_V,
             int(iterations),
         )
+        collision_triangle_count = (
+            len(self._collision_surface.triangles) if self._collision_surface is not None else 0
+        )
+        # A coarse closed blocker can be thinner than the distance a fast sheet
+        # travels during one native batch. Run those targets one native substep at
+        # a time and project between them; otherwise the sheet can tunnel entirely
+        # through the target before the post-step projection gets a chance to run.
+        collision_projector = getattr(self, "_collision_projector", None)
+        collision_substeps = (
+            self._substeps
+            if collision_projector is not None
+            and collision_triangle_count <= 64
+            and self._substeps > 1
+            else 1
+        )
+        if collision_substeps > 1:
+            timestep.setValueUInt(self._pbd.TimeStepController.NUM_SUB_STEPS, 1)
+        solver_dt = float(dt) / float(collision_substeps)
         diagnostics = os.environ.get("CLOTH_INTER_CLOTH_DIAGNOSTICS") == "1"
         stage_started = time.perf_counter()
         if diagnostics:
             _emit_diagnostic(
-                f"cloth-pbd-native-step-start particles={self._particle_count} dt={float(dt):.6f}"
+                "cloth-pbd-native-step-start "
+                f"particles={self._particle_count} dt={float(dt):.6f} "
+                f"collision_substeps={collision_substeps}"
             )
-        timestep.step(self._model)
+            _emit_diagnostic("cloth-pbd-first-body-projection-start")
+        for substep_index in range(collision_substeps):
+            gravity_delta_velocity = (gravity_pbd - default_gravity) * solver_dt
+            if np.any(gravity_delta_velocity):
+                particles = self._model.getParticles()
+                for index in range(self._particle_count):
+                    if particles.getMass(index) == 0.0:
+                        continue
+                    velocity = np.asarray(particles.getVelocity(index), dtype=np.float64)
+                    particles.setVelocity(index, velocity + gravity_delta_velocity)
+
+            self._pbd.TimeManager.getCurrent().setTimeStepSize(solver_dt)
+            timestep.step(self._model)
+            if collision_substeps > 1:
+                self._project_collision_positions(
+                    stage=f"pre-inter-cloth-substep-{substep_index + 1}"
+                )
+        if collision_substeps == 1:
+            self._project_collision_positions(stage="pre-inter-cloth")
         if diagnostics:
             _emit_diagnostic(
                 f"cloth-pbd-native-step-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
             )
             self._emit_stitch_gap_diagnostic("after-native")
-        self._inter_cloth_metrics_before_body_projection = None
-        stage_started = time.perf_counter()
-        if diagnostics:
-            _emit_diagnostic("cloth-pbd-first-body-projection-start")
-        self._project_collision_positions(stage="pre-inter-cloth")
-        if diagnostics:
             _emit_diagnostic(
                 f"cloth-pbd-first-body-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
             )
             self._emit_stitch_gap_diagnostic("after-first-body")
+        self._inter_cloth_metrics_before_body_projection = None
         stage_started = time.perf_counter()
         self._project_inter_cloth_positions()
         self._inter_cloth_metrics_before_body_projection = self._inter_cloth_metrics

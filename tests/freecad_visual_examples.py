@@ -1,6 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Deterministic basic cloth example: a blanket draped over a cube."""
 
+import json
 import os
 import runpy
 import site
@@ -14,12 +15,12 @@ if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 
 from support.freecad_bootstrap import prepare_repository_root
+from support.freecad_pin_free import assert_unpinned
 
 ROOT = prepare_repository_root(__file__)
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from support.freecad_mesh_geometry import opposite_top_edge_vertices
 
 if TYPE_CHECKING:
     from PySide2 import QtWidgets
@@ -36,6 +37,12 @@ os.environ.setdefault("CLOTH_PBD_COLLISION_MODE", "mesh")
 OUT = Path(os.environ.get("CLOTH_SCREENSHOT_DIR", "docs/images/generated")) / "blanket-example"
 OUT.mkdir(parents=True, exist_ok=True)
 LOG = OUT / "blanket-visual.log"
+BLANKET_DIAGNOSTIC_PALETTE = (
+    (0.14, 0.32, 0.78),
+    (0.16, 0.34, 0.80),
+    (0.13, 0.30, 0.75),
+    (0.15, 0.33, 0.77),
+)
 
 
 def log(message):
@@ -74,6 +81,30 @@ def save_png(view, path, state):
             metrics["distinct_rgb"],
         )
     )
+
+
+def apply_blanket_diagnostic_view(panel: App.DocumentObject) -> None:
+    """Apply temporary mesh styling to a captured blanket evidence frame.
+
+    Args:
+        panel: FreeCAD mesh feature whose per-face diagnostic colors are updated.
+    """
+    face_count = len(panel.Mesh.Facets)
+    if "FaceColors" not in tuple(getattr(panel, "PropertiesList", ())):
+        panel.addProperty(
+            "App::PropertyColorList",
+            "FaceColors",
+            "View",
+            "Temporary per-face colours for blanket evidence captures",
+        )
+    panel.FaceColors = [
+        BLANKET_DIAGNOSTIC_PALETTE[index % len(BLANKET_DIAGNOSTIC_PALETTE)]
+        for index in range(face_count)
+    ]
+    panel.ViewObject.Coloring = True
+    panel.ViewObject.DisplayMode = "Flat Lines"
+    panel.ViewObject.LineColor = (0.02, 0.06, 0.15)
+    panel.ViewObject.LineWidth = 1.4
 
 
 def make_rectangle_sketch(doc, name, width, height):
@@ -176,6 +207,7 @@ def render_motion(
         recompute_started = time.perf_counter()
         scene.Document.recompute()
         recompute_ms = 1000.0 * (time.perf_counter() - recompute_started)
+        assert_unpinned(scene, "motion step %d" % target_step, log=log, example="blanket example")
         recomputes += 1
         solver_steps += delta_steps
         max_recompute_ms = max(max_recompute_ms, recompute_ms)
@@ -207,7 +239,9 @@ def render_motion(
                     frame_drape.lateral_span_ratio,
                 )
             )
-        events()
+        if target_step in motion_indices or target_step in checkpoint_names:
+            apply_blanket_diagnostic_view(panel)
+            events()
         if target_step in motion_indices:
             save_png(
                 view,
@@ -272,7 +306,6 @@ def _load_cloth_modules():
         mesh_shape_sanity, \
         validate_mesh, \
         rectangle, \
-        quality_piece_mesh, \
         create_pattern_piece_from_selected_sketch, \
         create_simulation_scene, \
         set_drape_target_source, \
@@ -292,7 +325,6 @@ def _load_cloth_modules():
         maximum_box_penetration,
         mesh_shape_sanity,
     )
-    from freecad_cloth.simulation.SimulationMeshQuality import quality_piece_mesh
     from freecad_cloth.simulation.SimulationObjects import create_simulation_scene
     from freecad_cloth.simulation.SimulationQualityRuntime import (
         QualitySimulationProxy,
@@ -317,8 +349,9 @@ def main():
         raise RuntimeError(msg)
     doc = App.newDocument("ClothBlanketExample")
     try:
-        blanket_width = 200.0
-        blanket_height = 200.0
+        # Broad free-falling cloth has 70 mm of overhang around the 180 mm cube.
+        blanket_width = 320.0
+        blanket_height = 320.0
         sketch, _outline = make_rectangle_sketch(
             doc, "BlanketSketch", blanket_width, blanket_height
         )
@@ -331,8 +364,39 @@ def main():
         piece.Sketch.Placement = placement
 
         cube = doc.addObject("Part::Feature", "BlanketTargetCube")
-        cube.Label = "Collision Target — Cube"
-        cube.Shape = __import__("Part").makeBox(180.0, 180.0, 60.0, App.Vector(-90.0, -90.0, 0.0))
+        cube.Label = "Collision Target — Rounded Cube"
+        part = __import__("Part")
+        sharp_cube = part.makeBox(180.0, 180.0, 60.0, App.Vector(-90.0, -90.0, 0.0))
+        cube_shape = sharp_cube.makeFillet(10.0, sharp_cube.Edges)
+        if cube_shape.isNull() or not cube_shape.isValid() or not cube_shape.isClosed():
+            raise RuntimeError("rounded blanket collision target is not a valid closed solid")
+        cube_bounds = cube_shape.BoundBox
+        expected_bounds = (-90.0, 90.0, -90.0, 90.0, 0.0, 60.0)
+        actual_bounds = (
+            float(cube_bounds.XMin),
+            float(cube_bounds.XMax),
+            float(cube_bounds.YMin),
+            float(cube_bounds.YMax),
+            float(cube_bounds.ZMin),
+            float(cube_bounds.ZMax),
+        )
+        if any(
+            abs(actual - expected) > 1e-6
+            for actual, expected in zip(actual_bounds, expected_bounds, strict=True)
+        ):
+            raise RuntimeError(
+                "rounded blanket collision target changed the authored bounding extents"
+            )
+        cube.Shape = cube_shape
+        log(
+            "blanket-target-geometry=rounded-cube radius_mm=10.0 filleted_edges=%d "
+            "bounds_mm=%s faces=%d"
+            % (
+                len(sharp_cube.Edges),
+                json.dumps(actual_bounds),
+                len(cube_shape.Faces),
+            )
+        )
         doc.recompute()
 
         import time
@@ -342,6 +406,8 @@ def main():
         ensure_quality_properties(scene)
         scene.Proxy = QualitySimulationProxy()
         scene.ClothPieces = [piece]
+        scene.PinMode = "None"
+        scene.PinSelection = []
         scene.GravityX = 0.0
         scene.GravityY = 0.0
         scene.GravityZ = -9810.0
@@ -355,11 +421,6 @@ def main():
         scene.FabricSpecular = 0.70
         scene.FabricRoughness = 0.20
         scene.FabricTransparency = 12
-
-        mesh_positions, _, boundary = quality_piece_mesh(piece, 0.0, scene.ParticleDistance)
-        top, pin_span = opposite_top_edge_vertices(mesh_positions, boundary, 0.75 * blanket_width)
-        scene.PinSelection = [str(int(index)) for index in top]
-        log(f"blanket-pins=passed opposite-corners span={pin_span:.3f} indices={top}")
 
         collision_started = time.perf_counter()
         set_drape_target_source(scene, cube, thickness=2.0, deflection=1.0)
@@ -392,16 +453,30 @@ def main():
         cube.ViewObject.Visibility = True
         doc.recompute()
         events()
+        assert_unpinned(scene, "initial solver build", log=log, example="blanket example")
 
         view = Gui.activeDocument().activeView()
         view.viewAxonometric()
         view.fitAll()
+        # Expose the triangulated flat cloth surface in the initial setup image.
+        # Motion frames return to Shaded so the material/drape remains easy to read.
+        original_display_mode = str(panel.ViewObject.DisplayMode)
+        original_line_color = panel.ViewObject.LineColor
+        original_line_width = float(panel.ViewObject.LineWidth)
+        original_coloring = bool(getattr(panel.ViewObject, "Coloring", False))
+        had_face_colors = "FaceColors" in tuple(getattr(panel, "PropertiesList", ()))
+        original_face_colors = list(getattr(panel, "FaceColors", ())) if had_face_colors else []
+        apply_blanket_diagnostic_view(panel)
         events()
         save_png(view, OUT / "checkpoint-000.png", "blanket initial state")
+        log(
+            "blanket-initial-view=passed display=Flat Lines mesh-topology=visible "
+            f"facets={len(panel.Mesh.Facets)} diagnostic-colors={len(BLANKET_DIAGNOSTIC_PALETTE)}"
+        )
 
+        backend = scene.Proxy._base_or_restore().backend
         initial_points = tuple(
-            tuple(float(value) for value in point)
-            for point in scene.Proxy._base_or_restore().backend.positions()
+            tuple(float(value) for value in point) for point in backend.positions()
         )
         log(
             "blanket-solver-config particle_distance=%.1f iterations=%d particles=%d backend=%s"
@@ -440,6 +515,7 @@ def main():
         )
         prewarm_min_z = min(float(vertex[2]) for vertex in prewarm_vertices)
         prewarm_clearance = prewarm_min_z - cube_top_z
+        apply_blanket_diagnostic_view(panel)
         events()
         save_png(view, OUT / "motion-000.png", "blanket motion step 0")
         log(
@@ -477,6 +553,17 @@ def main():
             best_drape = progress_drape
             best_drape_clearance = progress_clearance
             best_drape_step = progress_step
+
+        panel.ViewObject.Coloring = original_coloring
+        if had_face_colors:
+            panel.FaceColors = original_face_colors
+        else:
+            panel.removeProperty("FaceColors")
+        panel.ViewObject.DisplayMode = original_display_mode or "Shaded"
+        panel.ViewObject.LineColor = original_line_color
+        panel.ViewObject.LineWidth = original_line_width
+        events()
+        log("blanket-capture-style=restored display=%s" % str(panel.ViewObject.DisplayMode))
 
         final_points = tuple(
             tuple(float(value) for value in point)

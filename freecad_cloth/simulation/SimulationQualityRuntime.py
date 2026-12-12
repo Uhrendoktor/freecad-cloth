@@ -29,6 +29,7 @@ _RUNTIME_BASES = weakref.WeakKeyDictionary()
 class _QualityScene(Protocol):
     """Dynamic FreeCAD feature fields owned by the quality runtime."""
 
+    Proxy: "QualitySimulationProxy"
     QualityPreset: str
     ParticleDistance: float
     SolverIterations: int
@@ -232,6 +233,12 @@ class QualitySimulationProxy:
         """Persist only the schema marker; solver state is rebuilt on document restore."""
         return {"schema": 1}
 
+    def __setstate__(self, _state: dict[str, int]) -> None:
+        """Recreate transient state when FreeCAD unpickles this FeaturePython proxy."""
+        self._preview_mesh_publisher = None
+        self._restore_base()
+        self._needs_restore_recompute = True
+
     @staticmethod
     def _new_base():
         from freecad_cloth.simulation.SimulationObjects import SimulationProxy
@@ -261,14 +268,34 @@ class QualitySimulationProxy:
             for seam_id, stitch_pairs in getattr(base, "seam_stitch_pairs", {}).items()
         }
 
-    def onDocumentRestored(self, obj):
+    def onDocumentRestored(self, obj: _QualityScene | None) -> None:
         """Recreate non-serializable solver state after FreeCAD reloads the proxy.
 
         Args:
-            obj: Persisted simulation-quality feature restored by the FreeCAD document loader."""
+            obj: Restored simulation feature, or None when no owner is supplied.
+        """
         self._preview_mesh_publisher = None
         self._restore_base()
         self.seam_stitch_pairs = {}
+        self._needs_restore_recompute = True
+        if obj is not None:
+            # Reattach both directions so the next recompute rebuilds the native solver.
+            self.Object = obj
+            obj.Proxy = self
+            touch = getattr(obj, "touch", None)
+            if callable(touch):
+                touch()
+
+    def mustExecute(self, obj: _QualityScene) -> int:
+        """Request the recompute needed to rebuild a restored native solver.
+
+        Args:
+            obj: Restored simulation feature whose transient solver must be rebuilt.
+
+        Returns:
+            One when document restoration requires a solver rebuild, otherwise zero.
+        """
+        return int(bool(getattr(self, "_needs_restore_recompute", False)))
 
     def set_preview_mesh_publisher(
         self,
@@ -400,6 +427,7 @@ class QualitySimulationProxy:
         if steps > base.last_steps:
             self._advance(scene, base, steps - base.last_steps)
         self._publish_state(scene, base)
+        self._needs_restore_recompute = False
 
     def advance_preview_frame(self, obj):
         """Advance one interactive frame without triggering a document recompute.

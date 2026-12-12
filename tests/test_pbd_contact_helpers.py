@@ -131,14 +131,14 @@ def test_ladder_scene_helpers_add_only_requested_pieces_and_keep_scene_state_coh
         add_seam=lambda first, second: seams.append((first, second)),
     )
     scene = SimpleNamespace()
-    configure_ladder_scene(scene, pieces, {"pin_mode": "hem"})
+    configure_ladder_scene(scene, pieces, {"pin_mode": "None"})
     assert pieces == [left, right] and seams == [(left, right)], (
         "the shared ladder helper must add a right panel and seam only as requested"
     )
     assert (
         scene.ClothPieces is pieces
         and scene.SeamSelection == []
-        and scene.PinMode == "hem"
+        and scene.PinMode == "None"
         and scene.PinSelection == []
         and scene.StitchSamples == LADDER_STITCH_SAMPLES
         and scene.Steps == 0

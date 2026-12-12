@@ -6,6 +6,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, TypedDict, cast
 
+import pytest
+
 from freecad_cloth.pattern.PatternIR import BoundaryIR, PatternIR, PieceIR, SeamIR
 from freecad_cloth.shared.Collision import CollisionSurface
 from freecad_cloth.shared.SourceSignature import _SignatureValue
@@ -18,6 +20,7 @@ if TYPE_CHECKING:
     from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
         PositionBasedDynamicsBackend,
     )
+    from freecad_cloth.simulation.SimulationObjects import _SimulationDocument
 
 _EXPECTED_SEAM_SAMPLE_COUNT = 3
 _SIMULATION_SIGNATURE_NAME = "_simulation_source_signature"
@@ -69,6 +72,45 @@ def _signature_target() -> SimpleNamespace:
         CollisionDeflection=1.0,
         CollisionThickness=0.0,
     )
+
+
+def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A public scene factory must not create transient automatic boundary pins."""
+
+    class FakeFeature:
+        def __init__(self, name: str) -> None:
+            self.Name = name
+            self.Label = name
+
+        def addProperty(self, _type_name: str, _name: str, _group: str) -> FakeFeature:
+            return self
+
+    class FakeDocument:
+        def __init__(self) -> None:
+            self.objects: list[FakeFeature] = []
+
+        def addObject(self, _object_type: str, name: str) -> FakeFeature:
+            feature = FakeFeature(name)
+            self.objects.append(feature)
+            return feature
+
+        def getObject(self, name: str) -> FakeFeature | None:
+            return next((obj for obj in self.objects if obj.Name == name), None)
+
+    from freecad_cloth.common import GarmentDocument
+
+    monkeypatch.setattr(
+        SimulationObjects,
+        "_mesh_object",
+        lambda _doc, name, _label: FakeFeature(name),
+    )
+    monkeypatch.setattr(GarmentDocument, "link_garment_object", lambda *_args: None)
+
+    fake_document = cast("_SimulationDocument", FakeDocument())
+    scene = SimulationObjects.create_simulation_scene(fake_document, build=False)
+
+    assert scene.PinMode == "None"
+    assert scene.PinSelection == []
 
 
 def test_pin_mode_semantics_preserve_automatic_defaults_and_support_no_pins() -> None:

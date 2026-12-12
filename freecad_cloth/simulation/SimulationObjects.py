@@ -1182,7 +1182,9 @@ def create_simulation_scene(
     scene.addProperty("App::PropertyLinkGlobal", "DrapeTarget", "Selection")
     scene.addProperty("App::PropertyEnumeration", "PinMode", "Quality")
     scene.PinMode = list(PIN_MODE_NAMES)
-    scene.PinMode = "Automatic"
+    # New scenes start as free drapes. Automatic/Explicit remain available for
+    # deliberately configured user-authored simulations and legacy saved scenes.
+    scene.PinMode = "None"
     scene.addProperty("App::PropertyStringList", "PinSelection", "Selection").PinSelection = []
     scene.addProperty("App::PropertyStringList", "SeamSelection", "Selection").SeamSelection = []
     scene.addProperty("App::PropertyStringList", "GarmentGroups", "Simulation").GarmentGroups = []
