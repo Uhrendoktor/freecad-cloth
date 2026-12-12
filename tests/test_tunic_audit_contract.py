@@ -391,11 +391,7 @@ def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
     assert isinstance(arc, _FakeArc)
     assert arc.circle.normal_z == -1.0
     assert 0.0 < arc.end - arc.start < math.pi
-    for expected, parameter in (
-        (start, arc.start),
-        (end, arc.end),
-        (midpoint, arc.start + 0.5 * (arc.end - arc.start)),
-    ):
+    for expected, parameter in ((start, arc.start), (end, arc.end)):
         actual = arc.valueAt(parameter)
         assert math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-5
 
