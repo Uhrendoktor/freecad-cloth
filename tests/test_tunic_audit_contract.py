@@ -3,8 +3,8 @@
 
 from importlib import import_module
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
 from types import ModuleType
+from typing import TYPE_CHECKING, cast
 
 from freecad_cloth.shared.Collision import CollisionSurface
 
@@ -331,7 +331,6 @@ def test_canonical_tunic_has_two_curved_open_armholes() -> None:
 def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
     """Select the valid inward minor arc when the first circle normal yields a major sweep."""
     import math
-    from types import ModuleType
 
     class _FakeVector:
         def __init__(self, x: float, y: float, z: float = 0.0) -> None:
@@ -367,18 +366,20 @@ def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
         def value(self, parameter: float) -> _FakeVector:
             return self.valueAt(parameter)
 
+    def _make_circle(
+        center: _FakeVector,
+        normal: _FakeVector,
+        radius: float,
+    ) -> _FakeCircle:
+        return _FakeCircle(center, normal.z, radius)
+
+    def _make_arc(circle: _FakeCircle, start: float, end: float) -> _FakeArc:
+        return _FakeArc(circle, start, end)
+
     part_api = ModuleType("Part")
     app_api = ModuleType("FreeCAD")
-    setattr(
-        part_api,
-        "Circle",
-        lambda center, normal, radius: _FakeCircle(center, normal.z, radius),
-    )
-    setattr(
-        part_api,
-        "ArcOfCircle",
-        lambda circle, start, end: _FakeArc(circle, start, end),
-    )
+    setattr(part_api, "Circle", _make_circle)
+    setattr(part_api, "ArcOfCircle", _make_arc)
     setattr(app_api, "Vector", _FakeVector)
 
     start = _FakeVector(0.76, 0.0)
@@ -397,8 +398,6 @@ def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
     ):
         actual = arc.valueAt(parameter)
         assert math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-5
-
-
 
 def test_simulation_proxy_serializes_only_rebuildable_metadata() -> None:
     """Verify simulation proxy serializes only rebuildable metadata contract."""
