@@ -395,6 +395,7 @@ def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
         actual = arc.valueAt(parameter)
         assert math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-5
 
+
 def test_simulation_proxy_serializes_only_rebuildable_metadata() -> None:
     """Verify simulation proxy serializes only rebuildable metadata contract."""
     simulation_objects = import_module("freecad_cloth.simulation.SimulationObjects")
