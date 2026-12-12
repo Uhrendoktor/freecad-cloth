@@ -3,7 +3,7 @@
 
 from importlib import import_module
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 from freecad_cloth.shared.Collision import CollisionSurface
@@ -376,11 +376,11 @@ def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
     def _make_arc(circle: _FakeCircle, start: float, end: float) -> _FakeArc:
         return _FakeArc(circle, start, end)
 
-    part_api = ModuleType("Part")
-    app_api = ModuleType("FreeCAD")
-    setattr(part_api, "Circle", _make_circle)
-    setattr(part_api, "ArcOfCircle", _make_arc)
-    setattr(app_api, "Vector", _FakeVector)
+    part_api = cast(
+        "ModuleType",
+        SimpleNamespace(Circle=_make_circle, ArcOfCircle=_make_arc),
+    )
+    app_api = cast("ModuleType", SimpleNamespace(Vector=_FakeVector))
 
     start = _FakeVector(0.76, 0.0)
     end = _FakeVector(0.94, 0.10)
