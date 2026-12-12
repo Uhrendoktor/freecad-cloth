@@ -473,6 +473,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     )
     source = source_path.read_text(encoding="utf-8")
+    assert '"shirt-shoulder-world-diagnostics="' in source
     panel = source.split("def _make_tunic_piece(", 1)[1].split("\ndef _make_ring(", 1)[0]
     assert "if index == 2:" in panel
     assert "if index == 4:" in panel
