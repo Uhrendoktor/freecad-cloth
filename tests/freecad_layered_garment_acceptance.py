@@ -1412,6 +1412,7 @@ def run_acceptance() -> None:
             shirt_hem_width,
         )
         shirt = {"front": shirt_front, "back": shirt_back}
+
         def measure_surface_sample(
             placement: App.Placement,
             evaluator: Callable[[float], App.Vector],
