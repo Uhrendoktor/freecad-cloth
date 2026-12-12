@@ -1405,7 +1405,9 @@ def run_acceptance() -> None:
             (shoulder_width + 40.0) / SHIRT_SHOULDER_EDGE_RATIO,
         )
         shirt_hem_width = max(480.0, shirt_panel_width + 10.0)
-        shirt_garment_height = (shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM) / 0.94
+        shirt_garment_height = (
+            shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM
+        ) / 0.94
         if not math.isfinite(shirt_garment_height) or shirt_garment_height <= 0.0:
             raise RuntimeError("shirt hem leaves no positive height for the upper-torso pattern")
         shirt_front = _make_tunic_piece(
@@ -1627,8 +1629,9 @@ def run_acceptance() -> None:
         ]
         _log(
             "shaped-shirt-pattern panel_width_mm=%.3f hem_width_mm=%.3f "
-            "garment_height_mm=%.3f shoulder_headroom_mm=%.3f front_y_mm=%.3f back_y_mm=%.3f "
-            "clearance_mm=%.3f torso_depth_samples=%d open_armholes=2"
+            "garment_height_mm=%.3f shoulder_headroom_mm=%.3f "
+            "front_y_mm=%.3f back_y_mm=%.3f clearance_mm=%.3f "
+            "torso_depth_samples=%d open_armholes=2"
             % (
                 shirt_panel_width,
                 shirt_hem_width,
