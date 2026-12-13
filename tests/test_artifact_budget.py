@@ -31,8 +31,31 @@ def test_accumulated_size_sums_all_artifacts() -> None:
     )
 
 
-def test_documentation_capture_artifacts_are_reported_outside_validation_budget() -> None:
-    """Keep transient README publication frames separate from validation evidence."""
+def test_main_push_documentation_captures_are_outside_validation_budget() -> None:
+    """Exclude temporary README publication frames only from the main-push budget."""
+    artifacts = [
+        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
+        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
+        {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
+        {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
+        {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
+    ]
+
+    validation = artifacts_in_validation_budget(
+        artifacts,
+        exclude_documentation_publication_artifacts=True,
+    )
+
+    assert [item["name"] for item in validation] == [
+        "avatar-pose-ui",
+        "layered-outfit-acceptance",
+    ]
+    assert accumulated_size(validation) == 6_000_000
+    assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
+
+
+def test_pr_budget_counts_every_artifact_even_documentation_named_uploads() -> None:
+    """Do not let PR prototypes evade the 10 MB cap through documentation artifact names."""
     artifacts = [
         {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
         {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
@@ -46,9 +69,11 @@ def test_documentation_capture_artifacts_are_reported_outside_validation_budget(
     assert [item["name"] for item in validation] == [
         "avatar-pose-ui",
         "layered-outfit-acceptance",
+        "avatar-documentation-assets",
+        "avatar-turntable-documentation-frames",
+        "simulation-turntable-documentation-frames",
     ]
-    assert accumulated_size(validation) == 6_000_000
-    assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
+    assert accumulated_size(validation) > MAX_ARTIFACT_BYTES
 
 
 def test_unrecognized_large_artifacts_remain_in_validation_budget() -> None:
