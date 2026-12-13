@@ -294,6 +294,42 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
             if condition_name == "combined" and not {"image", "scene_map"} <= kinds:
                 errors.append(f"{label}.combined must contain both images and a scene map")
             condition_assets[condition_name] = {_asset_identity(asset) for asset in assets}
+        images_condition = conditions.get("images_only", {})
+        raw_images = images_condition.get("assets", []) if isinstance(images_condition, Mapping) else []
+        image_paths = {
+            str(asset.get("path"))
+            for asset in raw_images
+            if isinstance(asset, Mapping) and asset.get("kind") == "image"
+        }
+        raw_viewpoint_variants = case.get("viewpoint_variants", {})
+        if not isinstance(raw_viewpoint_variants, Mapping):
+            errors.append(f"{label}.viewpoint_variants must be an object")
+        else:
+            for variant_name, raw_variant in raw_viewpoint_variants.items():
+                variant_label = f"{label}.viewpoint_variants.{variant_name}"
+                if not isinstance(variant_name, str) or not variant_name or variant_name == "all_evidence":
+                    errors.append(f"{variant_label} has an invalid or reserved name")
+                variant = _mapping(raw_variant, variant_label, errors)
+                if variant.get("view_family") not in {"oblique", "orthographic", "mixed"}:
+                    errors.append(f"{variant_label}.view_family is invalid")
+                if not isinstance(variant.get("description"), str) or not variant.get("description"):
+                    errors.append(f"{variant_label}.description is required")
+                paths = variant.get("asset_paths")
+                if (
+                    not isinstance(paths, list)
+                    or not paths
+                    or not all(isinstance(path, str) and path for path in paths)
+                ):
+                    errors.append(f"{variant_label}.asset_paths must be a non-empty string array")
+                else:
+                    if len(paths) != len(set(paths)):
+                        errors.append(f"{variant_label}.asset_paths must not contain duplicates")
+                    if not set(paths) <= image_paths:
+                        errors.append(f"{variant_label}.asset_paths must reference frozen image assets")
+                    if variant.get("view_family") in {"oblique", "mixed"} and not any(
+                        "axonometric" in path.lower() for path in paths
+                    ):
+                        errors.append(f"{variant_label} must include an axonometric image")
         if (
             "images_only" in condition_assets
             and "scene_map_only" in condition_assets
@@ -513,12 +549,69 @@ def _ordered_assets(condition: Mapping[str, JsonValue], image_order: str) -> lis
     return assets
 
 
+def _viewpoint_assets(
+    condition: Mapping[str, JsonValue],
+    case: Mapping[str, JsonValue],
+    condition_name: str,
+    viewpoint_variant: str,
+) -> list[JsonValue]:
+    """Select a frozen viewpoint subset while retaining non-image evidence.
+
+    Args:
+        condition: Frozen evidence-condition mapping.
+        case: Matched case containing declared viewpoint variants.
+        condition_name: Evidence condition being prepared.
+        viewpoint_variant: Declared view subset, or all_evidence.
+
+    Returns:
+        A new asset list. Scene-map-only keeps its unchanged map asset.
+
+    Raises:
+        ValueError: If the requested viewpoint variant is not declared or its
+            image assets are absent from this evidence condition.
+    """
+    raw_assets = condition.get("assets")
+    if not isinstance(raw_assets, list):
+        raise ValueError("condition assets must be a list")
+    if viewpoint_variant == "all_evidence":
+        return list(raw_assets)
+    variants = case.get("viewpoint_variants", {})
+    if not isinstance(variants, Mapping) or viewpoint_variant not in variants:
+        raise ValueError(f"unknown viewpoint variant: {viewpoint_variant}")
+    if condition_name == "scene_map_only":
+        return list(raw_assets)
+    variant = variants[viewpoint_variant]
+    if not isinstance(variant, Mapping):
+        raise ValueError(f"invalid viewpoint variant: {viewpoint_variant}")
+    paths = variant.get("asset_paths")
+    if not isinstance(paths, list) or not paths:
+        raise ValueError(f"viewpoint variant has no image paths: {viewpoint_variant}")
+    wanted = set(paths)
+    image_assets = {
+        str(asset.get("path")): asset
+        for asset in raw_assets
+        if isinstance(asset, Mapping) and asset.get("kind") == "image"
+    }
+    if not wanted <= set(image_assets):
+        raise ValueError(
+            f"viewpoint variant assets are unavailable in {condition_name}: {viewpoint_variant}"
+        )
+    selected_images = [image_assets[path] for path in paths]
+    non_image_assets = [
+        asset
+        for asset in raw_assets
+        if not isinstance(asset, Mapping) or asset.get("kind") != "image"
+    ]
+    return [*selected_images, *non_image_assets]
+
+
 def build_condition_payload(
     dataset: Mapping[str, JsonValue],
     case_id: str,
     condition_name: str,
     *,
     image_order: str = "original",
+    viewpoint_variant: str = "all_evidence",
 ) -> JsonObject:
     """Build a fixed-prompt evaluation payload for one evidence condition.
 
@@ -526,12 +619,14 @@ def build_condition_payload(
         dataset: Parsed benchmark dataset.
         case_id: Frozen matched case identifier.
         condition_name: One of the three declared evidence conditions.
+        image_order: Canonical or reversed order of the selected image entries.
+        viewpoint_variant: Declared image subset, or all_evidence for the full set.
 
     Returns:
-        Prompt, schema, provenance and asset references for the requested condition.
+        Prompt, schema, provenance and selected asset references for the condition.
 
     Raises:
-        ValueError: If the condition or matched case is not present.
+        ValueError: If the condition, case or requested viewpoint variant is invalid.
     """
     if condition_name not in CONDITIONS:
         raise ValueError(f"unknown evidence condition: {condition_name}")
@@ -551,8 +646,12 @@ def build_condition_payload(
         "prompt_sha256": dataset["prompt_sha256"],
         "answer_schema_id": dataset["answer_schema"]["id"],
         "answer_schema": dataset["answer_schema"],
-        "assets": _ordered_assets(condition, image_order),
+        "assets": _ordered_assets(
+            {"assets": _viewpoint_assets(condition, case, condition_name, viewpoint_variant)},
+            image_order,
+        ),
         "image_order_variant": image_order,
+        "viewpoint_variant": viewpoint_variant,
         "model_version": case["provenance"]["model_version"],
         "external_inference_performed": False,
     }
