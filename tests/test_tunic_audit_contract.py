@@ -1147,4 +1147,4 @@ def test_tunic_production_validator_requires_neutral_front_and_both_shoulder_reg
     assert "tunic-neutral-front-capture=passed" in production
     assert "shoulder_region_clearance" in production
     assert 'for side in ("left", "right")' in production
-    assert "minimum surface clearance" in production
+    assert "below 4.75 mm or lacks samples" in production
