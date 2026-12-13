@@ -220,6 +220,7 @@ def _valid_artifact(root: Path) -> Path:
     ]
     shared_outfit_scene_fields = {
         "body_clearance_by_group_mm": {"shirt": 14.0, "skirt": 6.0},
+        "mannequin_contact_friction_coefficient": 0.85,
         "shirt_armhole_endpoints": underarm_endpoints,
         "garment_group_colors": {
             "shirt": [0.10, 0.34, 0.78],
@@ -328,6 +329,7 @@ def _valid_artifact(root: Path) -> Path:
             "piece_links_preserved": True,
             "garment_groups_preserved": True,
             "body_clearance_by_group_preserved": True,
+            "mannequin_contact_friction_preserved": True,
             "contact_rebuilt_after_reload": True,
             "pin_free_configuration_preserved": True,
             "saved_step_count": 60,
@@ -441,6 +443,17 @@ def test_validator_rejects_missing_group_only_views(tmp_path: Path) -> None:
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(ValueError, match="expected fifteen"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_mismatched_mannequin_contact_friction(tmp_path: Path) -> None:
+    """The outfit solver and CAD scene map must report the same contact-friction input."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["scene_map"]["mannequin_contact_friction_coefficient"] = 0.55
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="contact friction disagrees"):
         validate_manifest(manifest_path)
 
 
