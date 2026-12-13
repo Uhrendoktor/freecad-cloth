@@ -229,6 +229,21 @@ def _mapping_value(parent: Mapping[str, object], key: str) -> Mapping[str, objec
     return cast(Mapping[str, object], value)
 
 
+def _workflow_step(steps: object, uses: str) -> tuple[int, Mapping[str, object]]:
+    """Resolve exactly one workflow step by its action reference."""
+    if not isinstance(steps, list):
+        raise AssertionError("README publication steps must be a YAML sequence")
+    matches = [
+        (index, step)
+        for index, step in enumerate(steps)
+        if isinstance(step, Mapping) and step.get("uses") == uses
+    ]
+    if len(matches) != 1:
+        raise AssertionError(f"Expected exactly one workflow step using {uses!r}")
+    index, step = matches[0]
+    return index, cast(Mapping[str, object], step)
+
+
 def test_canonical_workflow_pr_validation_contract() -> None:
     """Preserve the dispatch, PR, merge-queue, and publication workflow configuration."""
     root = Path(__file__).resolve().parents[1]
@@ -275,37 +290,29 @@ def test_canonical_workflow_pr_validation_contract() -> None:
         ),
         message="test_canonical_workflow_pr_validation_contract: publication follows all validation",
     )
-    publisher_steps = publisher.get("steps")
-    if not isinstance(publisher_steps, list):
-        raise AssertionError("README publication steps must be a YAML sequence")
-    checkout_indices = [
-        index
-        for index, step in enumerate(publisher_steps)
-        if isinstance(step, Mapping)
-        and step.get("uses")
-        == "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-    ]
-    publish_indices = [
-        index
-        for index, step in enumerate(publisher_steps)
-        if isinstance(step, Mapping)
-        and step.get("uses") == "./.github/actions/publish-visual-evidence"
-    ]
+    checkout_index, checkout_step = _workflow_step(
+        publisher.get("steps"),
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    )
+    publish_index, publish_step = _workflow_step(
+        publisher.get("steps"),
+        "./.github/actions/publish-visual-evidence",
+    )
     require(
-        condition=(len(checkout_indices) == 1 and len(publish_indices) == 1 and checkout_indices[0] < publish_indices[0]),
+        condition=(checkout_index < publish_index),
         message="test_canonical_workflow_pr_validation_contract: checkout precedes local publisher",
     )
-    checkout_step = _mapping_value(publisher_steps[checkout_indices[0]], "with")
+    checkout_with = _mapping_value(checkout_step, "with")
     require(
         condition=(
-            checkout_step.get("ref") == "${{ github.sha }}"
-            and checkout_step.get("persist-credentials") == "false"
+            checkout_with.get("ref") == "${{ github.sha }}"
+            and checkout_with.get("persist-credentials") == "false"
         ),
         message="test_canonical_workflow_pr_validation_contract: publication checkout is pinned and credential-free",
     )
-    publish_step = _mapping_value(publisher_steps[publish_indices[0]], "with")
+    publish_with = _mapping_value(publish_step, "with")
     require(
-        condition=(publish_step.get("artifact-run-id") == "${{ github.run_id }}"),
+        condition=(publish_with.get("artifact-run-id") == "${{ github.run_id }}"),
         message="test_canonical_workflow_pr_validation_contract: publication consumes same-run artifacts",
     )
 
