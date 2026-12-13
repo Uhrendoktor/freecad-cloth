@@ -582,6 +582,104 @@
   ],
   "supplementary_cases": [
     {
+      "case_id": "avatar-ladder-two-piece-large-seam-converged",
+      "family": "large_initial_seam_gap_valid_correspondence",
+      "matched_case": false,
+      "scene_map_status": "partial",
+      "description": "Two-piece avatar collision-ladder rung 10 starts with six supplied seam particle pairs at an 80 mm maximum pre-step span. The fixed PBD run converges the same pairs to a 0.024589 mm maximum seam gap by step 90, while remaining finite with zero reported target penetration. This preserves a large-initial-gap case that looks like a seam failure at setup but is not a wrong/reversed semantic edge.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "ec5497dfd4fd8d8a1f75adc6ced0ffbdd955e9b",
+        "workflow": "Commit validation",
+        "workflow_run_id": 48622429824,
+        "workflow_attempt": 1,
+        "artifact_name": "simulation-collision-ladder",
+        "artifact_id": 16444436786,
+        "artifact_sha256": "bf11cf4c51ee7d1ad2e68d2e7eb6e8e22ffae71ad0ce08a167314f04363b1c5d",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "source_manifest": "avatar-ladder-manifest.json",
+      "source_manifest_sha256": "e1808cce081540b7022419a038c9e9f7ca7703c3d8bc9c68a6f996179ff98d74",
+      "ground_truth": {
+        "case_id": "rung-10-avatar-two-piece-large-seam",
+        "first_failed_stage": "none",
+        "technical_status": "pass",
+        "visual_quality_status": "not_assessed",
+        "verdict": "uncertain",
+        "piece_count": 2,
+        "pin_mode": "None",
+        "seam_mode": "large",
+        "pre_step_seam_pair_count": 6,
+        "pre_step_max_seam_gap_mm": 80,
+        "final_max_seam_gap_mm": 0.024589,
+        "final_target_clearance_mm": 50.33218016351517,
+        "maximum_target_penetration_mm": 0,
+        "connected_components": 2,
+        "finite": true,
+        "contact_mode": "avatar-diagnostic",
+        "note": "This is a valid supplied correspondence that converges, not an intentionally wrong/reversed edge mapping; visual fit is not assessed."
+      },
+      "assets": [
+        {
+          "path": "avatar-ladder-manifest.json",
+          "kind": "report",
+          "sha256": "e1808cce081540b7022419a038c9e9f7ca7703c3d8bc9c68a6f996179ff98d74",
+          "size_bytes": 72080
+        },
+        {
+          "path": "agent-observation.json",
+          "kind": "report",
+          "sha256": "b2868f80f148e4879c3d6dcb25826a14666f73082cebcb1f9826181eea209aaa",
+          "size_bytes": 2168
+        },
+        {
+          "path": "avatar-ladder-run.log",
+          "kind": "log",
+          "sha256": "c4842877795684caf91627e4ca577b27b37d03b6e670936c9e7d6cf623503434",
+          "size_bytes": 77927
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-000.png",
+          "kind": "image",
+          "sha256": "831a68b0a0c0cb89dcbe6f9c901aaab6e215e620e853f98bf2df130491eeac38",
+          "size_bytes": 20821
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-001.png",
+          "kind": "image",
+          "sha256": "388a19fe318683472f937939430636d9ffdcc6b2bd00cb3523ef87bfbf052b27",
+          "size_bytes": 20457
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-005.png",
+          "kind": "image",
+          "sha256": "9170fa31621e9ed0be3a9c14fa520a2d776399d94c0f08ece93a67a35fa15bac",
+          "size_bytes": 20883
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-015.png",
+          "kind": "image",
+          "sha256": "d681b014f889ce3a8221fbf4d3687383590eabe6382f4b38fe94d2baaeed6c4b",
+          "size_bytes": 21089
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-045.png",
+          "kind": "image",
+          "sha256": "7848b8a4c4c46ac765dd78cbb6547a9cb43a002ce341100909dce7e03b5af063",
+          "size_bytes": 21718
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-090.png",
+          "kind": "image",
+          "sha256": "3658d15ac3455b2c2bb80013fb4cf6c413018723dd099293ea5f6b7295a4d4e9",
+          "size_bytes": 21362
+        }
+      ],
+      "exclusion_reason": "Not eligible for the wrong/reversed semantic-seam family because the six supplied particle correspondences are valid and converge to a sub-millimetre final gap. The avatar ladder is not a fully mapped garment-fit scene; it has no independent visual-fit adjudication and remains supplementary."
+    },
+    {
       "case_id": "layered-outfit-shoulder-seam-divergence",
       "family": "seam_divergence_failure",
       "matched_case": false,
