@@ -37,7 +37,7 @@ def test_main_push_artifact_budget_exemption_is_main_push_only(
     ref: str,
     expected: bool,
 ) -> None:
-    """Scope the uncapped artifact-size policy to pushes on main."""
+    """Scope the documentation-render exception to pushes on main."""
     assert is_main_branch_publication_run(event_name, ref) is expected
 
 
