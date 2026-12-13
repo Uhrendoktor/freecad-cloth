@@ -856,7 +856,13 @@ def test_tunic_shoulder_diagnostics_compare_mesh_and_pattern_in_world_space() ->
     assert '"tunic-shoulder-landmark-audit side=%s landmark-mm=%r samples=%d "' in source
     assert '"tunic-authored-shoulder-world piece=%s side=%s "' in source
     assert "world_point = piece.Placement.multVec(App.Vector(local_x, local_z, 0))" in source
-    assert "if TUNIC_PRODUCTION_AUDIT:\n            import math\n\n            from tests.support.layered_outfit_support import (" in source
+    expected_import_block = (
+        "if TUNIC_PRODUCTION_AUDIT:\n"
+        "            import math\n"
+        "\n"
+        "            from tests.support.layered_outfit_support import ("
+    )
+    assert expected_import_block in source
     assert "sample_local_torso_depth(" in source
     assert "panel_depth_profile_placement_y(" in source
     assert "center_z_mm=hem_z" in source
