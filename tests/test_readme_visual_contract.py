@@ -34,7 +34,9 @@ def test_interactive_arrange_gifs_use_a_bounded_palette_for_pr_evidence() -> Non
     assert "write_gif(self.frames, self.path, fps=self.fps, max_colors=max_colors)" in recorder
     pose = (ROOT / "tests" / "freecad_avatar_pose_ui_acceptance.py").read_text(encoding="utf-8")
     assert "recorder.stop(max_colors=32)" in pose
-    shape = (ROOT / "tests" / "freecad_avatar_shape_editor_acceptance.py").read_text(encoding="utf-8")
+    shape = (ROOT / "tests" / "freecad_avatar_shape_editor_acceptance.py").read_text(
+        encoding="utf-8"
+    )
     assert "shape_recorder.stop(max_colors=32)" in shape
     assert "dimension_recorder.stop(max_colors=32)" in shape
 
