@@ -78,6 +78,7 @@ def test_pull_requests_and_merge_queue_share_full_validation() -> None:
     assert "if: ${{ always()" in gate
     assert "[full-validation]" not in entry
 
+
 def test_every_canonical_job_uses_the_configured_github_hosted_runner() -> None:
     """Route canonical jobs through a configured GPU group or CPU-only fallback."""
     source = WORKFLOW.read_text(encoding="utf-8")
@@ -95,6 +96,7 @@ def test_every_canonical_job_uses_the_configured_github_hosted_runner() -> None:
     assert "default: '" in source and '"ubuntu-latest"' in source
     assert "runner_watchdog" not in source
     assert "fallback_source_run" not in source
+
 
 def test_cuda_runner_is_optional_and_freecad_container_keeps_cpu_fallback() -> None:
     """Pass NVIDIA devices only when both the host and container probes succeed."""
@@ -120,6 +122,7 @@ def test_cuda_runner_is_optional_and_freecad_container_keeps_cpu_fallback() -> N
         assert field in profile
     assert '"simulation_backend_device": "cpu"' in preview
 
+
 def test_hosted_runner_readiness_checks_docker_workspace_transfer() -> None:
     """Require checkout and the bidirectional workspace probe before work starts."""
     source = WORKFLOW.read_text(encoding="utf-8")
@@ -127,6 +130,7 @@ def test_hosted_runner_readiness_checks_docker_workspace_transfer() -> None:
     assert "actions/checkout@" in readiness
     assert "persist-credentials: false" in readiness
     assert "python3 tools/ci/check_docker_workspace_transfer.py" in readiness
+
 
 def test_runner_readiness_gates_quality_and_image_work() -> None:
     """Start static checks and the PBD image build only after hosted readiness."""
@@ -139,6 +143,7 @@ def test_runner_readiness_gates_quality_and_image_work() -> None:
     assert "python3 tools/ci/check_docker_workspace_transfer.py" in readiness
     assert "github.event_name == 'merge_group'" in readiness
     assert "commits/${HEAD_SHA}/pulls" in readiness
+
 
 def test_manual_validation_and_publication_use_gpu_group_with_cpu_fallback() -> None:
     """Route PR, merge-queue, manual, and publication work through the hosted runner setting."""
@@ -157,6 +162,7 @@ def test_manual_validation_and_publication_use_gpu_group_with_cpu_fallback() -> 
     assert "merge_group:" in commit
     assert "push:" in publication
     assert "branches: [main]" in publication
+
 
 def test_reusable_dependency_environments_and_docker_images_are_persistent() -> None:
     """Reuse the FreeCAD image, dependency-keyed venv, pip cache, and local Docker images."""
@@ -182,6 +188,7 @@ def test_reusable_dependency_environments_and_docker_images_are_persistent() -> 
     assert "docker image inspect" in image_action
     assert "docker pull" in image_action
 
+
 def test_no_privileged_runner_discovery_or_second_workflow() -> None:
     """Forbid privileged runner discovery and duplicate workflow entry points."""
     workflow_dir = ROOT / ".github" / "workflows"
@@ -200,11 +207,13 @@ def test_no_privileged_runner_discovery_or_second_workflow() -> None:
     assert "github.event_name == 'schedule'" in maintenance
     assert "RUN MAINTENANCE CLEANUP" in maintenance
 
+
 def test_pr_checkout_is_credential_free_and_uses_head_sha() -> None:
     """Keep PR checkout pinned to its head SHA without persisted checkout credentials."""
     source = WORKFLOW.read_text(encoding="utf-8")
     assert "github.event.pull_request.head.sha" in source
     assert "persist-credentials: false" in source
+
 
 def test_jobs_check_out_before_loading_local_composite_actions() -> None:
     """Require an explicit checkout before GitHub resolves repository-local actions."""
@@ -234,6 +243,7 @@ def test_jobs_check_out_before_loading_local_composite_actions() -> None:
                 f"{name} should reuse the job checkout instead of checking out twice."
             )
 
+
 def test_collection_contract_passes_when_every_requested_module_collects() -> None:
     """Accept the collection contract when each requested module is present."""
     result = missing_requested_modules(
@@ -241,6 +251,7 @@ def test_collection_contract_passes_when_every_requested_module_collects() -> No
         ("tests/test_one.py", "tests/test_two.py", "tests/test_two.py"),
     )
     assert result == ()
+
 
 def test_collection_contract_rejects_a_requested_module_with_zero_items() -> None:
     """Reject a requested module when it collects no pytest items."""
@@ -251,6 +262,7 @@ def test_collection_contract_rejects_a_requested_module_with_zero_items() -> Non
             [collected],
             environ={"CLOTH_EXPECTED_TEST_MODULES": os.pathsep.join(map(str, expected))},
         )
+
 
 def test_freecad_container_transfers_checkout_and_returns_evidence() -> None:
     """Transfer checked-out source and generated evidence without host bind mounts."""
