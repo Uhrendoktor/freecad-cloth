@@ -9,7 +9,7 @@ push to `main`, then publishes README/wiki visual evidence from that same run.
 
 The former title-triggered `RUN REBASE: PR #<number>` automation has been removed. It
 attempted to force-push rebased PR branches using the workflow's `GITHUB_TOKEN`. That token
-cannot authorize writes to `.github/workflows/*`; the rebase could complete locally but
+cannot authorize writes to `.github/workflows/*` or push workflow files; the rebase could complete locally but
 the branch update was rejected when the rebased commit contained workflow-file changes.
 A failed maintenance/rebase helper must not be presented as a failed source-validation run.
 
