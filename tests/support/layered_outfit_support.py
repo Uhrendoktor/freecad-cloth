@@ -49,9 +49,7 @@ def envelope_panel_depth_origin_y(
         sample_z, front_y, back_y = (float(value) for value in sample)
         if not all(isfinite(value) for value in (sample_z, front_y, back_y)):
             raise ValueError("panel depth samples must be finite")
-        panel_y = float(origin_y_mm) + float(depth_slope) * (
-            sample_z - float(reference_z_mm)
-        )
+        panel_y = float(origin_y_mm) + float(depth_slope) * (sample_z - float(reference_z_mm))
         if side == "front":
             margins.append(front_y - float(clearance_mm) - panel_y)
         else:

@@ -156,9 +156,7 @@ def test_tunic_fixture_uses_arrangement_points_and_unpinned_neckline() -> None:
     assert "envelope_panel_depth_origin_y(" in source, (
         'Contract failed: "envelope_panel_depth_origin_y(" in source'
     )
-    assert "depth_profile_samples" in source, (
-        'Contract failed: "depth_profile_samples" in source'
-    )
+    assert "depth_profile_samples" in source, 'Contract failed: "depth_profile_samples" in source'
     assert "step0-target-vertex-clearance-mm=" in source, (
         'Contract failed: "step0-target-vertex-clearance-mm=" in ...'
     )

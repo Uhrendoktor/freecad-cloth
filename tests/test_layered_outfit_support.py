@@ -43,8 +43,7 @@ def test_panel_depth_envelope_preserves_clearance_across_intermediate_heights() 
     assert back_origin == pytest.approx(25.0)
     assert back_shift == pytest.approx(10.0)
     assert all(
-        front_y - front_origin >= 5.0
-        and back_origin - back_y >= 5.0
+        front_y - front_origin >= 5.0 and back_origin - back_y >= 5.0
         for _z, front_y, back_y in samples
     )
 
@@ -52,9 +51,7 @@ def test_panel_depth_envelope_preserves_clearance_across_intermediate_heights() 
 def test_panel_depth_envelope_rejects_invalid_samples() -> None:
     """Malformed depth samples must not silently bypass a placement clearance."""
     with pytest.raises(ValueError, match="requires body samples"):
-        envelope_panel_depth_origin_y(
-            0.0, 0.0, 0.0, (), clearance_mm=5.0, side="front"
-        )
+        envelope_panel_depth_origin_y(0.0, 0.0, 0.0, (), clearance_mm=5.0, side="front")
     with pytest.raises(ValueError, match="side must be front or back"):
         envelope_panel_depth_origin_y(
             0.0, 0.0, 0.0, ((0.0, -10.0, 10.0),), clearance_mm=5.0, side="middle"

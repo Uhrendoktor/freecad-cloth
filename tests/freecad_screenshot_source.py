@@ -2991,9 +2991,7 @@ def simulation() -> None:
                 )
                 depth_profile_samples.append((sample_z_mm, sample_front_y, sample_back_y))
                 intermediate_sample_counts.append(sample_count)
-            depth_profile_samples.append(
-                (profile_top_z_mm, shoulder_front_y, shoulder_back_y)
-            )
+            depth_profile_samples.append((profile_top_z_mm, shoulder_front_y, shoulder_back_y))
             front_panel_y, front_depth_slope = panel_depth_profile_placement_y(
                 hem_front_y - clearance,
                 hem_z,
@@ -3645,8 +3643,7 @@ def simulation() -> None:
         nearest_garment_point = min(
             garment_positions,
             key=lambda point: sum(
-                (float(point[axis]) - nearest_target_point[axis]) ** 2
-                for axis in range(3)
+                (float(point[axis]) - nearest_target_point[axis]) ** 2 for axis in range(3)
             ),
         )
         log(
