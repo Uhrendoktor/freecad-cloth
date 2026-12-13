@@ -72,6 +72,7 @@ SHIRT_SHOULDER_HEADROOM_MM = 100.0
 SHIRT_NECKLINE_SCOOP_RATIO = 0.10
 SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 4.0
 SHIRT_SHOULDER_EDGE_RATIO = 0.88
+LAYERED_OUTFIT_FABRIC_FRICTION = 0.85
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
 INTER_GARMENT_CLEARANCE_MM = 8.0
@@ -1708,7 +1709,7 @@ def run_acceptance() -> None:
         scene.GravityX = 0.0
         scene.GravityY = 0.0
         scene.GravityZ = -9810.0
-        scene.FabricFriction = 0.85
+        scene.FabricFriction = LAYERED_OUTFIT_FABRIC_FRICTION
         scene.FabricTransparency = 0
 
         for obj in doc.Objects:
@@ -2204,6 +2205,7 @@ def run_acceptance() -> None:
         saved_piece_ids = tuple(str(piece.PieceId) for piece in scene.ClothPieces)
         saved_groups = tuple(str(value) for value in scene.GarmentGroups)
         saved_body_clearances = tuple(str(value) for value in scene.GarmentBodyClearanceByGroup)
+        saved_fabric_friction = float(scene.FabricFriction)
         saved_body_clearance_by_group = {
             group_id.strip(): float(clearance_text.strip())
             for group_id, separator, clearance_text in (
@@ -2286,6 +2288,9 @@ def run_acceptance() -> None:
         if abs(float(scene.InterClothClearance) - INTER_GARMENT_CLEARANCE_MM) > 1e-9:
             raise RuntimeError("inter-cloth clearance did not survive save/reload")
 
+        if abs(float(scene.FabricFriction) - saved_fabric_friction) > 1e-9:
+            raise RuntimeError("mannequin contact friction did not survive save/reload")
+
         restored_step_count = int(scene.Steps)
         _log(
             "save-reload-step-counter-restored saved=%d restored=%d"
@@ -2339,6 +2344,8 @@ def run_acceptance() -> None:
         assert_unpinned(
             scene, "save/reload", log=_log, backend=reloaded_backend, example="layered outfit"
         )
+        if abs(float(reloaded_backend.friction_coefficient) - saved_fabric_friction) > 1e-9:
+            raise RuntimeError("reloaded PBD backend did not use the saved mannequin contact friction")
         _log(
             "save-reload=passed pieces=%d groups=%d contacts=%d"
             % (
@@ -2450,6 +2457,7 @@ def run_acceptance() -> None:
                 "piece_links_preserved": True,
                 "garment_groups_preserved": True,
                 "body_clearance_by_group_preserved": True,
+                "mannequin_contact_friction_preserved": True,
                 "contact_rebuilt_after_reload": True,
                 "pin_free_configuration_preserved": True,
                 "saved_step_count": saved_step_count,
