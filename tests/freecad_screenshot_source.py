@@ -2920,6 +2920,8 @@ def simulation() -> None:
             ValueError: If side is neither "front" nor "back".
         """
         if TUNIC_PRODUCTION_AUDIT:
+            import math
+
             from tests.support.layered_outfit_support import (
                 panel_depth_profile_placement_y,
                 sample_local_torso_depth,
