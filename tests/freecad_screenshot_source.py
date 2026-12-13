@@ -2829,8 +2829,6 @@ def simulation() -> None:
             "Mannequin near-T pose before cloth",
             "FK pose verified by shoulder-to-wrist geometry before draping",
         )
-    target_ys = [float(vertex[1]) for vertex in target_surface.vertices]
-    y_span = max(target_ys) - min(target_ys)
     x_mid = (shoulder_left.x + shoulder_right.x) / 2.0
     shoulder_z = (shoulder_left.z + shoulder_right.z) / 2.0
     hem_z = hip_point.z
