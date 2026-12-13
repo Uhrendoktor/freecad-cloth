@@ -388,9 +388,7 @@ def test_mixed_oblique_viewpoint_variant_reuses_exact_frozen_scene_assets(
     variant = "step15_oblique_group_views"
     expected_paths = dataset["matched_cases"][2]["viewpoint_variants"][variant]["asset_paths"]
     payloads = {
-        condition: build_condition_payload(
-            dataset, case_id, condition, viewpoint_variant=variant
-        )
+        condition: build_condition_payload(dataset, case_id, condition, viewpoint_variant=variant)
         for condition in CONDITIONS
     }
     image_payload = payloads["images_only"]
@@ -435,5 +433,3 @@ def test_unknown_viewpoint_variant_is_rejected(dataset: JsonObject) -> None:
             "images_only",
             viewpoint_variant="invented-view",
         )
-
-
