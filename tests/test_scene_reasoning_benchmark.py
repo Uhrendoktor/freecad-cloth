@@ -379,3 +379,60 @@ def test_layered_group_contact_correction_case_is_matched_but_family_remains_par
     coverage = dataset["case_family_coverage"]["garment_group_contact_vs_requested_clearance"]
     assert coverage["status"] == "partial"
     assert "separate balanced artifact" in coverage["note"]
+
+
+def test_mixed_oblique_viewpoint_variant_reuses_exact_frozen_scene_assets(
+    dataset: JsonObject,
+) -> None:
+    case_id = "layered-outfit-contact-corrected-subclearance"
+    variant = "step15_oblique_group_views"
+    expected_paths = dataset["matched_cases"][2]["viewpoint_variants"][variant]["asset_paths"]
+    payloads = {
+        condition: build_condition_payload(
+            dataset, case_id, condition, viewpoint_variant=variant
+        )
+        for condition in CONDITIONS
+    }
+    image_payload = payloads["images_only"]
+    combined_payload = payloads["combined"]
+    scene_payload = payloads["scene_map_only"]
+    image_assets = image_payload["assets"]
+    combined_images = [asset for asset in combined_payload["assets"] if asset["kind"] == "image"]
+    combined_maps = [asset for asset in combined_payload["assets"] if asset["kind"] != "image"]
+    scene_assets = scene_payload["assets"]
+    expected_set = set(expected_paths)
+    assert [asset["path"] for asset in image_assets] == expected_paths
+    assert {asset["path"] for asset in combined_images} == expected_set
+    assert [asset["path"] for asset in combined_maps] == [
+        asset["path"]
+        for asset in dataset["matched_cases"][2]["evidence_conditions"]["scene_map_only"]["assets"]
+    ]
+    assert scene_assets == dataset["matched_cases"][2]["evidence_conditions"]["scene_map_only"]["assets"]
+    assert any("axonometric" in asset["path"] for asset in image_assets)
+    for payload in payloads.values():
+        assert payload["viewpoint_variant"] == variant
+        assert payload["scene_id"] == image_payload["scene_id"]
+        assert payload["prompt"] == dataset["prompt"]
+        assert payload["prompt_sha256"] == dataset["prompt_sha256"]
+        assert payload["answer_schema_id"] == dataset["answer_schema"]["id"]
+    reversed_payload = build_condition_payload(
+        dataset,
+        case_id,
+        "combined",
+        image_order="reversed",
+        viewpoint_variant=variant,
+    )
+    reversed_images = [asset for asset in reversed_payload["assets"] if asset["kind"] == "image"]
+    assert [asset["path"] for asset in reversed_images] == list(reversed(expected_paths))
+
+
+def test_unknown_viewpoint_variant_is_rejected(dataset: JsonObject) -> None:
+    with pytest.raises(ValueError, match="unknown viewpoint variant"):
+        build_condition_payload(
+            dataset,
+            "layered-outfit-contact-corrected-subclearance",
+            "images_only",
+            viewpoint_variant="invented-view",
+        )
+
+
