@@ -2863,6 +2863,45 @@ def simulation() -> None:
     clearance = 5.0
     rot = App.Rotation(App.Vector(1, 0, 0), 90.0)
 
+    if TUNIC_PRODUCTION_AUDIT:
+        # Keep anatomical references and the target mesh in one document/world
+        # frame. This separates genuine shoulder asymmetry from a bad landmark
+        # or left/right coordinate mapping in the visual acceptance.
+        for shoulder_side, landmark in (
+            ("left", shoulder_left),
+            ("right", shoulder_right),
+        ):
+            shoulder_vertices = [
+                vertex
+                for vertex in target_surface.vertices
+                if abs(float(vertex[0]) - float(landmark.x)) <= 75.0
+                and abs(float(vertex[2]) - float(landmark.z)) <= 100.0
+            ]
+            if shoulder_vertices:
+                shoulder_bounds = [
+                    [
+                        round(min(float(vertex[axis]) for vertex in shoulder_vertices), 3),
+                        round(max(float(vertex[axis]) for vertex in shoulder_vertices), 3),
+                    ]
+                    for axis in range(3)
+                ]
+            else:
+                shoulder_bounds = None
+            log(
+                "tunic-shoulder-landmark-audit side=%s landmark-mm=%r samples=%d "
+                "target-bounds-mm=%r"
+                % (
+                    shoulder_side,
+                    (
+                        round(float(landmark.x), 3),
+                        round(float(landmark.y), 3),
+                        round(float(landmark.z), 3),
+                    ),
+                    len(shoulder_vertices),
+                    shoulder_bounds,
+                )
+            )
+
     def target_relative_piece_placement(
         side: str,
         outline: list[tuple[float, float]],
