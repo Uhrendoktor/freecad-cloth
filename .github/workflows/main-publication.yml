@@ -1,5 +1,5 @@
 name: Main documentation publication
-run-name: Main push execution
+run-name: Main CI and documentation publication
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/canonical-execution.yml
     with:
-      execution_mode: publication
+      execution_mode: full
       runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
       diagnostic_controls: false
       pr_number: ""
