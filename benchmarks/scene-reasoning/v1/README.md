@@ -76,6 +76,24 @@ python tools/ci/scene_reasoning_benchmark.py prepare \
 
 Each payload carries the same prompt bytes/hash, case/scene ID and answer-schema ID. The benchmark does not call any model. Record the evaluated model/version, exact response, condition, operator and human adjudication in a separate run record before drawing comparisons. Do not compare responses from different prompt/model/schema versions.
 
+### Image-order robustness payloads
+
+The same immutable image records can be prepared in canonical and reversed order. Only image entries are reordered; their paths, SHA-256 digests, scene identity, fixed prompt, answer schema and any non-image evidence positions remain unchanged. The scene-map-only condition is prepared once because it contains no image list.
+
+```bash
+python tools/ci/scene_reasoning_benchmark.py prepare \
+  --case-id layered-outfit-metric-pass-visual-reject \
+  --condition images_only --image-order original --output /tmp/images-original.json
+python tools/ci/scene_reasoning_benchmark.py prepare \
+  --case-id layered-outfit-metric-pass-visual-reject \
+  --condition images_only --image-order reversed --output /tmp/images-reversed.json
+python tools/ci/scene_reasoning_benchmark.py prepare \
+  --case-id layered-outfit-metric-pass-visual-reject \
+  --condition combined --image-order reversed --output /tmp/combined-reversed.json
+```
+
+These payload permutations and deterministic tests are seeded, but **no model has been evaluated on them**. Record separate saved responses and the exact model/version before claiming image-order robustness.
+
 ## Score a saved response
 
 Save one response in the exact schema declared in `dataset.json`, then:
