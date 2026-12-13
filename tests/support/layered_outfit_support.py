@@ -7,6 +7,112 @@ from collections.abc import Sequence
 from math import isfinite
 
 
+def sample_surface_cross_section(
+    vertices: Sequence[Sequence[float]],
+    triangles: Sequence[Sequence[int]],
+    *,
+    center_x_mm: float,
+    center_z_mm: float,
+    half_width_mm: float,
+) -> tuple[tuple[float, float, float], ...]:
+    """Intersect a triangulated body surface with one exact horizontal plane.
+
+    Args:
+        vertices: Closed mannequin surface vertices in world millimetres.
+        triangles: Triangle indices into the vertex sequence.
+        center_x_mm: Left/right centre of the torso section.
+        center_z_mm: Exact world Z coordinate of the requested section.
+        half_width_mm: Lateral torso window around center_x_mm.
+
+    Returns:
+        Unique XYZ points where the plane intersects the surface inside the torso window.
+
+    Raises:
+        ValueError: If geometry, coordinates, or sampling extents are invalid.
+    """
+    numeric = (center_x_mm, center_z_mm, half_width_mm)
+    if not all(isfinite(float(value)) for value in numeric):
+        raise ValueError("cross-section coordinates and extents must be finite")
+    if half_width_mm <= 0.0:
+        raise ValueError("cross-section half-width must be positive")
+
+    checked_vertices: list[tuple[float, float, float]] = []
+    for vertex in vertices:
+        if len(vertex) != 3:
+            raise ValueError("mannequin surface vertices must contain XYZ coordinates")
+        point = tuple(float(value) for value in vertex)
+        if not all(isfinite(value) for value in point):
+            raise ValueError("mannequin surface vertices must be finite")
+        checked_vertices.append(point)
+
+    plane_tolerance_mm = 1e-8
+    left_x = float(center_x_mm) - float(half_width_mm)
+    right_x = float(center_x_mm) + float(half_width_mm)
+    samples: dict[tuple[float, float, float], tuple[float, float, float]] = {}
+
+    def add_sample(point: tuple[float, float, float]) -> None:
+        if left_x - plane_tolerance_mm <= point[0] <= right_x + plane_tolerance_mm:
+            normalized = (float(point[0]), float(point[1]), float(center_z_mm))
+            key = tuple(round(value, 6) for value in normalized)
+            samples[key] = normalized
+
+    for triangle in triangles:
+        if len(triangle) != 3:
+            raise ValueError("mannequin surface triangles must contain three indices")
+        indices = tuple(triangle)
+        if any(
+            isinstance(index, bool)
+            or not isinstance(index, int)
+            or not 0 <= index < len(checked_vertices)
+            for index in indices
+        ):
+            raise ValueError("mannequin surface triangle contains an invalid vertex index")
+        points = tuple(checked_vertices[index] for index in indices)
+        intersections: dict[tuple[float, float, float], tuple[float, float, float]] = {}
+        for first_index, second_index in ((0, 1), (1, 2), (2, 0)):
+            first = points[first_index]
+            second = points[second_index]
+            first_delta = first[2] - float(center_z_mm)
+            second_delta = second[2] - float(center_z_mm)
+
+            if abs(first_delta) <= plane_tolerance_mm:
+                intersections[tuple(round(value, 6) for value in first)] = first
+            if abs(second_delta) <= plane_tolerance_mm:
+                intersections[tuple(round(value, 6) for value in second)] = second
+            if (first_delta < 0.0 < second_delta) or (second_delta < 0.0 < first_delta):
+                fraction = first_delta / (first_delta - second_delta)
+                crossing = (
+                    first[0] + fraction * (second[0] - first[0]),
+                    first[1] + fraction * (second[1] - first[1]),
+                    float(center_z_mm),
+                )
+                intersections[tuple(round(value, 6) for value in crossing)] = crossing
+
+        local_points = tuple(intersections.values())
+        for point in local_points:
+            add_sample(point)
+
+        # Clip each section segment to the torso window at its exact lateral edge.
+        for first_index, first in enumerate(local_points):
+            for second in local_points[first_index + 1 :]:
+                delta_x = second[0] - first[0]
+                if abs(delta_x) <= plane_tolerance_mm:
+                    continue
+                for boundary_x in (left_x, right_x):
+                    fraction = (boundary_x - first[0]) / delta_x
+                    if 0.0 < fraction < 1.0:
+                        crossing = (
+                            boundary_x,
+                            first[1] + fraction * (second[1] - first[1]),
+                            float(center_z_mm),
+                        )
+                        add_sample(crossing)
+
+    if not samples:
+        raise ValueError("no mannequin surface intersects the requested torso cross-section")
+    return tuple(samples[key] for key in sorted(samples))
+
+
 def sample_local_torso_depth(
     vertices: Sequence[Sequence[float]],
     *,
