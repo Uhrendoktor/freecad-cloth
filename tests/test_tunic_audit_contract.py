@@ -850,6 +850,16 @@ def test_penetration_evidence_stays_on_numpy_path_in_freecad_host() -> None:
     )
 
 
+def test_tunic_shoulder_diagnostics_compare_mesh_and_pattern_in_world_space() -> None:
+    """Record both anatomical shoulder regions and authored shoulder endpoint frames."""
+    source = (ROOT / "tests" / "freecad_screenshot_source.py").read_text(encoding="utf-8")
+    assert '"tunic-shoulder-landmark-audit side=%s landmark-mm=%r samples=%d "' in source
+    assert '"tunic-authored-shoulder-world piece=%s side=%s "' in source
+    assert "world_point = piece.Placement.multVec(App.Vector(local_x, local_z, 0))" in source
+    assert '("right", 3, shoulder_right)' in source
+    assert '("left", 6, shoulder_left)' in source
+
+
 def test_tunic_visual_diagnostics_are_authoritative_after_persistence() -> None:
     """Verify tunic visual diagnostics are authoritative after persistence contract."""
     source = (ROOT / "tests" / "freecad_screenshot_source.py").read_text(encoding="utf-8")
