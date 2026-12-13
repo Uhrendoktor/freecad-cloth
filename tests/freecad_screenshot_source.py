@@ -2859,8 +2859,10 @@ def simulation() -> None:
         raise RuntimeError(
             "canonical tunic shoulder headroom differs from its authored 20 mm target"
         )
-    body_depth = max(120.0, min(260.0, y_span))
-    clearance = max(20.0, 0.08 * body_depth)
+    # Start the unpinned garment at the native body-contact shell. The 5 mm target
+    # thickness with 8 mm voxel has a 5 mm effective collision tolerance; the old
+    # 20.8 mm standoff left the tunic unsupported while its shoulder/side seams closed.
+    clearance = 5.0
     rot = App.Rotation(App.Vector(1, 0, 0), 90.0)
 
     def target_relative_piece_placement(
