@@ -331,9 +331,9 @@ def run():
         piece.Sketch.Placement = piece.Placement
         return piece, outline
 
-    # Mirror the wider neckline and landmark-derived shoulder headroom in the lightweight diagnostic.
-    front, front_outline = make_piece("DebugTunicFront", front_y, 0.72, 0.03)
-    back, _back_outline = make_piece("DebugTunicBack", back_y, 0.72, 0.03)
+    # Keep the diagnostic neckline aligned with the narrower pin-free production tunic.
+    front, front_outline = make_piece("DebugTunicFront", front_y, 0.66, 0.03)
+    back, _back_outline = make_piece("DebugTunicBack", back_y, 0.66, 0.03)
     for edge_a, edge_b, seam_id in SEAMS:
         from freecad_cloth.pattern.PatternModel import Seam
         from freecad_cloth.pattern.PatternObjects import add_seam
