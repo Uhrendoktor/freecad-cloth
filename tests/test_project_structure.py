@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import cast
 
 import yaml
-from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 from support.assertions import require
 
+from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 from freecad_cloth.shared.Collision import CollisionSurface
 from freecad_cloth.shared.Targets import DrapeTargetRef
 
