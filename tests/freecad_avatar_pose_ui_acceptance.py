@@ -500,7 +500,6 @@ def run():
     progress("document-created")
     avatar = create_avatar(attach_collision=False, doc=doc)
     progress("avatar-created")
-    doc.recompute()
 
     panel = AvatarPoseTaskPanel(avatar)
     progress("panel-created")
