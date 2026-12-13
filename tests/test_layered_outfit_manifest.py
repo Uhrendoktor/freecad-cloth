@@ -229,6 +229,9 @@ def _valid_artifact(root: Path) -> Path:
             "shirt_hem_z_mm": 110.0,
             "shirt_hem_front_gap_mm": 8.0,
             "shirt_hem_back_gap_mm": 8.0,
+            "shirt_hem_front_initial_y_gap_mm": 5.0,
+            "shirt_hem_back_initial_y_gap_mm": 5.0,
+            "requested_inter_garment_clearance_mm": 8.0,
         },
     }
     scene_map = {
@@ -506,8 +509,13 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert '"shirt-hem-panel-checkpoint=%d' in source
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
-    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0" in source
+    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 4.0" in source
+    assert "SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0" in source
     assert "shirt_bottom_z = waistband_top_z + SHIRT_HEM_START_ABOVE_WAISTBAND_MM" in source
+    assert "outer_shell_front_back_targets(" in source
+    assert "SHIRT_WAISTBAND_INITIAL_Y_GAP_MM," in source
+    assert '"shirt_hem_front_initial_y_gap_mm"' in source
+    assert '"shirt_hem_back_initial_y_gap_mm"' in source
     assert "shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM" in source
     assert "waistband_top_z - hem_bounds_min[2]" in source
     assert "waistband_top_z - panel_min[2]" in source
@@ -551,6 +559,19 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "backend.pin(" not in source
     assert 'evaluator = getattr(curve, "valueAt", None)' in source
     assert 'evaluator = getattr(curve, "value", None)' in source
+
+
+def test_validator_rejects_initial_gap_that_skips_pbd_correction(tmp_path: Path) -> None:
+    """Require a positive sub-clearance starting gap so the PBD correction path runs."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for record in (manifest["outfit"], manifest["scene_map"]):
+        record["vertical_layer_interfaces"]["shirt_hem_front_initial_y_gap_mm"] = 8.0
+        record["vertical_layer_interfaces"]["shirt_hem_back_initial_y_gap_mm"] = 8.0
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="initial lateral gap must be positive but below"):
+        validate_manifest(manifest_path)
 
 
 def test_validator_rejects_vertical_layer_scene_map_mismatch(tmp_path: Path) -> None:
