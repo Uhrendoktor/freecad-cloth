@@ -373,6 +373,8 @@ def test_main_push_runs_full_validation_before_publishing_documentation_assets()
     assert "artifact-run-id: ${{ github.run_id }}" in readme_publish
     assert "inputs.artifact-run-id || github.run_id" in publisher
     assert "VISUAL_PUBLISH_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}" in workflow
+
+
 def test_blanket_publication_restores_flattened_artifact_directory(tmp_path: Path) -> None:
     """The publisher restores the directory prefix stripped by artifact upload."""
     from tools.ci import publish_visual_evidence
