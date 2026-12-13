@@ -897,7 +897,7 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "panel_width = max(420.0, shoulder_width + 105.0)",
             "clearance = max(20.0, 0.08 * body_depth)",
             "hem_width = max(500.0, panel_width + 100.0)",
-            "panel_width *= 1.15",
+            "panel_width *= 1.10",
             "hem_width *= 1.10",
         ),
         forbidden=(
@@ -924,7 +924,7 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "shoulder_width + 105.0",
             "else max(450.0, panel_width + 100.0)",
             "clearance = max(20.0, 0.08 * body_depth)",
-            "panel_width *= 1.15",
+            "panel_width *= 1.10",
             "hem_width *= 1.10",
             "projected_target_points",
             "nearest_surface_clearance",
