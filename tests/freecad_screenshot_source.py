@@ -3714,11 +3714,11 @@ def simulation() -> None:
             shoulder_clearance_records[side] = {
                 "sample_count": len(shoulder_vertices),
                 "minimum_surface_clearance_mm": round(float(clearance_mm), 3),
-                "required_minimum_mm": 5.0,
+                "required_minimum_mm": 4.75,
             }
             log(
                 "tunic-shoulder-region-clearance side=%s vertices=%d minimum-mm=%.3f "
-                "required-mm=5.000"
+                "required-mm=4.750"
                 % (side, len(shoulder_vertices), float(clearance_mm))
             )
             if float(clearance_mm) < 4.75:
