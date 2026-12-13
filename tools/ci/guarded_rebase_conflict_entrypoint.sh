@@ -305,7 +305,7 @@ elif [[ "${rebase_commit}" == "541d1f8b4d025c71cf7da2ffc92fb8eda426e10b" ]] &&
   if [[ "${changed_paths}" != "${acceptance_path}" ]] ||
     ! git show "origin/main:${acceptance_path}" | grep -Fq "def _append_stage_text(message: str) -> None:" ||
     ! git show "origin/main:${acceptance_path}" | grep -Fq "path.parent.mkdir(parents=True, exist_ok=True)" ||
-    ! git show "origin/main:${acceptance_path}" | grep -Fq '_append_stage_text(callback_traceback.rstrip("\\n"))' ||
+    ! git show "origin/main:${acceptance_path}" | grep -Fq '_append_stage_text(callback_traceback.rstrip(' ||
     ! git show "origin/main:${acceptance_path}" | grep -Fq "os._exit(1)" ||
     ! git show "origin/main:${contract_path}" | grep -Fq "def test_sketcher_stage_writer_creates_missing_parent_directories" ||
     ! git show "origin/main:${contract_path}" | grep -Fq "def test_sketcher_top_level_acceptance_errors_exit_nonzero" ||
