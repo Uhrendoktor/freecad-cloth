@@ -50,7 +50,7 @@ def _emit_diagnostic(message: str) -> None:
     emit_diagnostic(message)
 
 
-def _validated_friction_coefficient(value: object) -> float:
+def _validated_friction_coefficient(value: float) -> float:
     """Validate a normalized cloth-to-target friction coefficient.
 
     Args:
@@ -1613,7 +1613,11 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
 
     @property
     def friction_coefficient(self) -> float:
-        """Return the validated fabric-to-mannequin friction used by native contacts."""
+        """Return the fabric-to-mannequin friction coefficient used by native contacts.
+
+        Returns:
+            The finite normalized coefficient applied to native cloth/body contacts.
+        """
         return self._friction_coefficient
 
     def reset(self) -> None:
