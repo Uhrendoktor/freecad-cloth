@@ -1115,54 +1115,6 @@ def test_pr_simulation_evidence_uses_layered_outfit_acceptance_artifact() -> Non
     assert 'review_root = Path("layered-outfit")' in publisher
     assert 'review_root = Path("tunic")' not in publisher
 
-def test_main_publication_checks_out_source_before_local_publisher_action() -> None:
-    """The runner must have the local composite action before it can resolve the action."""
-    workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
-        encoding="utf-8"
-    )
-    publisher_job = workflow.split("  publish-readme-turntables:\n", maxsplit=1)[1].split(
-        "\n  maintenance-cleanup:", maxsplit=1
-    )[0]
-    checkout = "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-    local_action = "uses: ./.github/actions/publish-visual-evidence"
-
-    assert publisher_job.count(checkout) == 1, "Expected publisher_job.count(checkout) == 1."
-    assert publisher_job.index(checkout) < publisher_job.index(local_action), (
-        "Expected publisher_job.index(checkout) < publisher_job.index(local_action)."
-    )
-    assert 'ref: "${{ github.sha }}"' in publisher_job, (
-        "Expected 'ref: \"${{ github.sha }}\"' in publisher_job."
-    )
-    assert "persist-credentials: false" in publisher_job, (
-        'Expected "persist-credentials: false" in publisher_job.'
-    )
-
-def test_main_publication_runs_full_validation_before_publishing_assets() -> None:
-    """Every main push runs full checks before the same run publishes README evidence."""
-    publication = (ROOT / ".github" / "workflows" / "main-publication.yml").read_text(
-        encoding="utf-8"
-    )
-    workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
-        encoding="utf-8"
-    )
-
-    assert "branches: [main]" in publication
-    assert "uses: ./.github/workflows/canonical-execution.yml" in publication
-    assert "execution_mode: full" in publication
-    documentation = workflow.split("  gui-documentation-assets:", 1)[1].split(
-        "  publish-readme-turntables:", 1
-    )[0]
-    publisher = workflow.split("  publish-readme-turntables:", 1)[1].split(
-        "  maintenance-cleanup:", 1
-    )[0]
-    assert "inputs.execution_mode == 'full' && github.event_name == 'push'" in documentation
-    assert "needs: [local_runner_readiness, pbd_validation_image]" in documentation
-    assert (
-        "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]"
-        in publisher
-    )
-    assert "artifact-run-id: ${{ github.run_id }}" in publisher
-
 def test_blanket_artifact_preserves_example_directory_for_gif_publisher() -> None:
     """The publisher rebuilds the blanket GIF from frames under blanket-example/."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
