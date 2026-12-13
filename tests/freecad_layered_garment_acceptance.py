@@ -36,6 +36,7 @@ from support.layered_outfit_support import (
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
     sample_local_torso_depth,
+    sample_surface_cross_section,
 )
 
 ROOT = prepare_repository_root(__file__)
@@ -1135,18 +1136,20 @@ def run_acceptance() -> None:
         section_measurements = {}
         for section_offset_mm in (-40.0, 0.0, 40.0, 60.0, 80.0, 100.0, 120.0):
             section_z_mm = hip_z + section_offset_mm
-            section_vertices = [
-                vertex
-                for vertex in body_surface.vertices
-                if abs(float(vertex[2]) - section_z_mm) <= 12.0
-                and abs(float(vertex[0]) - center_x) <= torso_x_limit
-            ]
+            section_vertices = sample_surface_cross_section(
+                body_surface.vertices,
+                body_surface.triangles,
+                center_x_mm=center_x,
+                center_z_mm=section_z_mm,
+                half_width_mm=torso_x_limit,
+            )
             if section_vertices:
                 section_xs = [float(vertex[0]) - center_x for vertex in section_vertices]
                 section_ys = [float(vertex[1]) for vertex in section_vertices]
                 section_zs = [float(vertex[2]) for vertex in section_vertices]
                 section_metrics = {
                     "sample_count": len(section_vertices),
+                    "sampling_method": "triangle-plane-intersection",
                     "x_radius_mm": round(max(abs(value) for value in section_xs), 3),
                     "y_front_mm": round(min(section_ys), 3),
                     "y_back_mm": round(max(section_ys), 3),
