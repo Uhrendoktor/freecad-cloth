@@ -10,6 +10,7 @@ from tools.ci.check_artifact_budget import (
     API_USER_AGENT,
     MAX_ARTIFACT_BYTES,
     accumulated_size,
+    artifacts_in_validation_budget,
     latest_artifacts_by_name,
     request_artifact_payload,
 )
@@ -28,6 +29,32 @@ def test_accumulated_size_sums_all_artifacts() -> None:
     assert accumulated_size(artifacts) == EXPECTED_ACCUMULATED_BYTES, (
         "artifact sizes should be summed across all records"
     )
+
+
+def test_documentation_capture_artifacts_are_reported_outside_validation_budget() -> None:
+    """Keep transient README publication frames separate from validation evidence."""
+    artifacts = [
+        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
+        {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
+        {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
+        {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
+    ]
+
+    validation = artifacts_in_validation_budget(artifacts)
+
+    assert [item["name"] for item in validation] == ["avatar-pose-ui"]
+    assert accumulated_size(validation) == 4_000_000
+    assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
+
+
+def test_unrecognized_large_artifacts_remain_in_validation_budget() -> None:
+    """Only the three known publication-input artifacts are excluded."""
+    artifacts = [
+        {"name": "validation-evidence", "size_in_bytes": 9_000_000},
+        {"name": "unexpected-large-upload", "size_in_bytes": 1_000_001},
+    ]
+
+    assert accumulated_size(artifacts_in_validation_budget(artifacts)) > MAX_ARTIFACT_BYTES
 
 
 def test_ten_mb_budget_boundary_is_allowed() -> None:
