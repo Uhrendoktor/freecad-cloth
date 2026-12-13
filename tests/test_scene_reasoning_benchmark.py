@@ -54,9 +54,7 @@ def test_condition_payload_uses_same_prompt_and_answer_schema(dataset: JsonObjec
 def test_reversed_image_order_preserves_assets_and_scene_map(dataset: JsonObject) -> None:
     case_id = "layered-outfit-metric-pass-visual-reject"
     canonical = build_condition_payload(dataset, case_id, "combined")
-    reversed_payload = build_condition_payload(
-        dataset, case_id, "combined", image_order="reversed"
-    )
+    reversed_payload = build_condition_payload(dataset, case_id, "combined", image_order="reversed")
     canonical_assets = canonical["assets"]
     reversed_assets = reversed_payload["assets"]
     canonical_images = [asset for asset in canonical_assets if asset["kind"] == "image"]
@@ -381,4 +379,3 @@ def test_layered_group_contact_correction_case_is_matched_but_family_remains_par
     coverage = dataset["case_family_coverage"]["garment_group_contact_vs_requested_clearance"]
     assert coverage["status"] == "partial"
     assert "separate balanced artifact" in coverage["note"]
-
