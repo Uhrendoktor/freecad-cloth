@@ -2966,10 +2966,12 @@ def simulation() -> None:
         piece.Sketch.Placement = piece.Placement
         return piece, outline
 
-    # Widen the neck opening and lift the shoulder seams 20 mm over the mannequin's shoulder landmark.
+    # Narrow the neckline after the pin-free production audit showed the 0.72
+    # opening let the sewn shell migrate off both shoulders under gravity.
+    # Preserve the measured 20 mm shoulder headroom; do not add fixed particles.
     front_side, back_side = ("back", "front") if TUNIC_PRODUCTION_AUDIT else ("front", "back")
-    front, front_outline = make_piece("VisualTunicFront", front_side, 0.72, 0.03)
-    back, back_outline = make_piece("VisualTunicBack", back_side, 0.72, 0.03)
+    front, front_outline = make_piece("VisualTunicFront", front_side, 0.66, 0.03)
+    back, back_outline = make_piece("VisualTunicBack", back_side, 0.66, 0.03)
 
     def log_tunic_outline_topology(piece: _PatternPiece) -> None:
         """Log sampled boundary and crossing-edge evidence before sewing or draping.
