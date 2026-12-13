@@ -3012,6 +3012,32 @@ def simulation() -> None:
     front, front_outline = make_piece("VisualTunicFront", front_side, 0.66, 0.03)
     back, back_outline = make_piece("VisualTunicBack", back_side, 0.66, 0.03)
 
+    if TUNIC_PRODUCTION_AUDIT:
+        for piece, outline in ((front, front_outline), (back, back_outline)):
+            for shoulder_side, point_index, landmark in (
+                ("right", 3, shoulder_right),
+                ("left", 6, shoulder_left),
+            ):
+                local_x, local_z = outline[point_index]
+                world_point = piece.Placement.multVec(App.Vector(local_x, local_z, 0))
+                log(
+                    "tunic-authored-shoulder-world piece=%s side=%s "
+                    "pattern-mm=(%.3f,%.3f) world-mm=(%.3f,%.3f,%.3f) "
+                    "landmark-mm=(%.3f,%.3f,%.3f)"
+                    % (
+                        piece.Name,
+                        shoulder_side,
+                        float(local_x),
+                        float(local_z),
+                        float(world_point.x),
+                        float(world_point.y),
+                        float(world_point.z),
+                        float(landmark.x),
+                        float(landmark.y),
+                        float(landmark.z),
+                    )
+                )
+
     def log_tunic_outline_topology(piece: _PatternPiece) -> None:
         """Log sampled boundary and crossing-edge evidence before sewing or draping.
 
