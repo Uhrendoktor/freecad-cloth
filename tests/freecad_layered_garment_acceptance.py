@@ -1126,14 +1126,13 @@ def run_acceptance() -> None:
             100.0,
             waist_half_depth - WAISTBAND_NEGATIVE_EASE_MM,
         )
-        center_y = hip_center_y
         skirt_top_z = hip_z - 40.0
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
-        # Diagnostic-only anatomical section measurements: determine whether the
-        # current constant-section waistband spans the mannequin's hip-to-waist
-        # transition before choosing a tapered ring profile.
+        # Measure the actual body at both band edges. The constant hip-radius band
+        # misses the narrower waist at its upper edge and lets the skirt slide down.
+        section_measurements = {}
         for section_offset_mm in (-40.0, 0.0, 40.0, 60.0, 80.0, 100.0, 120.0):
             section_z_mm = hip_z + section_offset_mm
             section_vertices = [
@@ -1156,6 +1155,7 @@ def run_acceptance() -> None:
                 }
             else:
                 section_metrics = {"sample_count": 0}
+            section_measurements[int(round(section_z_mm))] = section_metrics
             _log(
                 "layered-avatar-cross-section "
                 + json.dumps(
@@ -1163,6 +1163,20 @@ def run_acceptance() -> None:
                     sort_keys=True,
                 )
             )
+
+        bottom_section = section_measurements.get(int(round(waistband_bottom_z)), {})
+        top_section = section_measurements.get(int(round(waistband_top_z)), {})
+        if int(bottom_section.get("sample_count", 0)) < 50 or int(
+            top_section.get("sample_count", 0)
+        ) < 50:
+            raise RuntimeError("waistband anatomical edge sections have too few body samples")
+        waistband_top_radius_x_mm = max(
+            150.0,
+            float(top_section["x_radius_mm"]) - WAISTBAND_NEGATIVE_EASE_MM,
+        )
+        center_y = 0.5 * (
+            float(bottom_section["y_center_mm"]) + float(top_section["y_center_mm"])
+        )
 
         # The unpinned shirt hem starts 25 mm above the waistband so gravity
         # can settle it toward the band without letting it slide into the skirt.
@@ -1289,6 +1303,10 @@ def run_acceptance() -> None:
                     "back_torso_reference_y_mm": shirt_back_y,
                     "waistband_center_y_mm": center_y,
                     "waistband_radius_y_mm": radius_y,
+                    "waistband_top_radius_x_mm": waistband_top_radius_x_mm,
+                    "waistband_center_y_mm": center_y,
+                    "waistband_bottom_section_mm": bottom_section,
+                    "waistband_top_section_mm": top_section,
                     "front_initial_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
                     "back_initial_y_gap_mm": shirt_waistband_back_initial_y_gap_mm,
                 },
@@ -1306,6 +1324,10 @@ def run_acceptance() -> None:
                     "shirt_hem_z_mm": shirt_bottom_z,
                     "waistband_top_z_mm": waistband_top_z,
                     "waistband_radius_y_mm": radius_y,
+                    "waistband_top_radius_x_mm": waistband_top_radius_x_mm,
+                    "waistband_center_y_mm": center_y,
+                    "waistband_bottom_section_mm": bottom_section,
+                    "waistband_top_section_mm": top_section,
                     "front_initial_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
                     "back_initial_y_gap_mm": shirt_waistband_back_initial_y_gap_mm,
                     "waistband_negative_ease_mm": WAISTBAND_NEGATIVE_EASE_MM,
@@ -1432,6 +1454,7 @@ def run_acceptance() -> None:
             *rotations,
             center_x,
             center_y,
+            top_radius_x_mm=waistband_top_radius_x_mm,
         )
         waistband_seams = _sew_ring(doc, "Waistband", waistband)
         waistband_join_seams = [

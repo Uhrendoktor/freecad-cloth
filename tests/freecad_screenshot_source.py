@@ -2920,10 +2920,14 @@ def simulation() -> None:
             ValueError: If side is neither "front" nor "back".
         """
         if TUNIC_PRODUCTION_AUDIT:
+            from tests.support.layered_outfit_support import (
+                panel_depth_profile_placement_y,
+                sample_local_torso_depth,
+            )
+
             panel_origin_x = x_mid - hem_width / 2.0
-            # Use the complete authored panel outline, including the lateral shoulders,
-            # when estimating the mannequin depth envelope. A narrow central torso band
-            # omitted the shoulder surface and allowed the sewn straps to intersect it.
+            # Retain the full authored-outline overlap check, but derive panel depth
+            # from local hip and shoulder bands instead of unrelated global extrema.
             projected_target_points = [
                 (float(vertex[0]), float(vertex[1]))
                 for vertex in target_surface.vertices
@@ -2937,32 +2941,80 @@ def simulation() -> None:
             if not projected_target_points:
                 msg = "canonical tunic panel outline does not overlap DrapeTarget projections"
                 raise RuntimeError(msg)
-            projected_target_ys = [point[1] for point in projected_target_points]
             projected_target_xs = [point[0] for point in projected_target_points]
-            target_front_y = min(projected_target_ys)
-            target_back_y = max(projected_target_ys)
+            torso_half_width_mm = max(80.0, 0.30 * shoulder_width)
+            hem_front_y, hem_back_y, hem_sample_count = sample_local_torso_depth(
+                target_surface.vertices,
+                center_x_mm=x_mid,
+                center_z_mm=hem_z,
+                half_width_mm=torso_half_width_mm,
+                half_height_mm=35.0,
+                minimum_samples=50,
+            )
+            shoulder_front_y, shoulder_back_y, shoulder_sample_count = sample_local_torso_depth(
+                target_surface.vertices,
+                center_x_mm=x_mid,
+                center_z_mm=shoulder_z + 10.0,
+                half_width_mm=torso_half_width_mm,
+                half_height_mm=22.0,
+                minimum_samples=50,
+            )
+            front_panel_y, front_depth_slope = panel_depth_profile_placement_y(
+                hem_front_y - clearance,
+                hem_z,
+                shoulder_front_y - clearance,
+                shoulder_z + 10.0,
+                hem_z,
+            )
+            back_panel_y, back_depth_slope = panel_depth_profile_placement_y(
+                hem_back_y + clearance,
+                hem_z,
+                shoulder_back_y + clearance,
+                shoulder_z + 10.0,
+                hem_z,
+            )
+            front_rotation = App.Rotation(
+                App.Vector(1.0, 0.0, 0.0),
+                math.degrees(math.atan2(1.0, front_depth_slope)),
+            )
+            back_rotation = App.Rotation(
+                App.Vector(1.0, 0.0, 0.0),
+                math.degrees(math.atan2(1.0, back_depth_slope)),
+            )
             if side == "front":
-                y = target_front_y - clearance
+                y = front_panel_y
+                panel_rotation = front_rotation
+                depth_slope = front_depth_slope
             elif side == "back":
-                y = target_back_y + clearance
+                y = back_panel_y
+                panel_rotation = back_rotation
+                depth_slope = back_depth_slope
             else:
                 msg = "tunic target-relative side must be front or back"
                 raise ValueError(msg)
             log(
-                "tunic-placement-depth side=%s projected-target-y=[%.2f, %.2f] "
-                "panel-y=%.2f clearance-mm=%.2f outline-x=[%.2f, %.2f] projected-vertices=%d"
+                "tunic-placement-depth-profile side=%s hem-y=[%.2f, %.2f] "
+                "shoulder-y=[%.2f, %.2f] samples=%d/%d panel-y=%.2f "
+                "depth-slope=%.6f outline-x=[%.2f, %.2f] projected-vertices=%d"
                 % (
                     side,
-                    target_front_y,
-                    target_back_y,
+                    hem_front_y,
+                    hem_back_y,
+                    shoulder_front_y,
+                    shoulder_back_y,
+                    hem_sample_count,
+                    shoulder_sample_count,
                     y,
-                    clearance,
+                    depth_slope,
                     min(projected_target_xs),
                     max(projected_target_xs),
                     len(projected_target_points),
                 )
             )
-            return App.Placement(App.Vector(panel_origin_x, y, hem_z), rot)
+            return App.Placement(
+                App.Vector(panel_origin_x, y, hem_z),
+                panel_rotation,
+            )
         if side == "front":
             y = (shoulder_left.y + shoulder_right.y) / 2.0 - clearance
         elif side == "back":
