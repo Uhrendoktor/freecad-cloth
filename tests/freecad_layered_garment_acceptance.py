@@ -1928,6 +1928,33 @@ def run_acceptance() -> None:
                 current_positions,
                 shirt_hem_boundary_indices,
             )
+            panel_hem_records = []
+            for panel_name, panel_piece_name in sorted(base.panel_piece_names.items()):
+                if panel_piece_name not in shirt_piece_names:
+                    continue
+                panel_boundaries = base.panel_boundary_edges.get(panel_name, ())
+                if len(panel_boundaries) <= SEAM_BOTTOM_EDGE:
+                    continue
+                panel_indices = tuple(
+                    sorted({int(index) for index in panel_boundaries[SEAM_BOTTOM_EDGE]})
+                )
+                if not panel_indices:
+                    continue
+                panel_min, panel_max = boundary_bounds_mm(current_positions, panel_indices)
+                panel_hem_records.append(
+                    {
+                        "panel_name": str(panel_name),
+                        "piece_name": str(panel_piece_name),
+                        "particle_count": len(panel_indices),
+                        "min_mm": list(panel_min),
+                        "max_mm": list(panel_max),
+                        "drift_mm": max(0.0, shirt_bottom_z - panel_min[2]),
+                    }
+                )
+            _log(
+                "shirt-hem-panel-checkpoint=%d %s"
+                % (step, json.dumps(panel_hem_records, sort_keys=True))
+            )
             hem_boundary_drift_mm = max(0.0, shirt_bottom_z - hem_bounds_min[2])
             global_bounds_hem_drop_mm = max(0.0, shirt_bottom_z - shirt_bounds_min[2])
             shirt_fit_metrics = {
