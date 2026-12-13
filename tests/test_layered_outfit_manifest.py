@@ -7,7 +7,10 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
-from tools.ci.validate_layered_outfit import validate_manifest
+from tools.ci.validate_layered_outfit import (
+    MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM,
+    validate_manifest,
+)
 
 IMAGE_WIDTH = 960
 IMAGE_HEIGHT = 720
@@ -404,6 +407,27 @@ def test_validator_rejects_stationary_skirt_panel(tmp_path: Path) -> None:
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(ValueError, match="skirt panel did not move"):
+        validate_manifest(manifest_path)
+
+
+
+@pytest.mark.parametrize("role", ("skirt_body", "waistband"))
+def test_validator_rejects_skirt_panel_that_falls_away_from_the_mannequin(
+    tmp_path: Path,
+    role: str,
+) -> None:
+    """Reject skirt/waistband panels whose mean displacement exceeds the retention envelope."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    panel = next(
+        record
+        for record in manifest["checkpoints"][-1]["panel_motion"]
+        if record["role"] == role
+    )
+    panel["mean_displacement_mm"] = MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM + 1.0
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="mannequin-retention envelope"):
         validate_manifest(manifest_path)
 
 
