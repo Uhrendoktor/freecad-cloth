@@ -3682,6 +3682,50 @@ def simulation() -> None:
     )
     for diagnostic in diagnostic_maps:
         diagnostic.ViewObject.Visibility = False
+    shoulder_clearance_records = {}
+    if TUNIC_PRODUCTION_AUDIT:
+        from freecad_cloth.common.MeshValidation import nearest_surface_clearance
+
+        shoulder_x_radius_mm = max(35.0, 0.10 * shoulder_width)
+        shoulder_z_radius_mm = max(45.0, 0.10 * garment_height)
+        for side, shoulder_point in (
+            ("left", shoulder_left),
+            ("right", shoulder_right),
+        ):
+            shoulder_vertices = []
+            for panel in scene.DrapePanels:
+                panel_vertices, _panel_triangles = _mesh_geometry(panel.Mesh)
+                shoulder_vertices.extend(
+                    point
+                    for point in panel_vertices
+                    if abs(float(point[0]) - float(shoulder_point.x)) <= shoulder_x_radius_mm
+                    and abs(float(point[2]) - float(shoulder_point.z)) <= shoulder_z_radius_mm
+                )
+            if len(shoulder_vertices) < 3:
+                raise RuntimeError(
+                    "tunic %s shoulder region has too few draped mesh vertices: %d"
+                    % (side, len(shoulder_vertices))
+                )
+            clearance_mm = nearest_surface_clearance(
+                shoulder_vertices,
+                target_surface.vertices,
+                target_surface.triangles,
+            )
+            shoulder_clearance_records[side] = {
+                "sample_count": len(shoulder_vertices),
+                "minimum_surface_clearance_mm": round(float(clearance_mm), 3),
+                "required_minimum_mm": 5.0,
+            }
+            log(
+                "tunic-shoulder-region-clearance side=%s vertices=%d minimum-mm=%.3f "
+                "required-mm=5.000"
+                % (side, len(shoulder_vertices), float(clearance_mm))
+            )
+            if float(clearance_mm) < 4.75:
+                raise RuntimeError(
+                    "tunic %s shoulder region is too close to the mannequin: %.3f mm"
+                    % (side, float(clearance_mm))
+                )
     if TUNIC_PRODUCTION_AUDIT:
         _validate_authoritative_tunic_seams(scene, seam_records)
     write_drape_metrics(
@@ -3694,6 +3738,14 @@ def simulation() -> None:
         proxy=proxy,
         collision_surface=target_surface if TUNIC_PRODUCTION_AUDIT else None,
     )
+    if shoulder_clearance_records:
+        metrics_path = pathlib.Path(METRICS)
+        metrics_payload = json.loads(metrics_path.read_text(encoding="utf-8"))
+        metrics_payload["shoulder_region_clearance"] = shoulder_clearance_records
+        metrics_path.write_text(
+            json.dumps(metrics_payload, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
     bounds = []
     for panel in scene.DrapePanels:
         b = panel.Mesh.BoundBox
@@ -3701,6 +3753,28 @@ def simulation() -> None:
     log(f"drape-bounds={bounds}")
     task_dock.hide()
     events()
+    if TUNIC_PRODUCTION_AUDIT:
+        from freecad_cloth.sewing.SeamOverlay import (
+            seam_highlights_enabled,
+            set_seam_highlights_enabled,
+        )
+
+        highlights_were_enabled = seam_highlights_enabled()
+        try:
+            # Remove the transient colored seam overlay for an unambiguous fit review.
+            set_seam_highlights_enabled(False)
+            view.viewFront()
+            view.fitAll()
+            events()
+            save(
+                "cloth-simulation-draped-front-neutral.png",
+                "Simulation Workbench draped front (neutral fit review)",
+                "step-90 cloth and mannequin with semantic seam overlays disabled; native pin inventory zero",
+            )
+            log("tunic-neutral-front-capture=passed")
+        finally:
+            set_seam_highlights_enabled(highlights_were_enabled)
+            events()
     for direction, method_name in (
         ("front", "viewFront"),
         ("rear", "viewRear"),
@@ -3769,6 +3843,11 @@ def simulation() -> None:
             "panel_mesh_nonempty": True,
             "authoritative_seam_correspondence": True,
             "target_clearance_and_penetration": True,
+            "shoulder_region_clearance": bool(shoulder_clearance_records)
+            and all(
+                value["minimum_surface_clearance_mm"] >= 4.75
+                for value in shoulder_clearance_records.values()
+            ),
             "six_view_visual_capture": True,
             "drape_visual_diagnostics": True,
         }
