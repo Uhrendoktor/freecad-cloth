@@ -82,6 +82,8 @@ SHIRT_BODY_CLEARANCE_MM = 14.0
 SKIRT_BODY_CLEARANCE_MM = 6.0
 WAISTBAND_NEGATIVE_EASE_MM = 24.0
 WAISTBAND_HEIGHT_MM = 100.0
+# Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
+MINIMUM_WAISTBAND_SECTION_SAMPLES = 20
 SHIRT_NECKLINE_RATIO = 0.60
 SHIRT_NECKLINE_DROP = 0.03
 SHIRT_ARMHOLE_EDGE_RATIO = 0.76
@@ -1170,8 +1172,8 @@ def run_acceptance() -> None:
         bottom_section = section_measurements.get(int(round(waistband_bottom_z)), {})
         top_section = section_measurements.get(int(round(waistband_top_z)), {})
         if (
-            int(bottom_section.get("sample_count", 0)) < 50
-            or int(top_section.get("sample_count", 0)) < 50
+            int(bottom_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES
+            or int(top_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES
         ):
             raise RuntimeError("waistband anatomical edge sections have too few body samples")
         waistband_top_radius_x_mm = max(
