@@ -52,36 +52,62 @@ def test_accumulated_size_sums_all_artifacts() -> None:
     )
 
 
-def test_main_push_artifacts_are_not_subject_to_ten_mb_limit(
+def test_main_push_exempts_documentation_renders_but_caps_validation_artifacts(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Allow larger full-validation and documentation uploads on infrequent main pushes."""
+    """Exclude main-only README renders while retaining the 10 MB evidence limit."""
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
     monkeypatch.setenv("GITHUB_TOKEN", "test-token")
     monkeypatch.setenv("GITHUB_RUN_ID", "42")
     monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    artifacts = [
+        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
+        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
+        {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
+        {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
+        {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
+    ]
     monkeypatch.setattr(
         check_artifact_budget,
         "fetch_run_artifacts",
-        Mock(
-            return_value=[
-                {
-                    "name": "avatar-documentation-assets",
-                    "size_in_bytes": MAX_ARTIFACT_BYTES + 1,
-                },
-                {"name": "diagnostic-evidence", "size_in_bytes": 2_000_000},
-            ]
-        ),
+        Mock(return_value=artifacts),
     )
 
     assert main() == 0
 
     output = capsys.readouterr().out
-    assert "artifact-budget=not-enforced" in output
-    assert f"main_push_artifact_bytes={MAX_ARTIFACT_BYTES + 1 + 2_000_000}" in output
+    assert "artifact-budget=6000000/10000000 bytes" in output
+    assert "documentation_artifacts=3" in output
+    assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
 
+
+def test_main_push_still_caps_non_documentation_artifacts(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Reject oversized acceptance evidence on main even when render inputs are exempt."""
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setenv("GITHUB_RUN_ID", "42")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    artifacts = [
+        {"name": "acceptance-evidence", "size_in_bytes": 9_000_000},
+        {"name": "diagnostic-evidence", "size_in_bytes": 1_000_001},
+        {"name": "avatar-documentation-assets", "size_in_bytes": 5_000_000},
+    ]
+    monkeypatch.setattr(
+        check_artifact_budget,
+        "fetch_run_artifacts",
+        Mock(return_value=artifacts),
+    )
+
+    assert main() == 1
+
+    output = capsys.readouterr().out
+    assert "artifact-budget=10000001/10000000 bytes" in output
 
 def test_pr_push_enforces_ten_mb_for_every_artifact_name(
     monkeypatch: pytest.MonkeyPatch,
