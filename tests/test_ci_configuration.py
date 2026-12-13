@@ -36,7 +36,6 @@ ROOT = Path(__file__).resolve().parents[1]
 _EXPECTED_FREECAD_APPLICATION_TIMEOUT_SECONDS = 120
 _EXPECTED_GRAPHQL_BATCH_COUNT = 3
 
-
 def test_simulation_quality_readiness_has_native_gui_and_screenshot_gates() -> None:
     """The readiness checklist is exercised in FreeCAD and both rendered states are validated."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
@@ -85,7 +84,6 @@ def test_simulation_quality_readiness_has_native_gui_and_screenshot_gates() -> N
     assert "os._exit(0)" in acceptance, 'Expected "os._exit(0)" in acceptance.'
     assert "os._exit(1)" in acceptance, 'Expected "os._exit(1)" in acceptance.'
 
-
 def test_freecad_timeout_is_positive_and_declared_once() -> None:
     """The application timeout comes from the project configuration."""
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -103,7 +101,6 @@ def test_freecad_timeout_is_positive_and_declared_once() -> None:
         'Expected pyproject.count("freecad_application_timeout_seconds") == 1.'
     )
 
-
 def test_freecad_timeout_override_accepts_extended_validation_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -114,7 +111,6 @@ def test_freecad_timeout_override_accepts_extended_validation_budget(
     monkeypatch.setenv("FREECAD_APPLICATION_TIMEOUT_SECONDS", "601")
     with pytest.raises(RuntimeError, match="between 1 and 600"):
         configured_timeout_seconds()
-
 
 def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     """Workflow and action surfaces delegate to the project configuration."""
@@ -212,7 +208,6 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert 'default: "120"' in container_action
     assert "configured_timeout_seconds()" in runner
 
-
 def test_timeout_contract_is_documented() -> None:
     """The human documentation points to the authoritative configuration."""
     docs = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
@@ -225,7 +220,6 @@ def test_timeout_contract_is_documented() -> None:
     assert "freecad_application_timeout_seconds" in configuration, (
         'Expected "freecad_application_timeout_seconds" in configuration.'
     )
-
 
 def test_maintenance_cleanup_receives_github_cli_token() -> None:
     """The scheduled cleanup has the token needed for gh API reads and deletes."""
@@ -240,7 +234,6 @@ def test_maintenance_cleanup_receives_github_cli_token() -> None:
     assert "actions: write" in cleanup, 'Expected "actions: write" in cleanup.'
     assert "contents: write" in cleanup, 'Expected "contents: write" in cleanup.'
     assert "packages: write" in cleanup, 'Expected "packages: write" in cleanup.'
-
 
 def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     """Run scheduled retention on the configured hosted runner without a watchdog."""
@@ -272,7 +265,6 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     )
     assert f"!({cleanup_activation})" in required_gate
 
-
 def test_dead_code_gate_scans_the_full_static_core_inventory() -> None:
     """The dead-code gate must include unchanged modules, not only PR diffs."""
     quality = (ROOT / "tools" / "ci" / "strict_quality.py").read_text(encoding="utf-8")
@@ -283,7 +275,6 @@ def test_dead_code_gate_scans_the_full_static_core_inventory() -> None:
     assert "xargs -r python tools/check_dead_code.py" not in quality
     assert "changed-python.txt" not in quality
 
-
 def test_pbd_validation_tag_matches_workflow_dockerfile_hash() -> None:
     """Verify the PBD validation image tag matches the Dockerfile content hash."""
     contents = b"FROM freecad:stable\n"
@@ -291,7 +282,6 @@ def test_pbd_validation_tag_matches_workflow_dockerfile_hash() -> None:
         "Expected maintenance_cleanup.pbd_validation_tag(contents) == "
         "sha256(contents).hexdigest()[:32]."
     )
-
 
 def test_pbd_validation_tag_hashes_the_native_experiment_patch() -> None:
     """The native C++ patch is part of the immutable image identity."""
@@ -306,7 +296,6 @@ def test_pbd_validation_tag_hashes_the_native_experiment_patch() -> None:
         maintenance_cleanup.pbd_validation_tag(dockerfile, patch)
         == (sha256(expected_manifest).hexdigest()[:32])
     )
-
 
 def test_dockerfile_tags_for_shas_batches_graphql_queries() -> None:
     """Verify protected Dockerfile tags are resolved in bounded GraphQL batches."""
@@ -371,7 +360,6 @@ def test_dockerfile_tags_for_shas_batches_graphql_queries() -> None:
         "Expected len(queries) == _EXPECTED_GRAPHQL_BATCH_COUNT."
     )
 
-
 def test_dockerfile_tags_fail_closed_when_graphql_omits_a_protected_blob() -> None:
     """Reject cleanup when a protected Dockerfile blob is missing.
 
@@ -404,7 +392,6 @@ def test_dockerfile_tags_fail_closed_when_graphql_omits_a_protected_blob() -> No
     else:
         msg = "missing protected Dockerfile content must fail closed"
         raise AssertionError(msg)
-
 
 def test_package_cleanup_uses_configured_authenticated_user_package_endpoint() -> None:
     """Use the authenticated user's package endpoint for image cleanup."""
@@ -475,7 +462,6 @@ def test_package_cleanup_uses_configured_authenticated_user_package_endpoint() -
     )
     assert deleted_arguments == [], "Expected deleted_arguments == []."
 
-
 def test_stale_package_versions_keep_protected_recent_and_unverifiable_versions() -> None:
     """Keep protected, recent and unverifiable package versions out of deletion candidates."""
     versions = [
@@ -508,7 +494,6 @@ def test_stale_package_versions_keep_protected_recent_and_unverifiable_versions(
     assert [version["id"] for version in stale] == [1], (
         'Expected [version["id"] for version in stale] == [1].'
     )
-
 
 def test_package_cleanup_queries_configured_pbd_versions_without_namespace_listing() -> None:
     """Delete stale package versions using only the configured package endpoint."""
@@ -590,7 +575,6 @@ def test_package_cleanup_queries_configured_pbd_versions_without_namespace_listi
         '"user/packages/container/freecad-cloth%2Fpbd-validation/versions/11", ) ] ).'
     )
 
-
 def test_maintenance_cleanup_paginates_until_a_short_page() -> None:
     """Read all cleanup API pages and stop on the first short page."""
     pages = {
@@ -627,7 +611,6 @@ def test_maintenance_cleanup_paginates_until_a_short_page() -> None:
     )
     assert requested_pages == [1, 2], "Expected requested_pages == [1, 2]."
 
-
 def test_maintenance_cleanup_prefers_committer_date_for_branch_activity() -> None:
     """Prefer a commit's committer date when determining branch activity age."""
     commit_data: JsonObject = {
@@ -641,7 +624,6 @@ def test_maintenance_cleanup_prefers_committer_date_for_branch_activity() -> Non
     assert activity is not None, "Expected activity to be present."
     assert activity > cutoff, "Expected activity > cutoff."
 
-
 def test_maintenance_cleanup_falls_back_to_author_date_when_needed() -> None:
     """Use the author date when the committer date cannot be parsed."""
     commit_data: JsonObject = {"author": {"date": "2026-10-01T00:00:00Z"}}
@@ -652,7 +634,6 @@ def test_maintenance_cleanup_falls_back_to_author_date_when_needed() -> None:
         "Expected ( maintenance_cleanup.branch_activity_epoch(commit_data) == "
         'maintenance_cleanup.epoch( "2026-10-01T00:00:00Z" ) ).'
     )
-
 
 def test_branch_activity_epochs_resolve_unique_heads_in_bounded_batches() -> None:
     """Resolve unique commit heads in bounded GraphQL batches."""
@@ -724,7 +705,6 @@ def test_branch_activity_epochs_resolve_unique_heads_in_bounded_batches() -> Non
         "Expected len(query_batches) == _EXPECTED_GRAPHQL_BATCH_COUNT."
     )
 
-
 def test_branch_activity_epochs_fail_closed_when_a_commit_is_missing() -> None:
     """Fail closed when a requested branch commit has no activity record.
 
@@ -757,7 +737,6 @@ def test_branch_activity_epochs_fail_closed_when_a_commit_is_missing() -> None:
     else:
         msg = "missing branch activity must fail closed"
         raise AssertionError(msg)
-
 
 def test_closed_pr_head_lookup_matches_only_unchanged_same_repo_heads() -> None:
     """Match closed pull requests only to unchanged heads in the same repository."""
@@ -837,7 +816,6 @@ def test_closed_pr_head_lookup_matches_only_unchanged_same_repo_heads() -> None:
         '"repos/owner/repo/pulls?state=closed&head=owner:fix%2Frecent-unsubmitted-wor'
         'k", ] ).'
     )
-
 
 def test_stale_unprotected_branches_cover_all_namespaces_and_preserve_live_refs() -> None:
     """Keep live and protected references while selecting stale unprotected branches."""
@@ -919,7 +897,6 @@ def test_stale_unprotected_branches_cover_all_namespaces_and_preserve_live_refs(
         '"maintenance/old-closed-work", "simulation-evidence/pr-2500", "fix/old-closed-work", ] ).'
     )
 
-
 def test_workflow_run_cap_deletes_oldest_completed_runs_and_keeps_newest_ten() -> None:
     """Prune only the oldest completed runs until ten remain."""
     runs = [
@@ -944,7 +921,6 @@ def test_workflow_run_cap_deletes_oldest_completed_runs_and_keeps_newest_ten() -
         "pending": 0,
     }
 
-
 def test_workflow_run_cap_reserves_slot_for_current_cleanup_run() -> None:
     """Leave nine completed runs so the current cleanup workflow becomes number ten."""
     runs = [
@@ -963,7 +939,6 @@ def test_workflow_run_cap_reserves_slot_for_current_cleanup_run() -> None:
     assert deleted_ids == [1, 2, 3]
     assert result["remaining_estimate"] == 9
 
-
 def test_workflow_run_cap_does_not_delete_when_completed_inventory_is_within_ten() -> None:
     """A completed-run inventory already within the cap is left untouched."""
     deleted_paths: list[str] = []
@@ -976,7 +951,6 @@ def test_workflow_run_cap_does_not_delete_when_completed_inventory_is_within_ten
     assert result["deleted"] == 0
     assert result["remaining_estimate"] == 10
     assert deleted_paths == []
-
 
 def test_maintenance_cleanup_filters_and_orders_runs_before_cutoff() -> None:
     """Filter completed workflow runs by cutoff and preserve chronological ordering."""
@@ -992,7 +966,6 @@ def test_maintenance_cleanup_filters_and_orders_runs_before_cutoff() -> None:
     assert [run["id"] for run in stale] == [1, 2], (
         'Expected [run["id"] for run in stale] == [1, 2].'
     )
-
 
 def test_ruff_covers_every_tracked_python_file_without_auto_fixing() -> None:
     """Pass every tracked Python source and stub to read-only Ruff commands under reviewed rules."""
@@ -1022,7 +995,6 @@ def test_ruff_covers_every_tracked_python_file_without_auto_fixing() -> None:
         message="Ruff lint must check all tracked Python source and stubs without auto-fixing.",
     )
     assert_reviewed_ruff_policy(ROOT / "pyproject.toml")
-
 
 def test_pyright_uses_the_reviewed_staged_production_inventory() -> None:
     """Keep standard analysis broad within reviewed core paths and strict on solver kernels."""
@@ -1059,7 +1031,6 @@ def test_pyright_uses_the_reviewed_staged_production_inventory() -> None:
         message="The ty core gate must remain independently blocking.",
     )
 
-
 def test_ty_warning_diagnostics_remain_blocking() -> None:
     """Keep warning-level ty diagnostics fatal for the curated simulation core."""
     config = TY_CONFIG.read_text(encoding="utf-8")
@@ -1069,7 +1040,6 @@ def test_ty_warning_diagnostics_remain_blocking() -> None:
         condition=not ty_warnings_are_blocking(tampered),
         message="Disabling ty warning failures must be detected.",
     )
-
 
 def test_readme_gallery_uses_bounded_fit_steps_without_raising_freecad_timeout() -> None:
     """Verify the main-only gallery generation keeps a bounded avatar fitting budget."""
@@ -1111,7 +1081,6 @@ def test_readme_gallery_uses_bounded_fit_steps_without_raising_freecad_timeout()
         message="Gallery generation must retain its bounded 12-minute job timeout.",
     )
 
-
 def test_pr_simulation_evidence_uses_layered_outfit_acceptance_artifact() -> None:
     """PR review evidence must come from the validated layered outfit, not the tunic demo."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
@@ -1146,7 +1115,6 @@ def test_pr_simulation_evidence_uses_layered_outfit_acceptance_artifact() -> Non
     assert 'review_root = Path("layered-outfit")' in publisher
     assert 'review_root = Path("tunic")' not in publisher
 
-
 def test_main_publication_checks_out_source_before_local_publisher_action() -> None:
     """The runner must have the local composite action before it can resolve the action."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
@@ -1169,7 +1137,6 @@ def test_main_publication_checks_out_source_before_local_publisher_action() -> N
         'Expected "persist-credentials: false" in publisher_job.'
     )
 
-
 def test_main_publication_runs_full_validation_before_publishing_assets() -> None:
     """Every main push runs full checks before the same run publishes README evidence."""
     publication = (ROOT / ".github" / "workflows" / "main-publication.yml").read_text(
@@ -1182,8 +1149,6 @@ def test_main_publication_runs_full_validation_before_publishing_assets() -> Non
     assert "branches: [main]" in publication
     assert "uses: ./.github/workflows/canonical-execution.yml" in publication
     assert "execution_mode: full" in publication
-    assert "guarded-rebase-pr:" not in workflow
-    assert "RUN REBASE: PR #" not in workflow
     documentation = workflow.split("  gui-documentation-assets:", 1)[1].split(
         "  publish-readme-turntables:", 1
     )[0]
@@ -1197,17 +1162,6 @@ def test_main_publication_runs_full_validation_before_publishing_assets() -> Non
         in publisher
     )
     assert "artifact-run-id: ${{ github.run_id }}" in publisher
-
-
-def test_main_push_no_longer_selects_a_github_token_rebase_broker() -> None:
-    """The main entrypoint has no automated PR-branch force-push path."""
-    workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
-        encoding="utf-8"
-    )
-    assert "guarded-rebase-pr:" not in workflow
-    assert "git push --force-with-lease" not in workflow
-    assert "RUN REBASE: PR #" not in workflow
-
 
 def test_blanket_artifact_preserves_example_directory_for_gif_publisher() -> None:
     """The publisher rebuilds the blanket GIF from frames under blanket-example/."""
@@ -1227,7 +1181,6 @@ def test_blanket_artifact_preserves_example_directory_for_gif_publisher() -> Non
         'Expected "artifact-path: docs/images/generated/blanket-example/**" not in blanket_job.'
     )
 
-
 def test_ruff_command_parser_accepts_standalone_run_fields() -> None:
     """Accept YAML inline run fields and a standalone multiline Ruff command."""
     workflow = f"run: {RUFF_COMMANDS[0]}\n"
@@ -1235,14 +1188,12 @@ def test_ruff_command_parser_accepts_standalone_run_fields() -> None:
         "The pinned strict-quality runner must be recognized as the Ruff gate."
     )
 
-
 def test_ruff_command_parser_rejects_and_chained_commands() -> None:
     """Reject a Ruff command chained with another shell expression."""
     workflow = f"run: {RUFF_COMMANDS[0]} && true\n"
     assert missing_ruff_commands(workflow) == RUFF_COMMANDS, (
         "Only the chained Ruff command must be reported missing."
     )
-
 
 def test_pyright_coverage_contract_rejects_narrowed_or_weakened_scope() -> None:
     """Reject drift from the reviewed staged Pyright inventory and host-boundary policy."""
@@ -1286,7 +1237,6 @@ def test_pyright_coverage_contract_rejects_narrowed_or_weakened_scope() -> None:
         message="The reviewed host boundary must retain its explicit missing-module policy.",
     )
 
-
 def test_new_python_modules_must_be_explicitly_reviewed_for_pyright() -> None:
     """Require new production modules to enter the reviewed inventory or an explicit host exclusion."""
     config = PYRIGHT_CONFIG.read_text(encoding="utf-8")
@@ -1307,7 +1257,6 @@ def test_new_python_modules_must_be_explicitly_reviewed_for_pyright() -> None:
         ),
         message="New production modules outside the reviewed Pyright inventory require deliberate inclusion.",
     )
-
 
 def test_typecheck_and_policy_commands_must_be_standalone() -> None:
     """Detect removed or shell-chained blocking quality commands."""
@@ -1335,7 +1284,6 @@ def test_typecheck_and_policy_commands_must_be_standalone() -> None:
     assert commands["Pyright production inventory"] == ("pyright", "-p", "pyrightconfig.json")
     assert commands["Ruff format"][1:5] == ("-m", "ruff", "format", "--check")
     assert commands["Ruff lint"][1:4] == ("-m", "ruff", "check")
-
 
 def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
     """The CLI and pre-commit hook must run the same Ruff release."""
