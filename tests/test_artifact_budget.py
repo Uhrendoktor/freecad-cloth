@@ -35,6 +35,7 @@ def test_documentation_capture_artifacts_are_reported_outside_validation_budget(
     """Keep transient README publication frames separate from validation evidence."""
     artifacts = [
         {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
+        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
         {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
         {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
         {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
@@ -42,8 +43,11 @@ def test_documentation_capture_artifacts_are_reported_outside_validation_budget(
 
     validation = artifacts_in_validation_budget(artifacts)
 
-    assert [item["name"] for item in validation] == ["avatar-pose-ui"]
-    assert accumulated_size(validation) == 4_000_000
+    assert [item["name"] for item in validation] == [
+        "avatar-pose-ui",
+        "layered-outfit-acceptance",
+    ]
+    assert accumulated_size(validation) == 6_000_000
     assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
 
 
