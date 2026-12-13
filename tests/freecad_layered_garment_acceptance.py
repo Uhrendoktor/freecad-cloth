@@ -1708,7 +1708,7 @@ def run_acceptance() -> None:
         scene.GravityX = 0.0
         scene.GravityY = 0.0
         scene.GravityZ = -9810.0
-        scene.FabricFriction = 0.55
+        scene.FabricFriction = 0.85
         scene.FabricTransparency = 0
 
         for obj in doc.Objects:
@@ -2393,6 +2393,7 @@ def run_acceptance() -> None:
                     shirt_waistband_back_initial_y_gap_mm,
                 ),
                 "particle_distance_mm": float(scene.ParticleDistance),
+                "mannequin_contact_friction_coefficient": float(scene.FabricFriction),
                 "pin_constraints": {"mode": str(scene.PinMode), "count": 0},
                 "shirt_armhole_endpoints": underarm_records,
             },
@@ -2409,6 +2410,7 @@ def run_acceptance() -> None:
                 "avatar": saved_avatar_record,
                 "garment_groups": saved_garment_group_records,
                 "body_clearance_by_group_mm": saved_body_clearance_by_group,
+                "mannequin_contact_friction_coefficient": float(scene.FabricFriction),
                 "shirt_armhole_endpoints": underarm_records,
                 "garment_group_colors": {
                     "shirt": [0.10, 0.34, 0.78],
