@@ -35,7 +35,7 @@ class AvatarHierarchicalPoseTests(unittest.TestCase):
         fitted = ((1.0, 2.0, 3.0), (3.0, 4.0, 5.0))
         skeleton = {"joints": {"joint": [0, 1]}}
         with patch(
-            "freecad_cloth.avatar.HierarchicalPose.np.mean",
+            "numpy.mean",
             side_effect=AssertionError("singleton mappings must not call NumPy mean"),
         ):
             mapper = _make_anny_rig_mapper(source, fitted, skeleton)
