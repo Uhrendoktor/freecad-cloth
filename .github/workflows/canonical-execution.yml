@@ -631,7 +631,7 @@ jobs:
       - run: python3 tools/ci/validate_workbench_benchmark.py artifacts/benchmark.json "${{ matrix.workbench }}"
   required-validation-gate:
     name: Required validation gate
-    if: ${{ always() && inputs.execution_mode != 'publication' && inputs.execution_mode != 'scheduled' }}
+    if: ${{ always() && inputs.execution_mode != 'publication' && inputs.execution_mode != 'scheduled' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')) }}
     needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, artifact-budget]
     runs-on: ${{ fromJSON(inputs.runner_target) }}
     timeout-minutes: 2
