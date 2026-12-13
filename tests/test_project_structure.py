@@ -4,7 +4,11 @@
 import ast
 import re
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
+from typing import cast
+
+import yaml
 
 from support.assertions import require
 
@@ -209,57 +213,114 @@ def test_human_documentation_contract() -> None:
     )
 
 
+def _load_workflow_mapping(path: Path) -> Mapping[str, object]:
+    """Parse a GitHub Actions workflow as YAML configuration rather than source text."""
+    loaded: object = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    if not isinstance(loaded, Mapping):
+        raise AssertionError(f"Expected a workflow mapping in {path}")
+    return cast(Mapping[str, object], loaded)
+
+
+def _mapping_value(parent: Mapping[str, object], key: str) -> Mapping[str, object]:
+    """Read a nested mapping from parsed workflow configuration."""
+    value = parent.get(key)
+    if not isinstance(value, Mapping):
+        raise AssertionError(f"Expected workflow configuration mapping at {key!r}")
+    return cast(Mapping[str, object], value)
+
+
 def test_canonical_workflow_pr_validation_contract() -> None:
-    """Preserve the canonical workflow's trusted PR, merge-queue, and publication boundaries."""
+    """Preserve the dispatch, PR, merge-queue, and publication workflow configuration."""
     root = Path(__file__).resolve().parents[1]
     workflows = root / ".github" / "workflows"
-    shared = (workflows / "canonical-execution.yml").read_text(encoding="utf-8")
-    commit = (workflows / "commit-validation.yml").read_text(encoding="utf-8")
-    publication = (workflows / "main-publication.yml").read_text(encoding="utf-8")
+    shared = _load_workflow_mapping(workflows / "canonical-execution.yml")
+    commit = _load_workflow_mapping(workflows / "commit-validation.yml")
+    publication = _load_workflow_mapping(workflows / "main-publication.yml")
+
+    shared_triggers = _mapping_value(shared, "on")
+    commit_triggers = _mapping_value(commit, "on")
+    publication_triggers = _mapping_value(publication, "on")
 
     require(
-        condition=("workflow_call:" in shared),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("workflow_call" in shared_triggers),
+        message="test_canonical_workflow_pr_validation_contract: shared engine must be reusable",
     )
     require(
-        condition=("pull_request:" not in shared),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("pull_request" not in shared_triggers),
+        message="test_canonical_workflow_pr_validation_contract: PR trigger belongs in entrypoint",
     )
     require(
-        condition=("pull_request_target:" not in shared + commit + publication),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=(
+            not any(
+                "pull_request_target" in triggers
+                for triggers in (shared_triggers, commit_triggers, publication_triggers)
+            )
+        ),
+        message="test_canonical_workflow_pr_validation_contract: untrusted PR target is forbidden",
+    )
+
+    pull_request = _mapping_value(commit_triggers, "pull_request")
+    require(
+        condition=(
+            pull_request.get("types")
+            == ["opened", "synchronize", "reopened", "ready_for_review", "edited"]
+        ),
+        message="test_canonical_workflow_pr_validation_contract: preserve PR lifecycle events",
+    )
+
+    dispatch = _mapping_value(commit_triggers, "workflow_dispatch")
+    dispatch_inputs = _mapping_value(dispatch, "inputs")
+    execution_mode = _mapping_value(dispatch_inputs, "execution_mode")
+    pr_number = _mapping_value(dispatch_inputs, "pr_number")
+    require(
+        condition=(
+            execution_mode.get("type") == "choice"
+            and execution_mode.get("default") == "full"
+            and execution_mode.get("options") == ["full"]
+        ),
+        message="test_canonical_workflow_pr_validation_contract: dispatch is full-validation only",
     )
     require(
-        condition=("types: [opened, synchronize, reopened, ready_for_review, edited]" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=(pr_number.get("type") == "string" and pr_number.get("required") == "false"),
+        message="test_canonical_workflow_pr_validation_contract: PR number is an optional input",
+    )
+
+    commit_jobs = _mapping_value(commit, "jobs")
+    full_validation = _mapping_value(commit_jobs, "full-validation")
+    full_validation_with = _mapping_value(full_validation, "with")
+    require(
+        condition=(
+            full_validation.get("uses") == "./.github/workflows/canonical-execution.yml"
+            and full_validation_with.get("execution_mode") == "full"
+            and "inputs.pr_number" in str(full_validation_with.get("pr_number", ""))
+        ),
+        message="test_canonical_workflow_pr_validation_contract: manual dispatch reaches full engine",
+    )
+
+    merge_group = _mapping_value(commit_triggers, "merge_group")
+    require(
+        condition=(merge_group.get("types") == ["checks_requested"]),
+        message="test_canonical_workflow_pr_validation_contract: preserve merge-queue trigger",
     )
     require(
-        condition=("workflow_dispatch:" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=("required-merge-validation" in commit_jobs),
+        message="test_canonical_workflow_pr_validation_contract: required merge gate is configured",
     )
+
+    publication_push = _mapping_value(publication_triggers, "push")
     require(
-        condition=("branches: [main]" in publication),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=(publication_push.get("branches") == ["main"]),
+        message="test_canonical_workflow_pr_validation_contract: publication is main-only",
     )
+    publication_jobs = _mapping_value(publication, "jobs")
+    publish = _mapping_value(publication_jobs, "publish")
+    publish_with = _mapping_value(publish, "with")
     require(
-        condition=("execution_mode: full" in publication),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
-    )
-    require(
-        condition=("merge_group:" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
-    )
-    require(
-        condition=("types: [checks_requested]" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
-    )
-    require(
-        condition=("Required merge validation" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
-    )
-    require(
-        condition=("required-merge-validation:" in commit),
-        message="test_canonical_workflow_pr_valida...: required condition failed",
+        condition=(
+            publish.get("uses") == "./.github/workflows/canonical-execution.yml"
+            and publish_with.get("execution_mode") == "full"
+        ),
+        message="test_canonical_workflow_pr_validation_contract: main push uses full validation",
     )
 
 
