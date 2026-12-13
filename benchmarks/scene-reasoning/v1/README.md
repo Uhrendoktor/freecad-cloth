@@ -88,10 +88,26 @@ python tools/ci/scene_reasoning_benchmark.py score \
 
 Scoring reports stage/status/verdict accuracy, piece/edge/landmark localization precision/recall/F1, group-relation accuracy and key coverage, coordinate/metric key coverage (including missing and unexpected keys), complete-map coordinate RMSE in mm and metric RMSE, matched-key diagnostic RMSE for incomplete maps, cross-view consistency, unsupported-claim rate, and false-pass/false-fail flags. Incomplete coordinate or metric maps do not receive a complete-map RMSE. It is deterministic and offline.
 
+## Supplementary collision-ladder observation
+
+A second supplementary artifact is retained: avatar collision-ladder rung 10 from run #48622429824, artifact #16444436786, source commit `ec5497dfd4fd4cbea1f75adc6ced0ffbdd955e9b`. The two-piece case begins with six supplied seam particle pairs spanning 80 mm. On the fixed PBD run, those same correspondences converge to a maximum final gap of 0.024589 mm by step 90, while the result remains finite with zero reported target penetration. The artifact ZIP SHA-256 is `bf11cf4c51ee7d1ad2e68d2e7eb6e8e22ffae71ad0ce08a167314f04363b1c5d`.
+
+This is useful supplementary evidence against treating every large **initial** seam gap as a wrong-edge failure. It is explicitly not a wrong/reversed semantic-edge case: the six supplied correspondences are valid and converge. The avatar ladder is not a fully mapped garment-fit scene; visual fit is not assessed and the verdict remains uncertain. It is therefore marked `matched_case=false` with `scene_map_status=partial`, and does not increase matched family coverage. The manifest, embedded artifact observation, run log and six rung images are hash-pinned in `dataset.json`.
+
+Verify the archive and files after downloading the `simulation-collision-ladder` artifact from run #48622429824:
+
+```bash
+sha256sum simulation-collision-ladder.zip
+unzip simulation-collision-ladder.zip -d /tmp/avatar-ladder
+python tools/ci/scene_reasoning_benchmark.py validate
+```
+
+Expected archive digest: `bf11cf4c51ee7d1ad2e68d2e7eb6e8e22ffae71ad0ce08a167314f04363b1c5d`.
+
 ## Current limitations
 
 - Two matched triplets are a seed, not a comparative evaluation sample. No model response has been run; model version is `not_run`.
 - Five required case families are not seeded: valid/invalid Sketcher pairs, wrong/reversed edge counterfactuals, transform/front-back counterfactuals, garment-group contact-vs-clearance pairs, and body-vs-inter-cloth failure pairs. The sixth family is partial: the tunic case has valid topology/seams and a quantified fit-review warning, but not confirmed fit acceptance.
 - Image reordering, unfamiliar viewpoints and changed-world-relation counterfactuals are not yet seeded.
-- The supplementary shoulder-seam failure has images/logs but no complete CAD map; it is excluded from matched condition scoring.
+- The supplementary shoulder-seam failure has images/logs but no final CAD manifest/FCStd; it is excluded from matched scoring. The avatar-ladder large-gap seam is also supplementary only: its provided particle correspondences converge, so it is not a wrong/reversed-edge case and it has no independent garment-fit adjudication.
 - No model capability claim or aggregate benchmark result is supported by this seed.
