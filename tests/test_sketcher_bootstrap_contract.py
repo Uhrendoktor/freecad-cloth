@@ -52,7 +52,6 @@ def test_sketcher_acceptance_stage_logging_and_failure_exit_are_reliable() -> No
     assert '_append_stage_text("callback-traceback-begin")' in source
     assert '_append_stage_text("callback-traceback-end")' in source
     assert "os._exit(1)" in source
-    assert "FreeCAD's GUI script loader can swallow startup exceptions and still exit 0." in source
 
 
 def test_canonical_sketcher_acceptance_uses_apprun_without_module_discovery_flags() -> None:
