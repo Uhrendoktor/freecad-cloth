@@ -101,7 +101,7 @@ def latest_artifacts_by_name(
 
 
 def is_main_branch_publication_run(event_name: str, ref: str) -> bool:
-    """Return whether an Actions run is an uncapped push to the main branch."""
+    """Return whether an Actions run is a push to the main branch."""
     return event_name == "push" and ref == "refs/heads/main"
 
 
@@ -121,7 +121,7 @@ def artifacts_in_validation_budget(
         exclude_documentation_publication_artifacts: True only for a push to main.
 
     Returns:
-        Non-documentation artifacts for the main-push size report, or every artifact otherwise.
+        Artifacts counted against the 10 MB evidence budget.
     """
     if not exclude_documentation_publication_artifacts:
         return list(artifacts)
@@ -341,7 +341,7 @@ def fetch_run_artifacts(repository: str, run_id: int, token: str) -> list[Mappin
 
 
 def main() -> int:
-    """Report artifact sizes and enforce the limit for every non-main run.
+    """Report artifact sizes and enforce the limit on all non-render evidence.
 
     Returns:
         Process status indicating whether the artifact budget was satisfied.
