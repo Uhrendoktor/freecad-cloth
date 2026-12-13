@@ -1192,7 +1192,10 @@ def test_main_publication_runs_full_validation_before_publishing_assets() -> Non
     )[0]
     assert "inputs.execution_mode == 'full' && github.event_name == 'push'" in documentation
     assert "needs: [local_runner_readiness, pbd_validation_image]" in documentation
-    assert "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]" in publisher
+    assert (
+        "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]"
+        in publisher
+    )
     assert "artifact-run-id: ${{ github.run_id }}" in publisher
 
 
