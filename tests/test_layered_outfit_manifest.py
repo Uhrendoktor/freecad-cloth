@@ -544,7 +544,10 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
     assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0" in source
+    assert "WAISTBAND_NEGATIVE_EASE_MM = 24.0" in source
     assert "SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0" in source
+    assert "save-reload-inter-cloth-config=passed groups=%d clearance_mm=%.3f " in source
+    assert "reloaded solver did not retain inter-garment contact activation" not in source
     assert "shirt_bottom_z = waistband_top_z + SHIRT_HEM_START_ABOVE_WAISTBAND_MM" in source
     assert "outer_shell_front_back_targets(" in source
     assert "SHIRT_WAISTBAND_INITIAL_Y_GAP_MM," in source
