@@ -65,3 +65,20 @@ def test_canonical_sketcher_acceptance_uses_apprun_without_module_discovery_flag
     assert (
         "validate-command: python3 tools/ci/validate_acceptance.py ${{ matrix.case }}" not in job
     ), "Sketcher acceptance must use the canonical GUI runner, not a direct command."
+
+
+def test_sketcher_stage_writer_creates_missing_parent_directories() -> None:
+    """The Sketcher progress log must work from a clean checkout without artifacts/."""
+    source = (ROOT / "tests" / "freecad_sketcher_acceptance.py").read_text(encoding="utf-8")
+    assert "def _append_stage_text(message: str) -> None:" in source
+    assert "path.parent.mkdir(parents=True, exist_ok=True)" in source
+    assert "_append_stage_text(message)" in source
+
+
+def test_sketcher_top_level_acceptance_errors_exit_nonzero() -> None:
+    """A top-level GUI acceptance exception must not be reported as a successful FreeCAD exit."""
+    source = (ROOT / "tests" / "freecad_sketcher_acceptance.py").read_text(encoding="utf-8")
+    handler = source.rsplit("except BaseException:", maxsplit=1)[-1]
+    assert "_quit_application()" in handler
+    assert "os._exit(1)" in handler
+    assert "raise" not in handler
