@@ -341,7 +341,7 @@ def fetch_run_artifacts(repository: str, run_id: int, token: str) -> list[Mappin
 
 
 def main() -> int:
-    """Report artifact sizes and enforce the limit on all non-render evidence.
+    """Report sizes and enforce the 10 MB limit with a main-push-only render exception.
 
     Returns:
         Process status indicating whether the artifact budget was satisfied.
