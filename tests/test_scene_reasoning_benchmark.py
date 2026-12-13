@@ -304,3 +304,8 @@ def test_avatar_large_initial_seam_gap_is_retained_as_unmatched_evidence(
     assert truth["verdict"] == "uncertain"
     assert "valid supplied correspondence" in truth["note"]
     assert "wrong/reversed" in case["exclusion_reason"]
+    log_assets = [asset for asset in case["assets"] if asset["kind"] == "log"]
+    assert [asset["path"] for asset in log_assets] == ["avatar-ladder-run.log"]
+    invalid = copy.deepcopy(dataset)
+    invalid["supplementary_cases"][0]["assets"][2]["kind"] = "database"
+    assert any("kind must be image, scene_map, report, or log" in error for error in validate_dataset(invalid))
