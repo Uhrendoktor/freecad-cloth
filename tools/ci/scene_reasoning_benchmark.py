@@ -295,7 +295,11 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
                 errors.append(f"{label}.combined must contain both images and a scene map")
             condition_assets[condition_name] = {_asset_identity(asset) for asset in assets}
         images_condition = conditions.get("images_only", {})
-        raw_images = images_condition.get("assets", []) if isinstance(images_condition, Mapping) else []
+        raw_images: list[JsonValue] = []
+        if isinstance(images_condition, Mapping):
+            raw_image_values = images_condition.get("assets", [])
+            if isinstance(raw_image_values, list):
+                raw_images = raw_image_values
         image_paths = {
             str(asset.get("path"))
             for asset in raw_images
