@@ -865,6 +865,7 @@ def _cli() -> int:
     prepare.add_argument("--case-id", required=True)
     prepare.add_argument("--condition", choices=CONDITIONS, required=True)
     prepare.add_argument("--image-order", choices=IMAGE_ORDER_VARIANTS, default="original")
+    prepare.add_argument("--viewpoint-variant", default="all_evidence")
     prepare.add_argument("--output", type=Path, required=True)
     score = subparsers.add_parser(
         "score", help="score a saved response JSON without live inference"
@@ -898,7 +899,11 @@ def _cli() -> int:
             return 0
         if args.command == "prepare":
             payload = build_condition_payload(
-                dataset, args.case_id, args.condition, image_order=args.image_order
+                dataset,
+                args.case_id,
+                args.condition,
+                image_order=args.image_order,
+                viewpoint_variant=args.viewpoint_variant,
             )
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(
