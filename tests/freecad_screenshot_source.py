@@ -3718,8 +3718,7 @@ def simulation() -> None:
             }
             log(
                 "tunic-shoulder-region-clearance side=%s vertices=%d minimum-mm=%.3f "
-                "required-mm=4.750"
-                % (side, len(shoulder_vertices), float(clearance_mm))
+                "required-mm=4.750" % (side, len(shoulder_vertices), float(clearance_mm))
             )
             if float(clearance_mm) < 4.75:
                 raise RuntimeError(
