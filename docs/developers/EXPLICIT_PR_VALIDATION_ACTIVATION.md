@@ -20,7 +20,7 @@ Do not attempt to grant `GITHUB_TOKEN` workflow-file permissions through workflo
 Reintroducing automated workflow-file pushes would require a separately provisioned credential
 with the appropriate repository workflow permission and an explicit security review.
 
-For an explicit full validation of a same-repository PR head:
+For an explicit full validation of a same-repository PR head, use the `workflow_dispatch` event with `execution_mode=full`:
 
 1. Open the **Actions** tab and select **PR and merge validation**.
 2. Select **Run workflow**, choose the PR branch, and set `pr_number` to the PR number.
