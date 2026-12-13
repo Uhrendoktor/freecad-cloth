@@ -1,4 +1,4 @@
-name: Main documentation publication
+name: Main CI and documentation publication
 run-name: Main CI and documentation publication
 
 on:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   publish:
-    name: Main push execution
+    name: Full CI and README publication
     permissions:
       actions: write
       contents: write
