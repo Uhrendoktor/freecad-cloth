@@ -16,6 +16,7 @@ from tools.ci.pytest_collection_contract import (
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "canonical-execution.yml"
 
+
 def _job_block(source: str, job: str) -> str:
     """Extract one named job block from workflow source text.
 
