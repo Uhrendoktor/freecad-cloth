@@ -475,6 +475,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     source = source_path.read_text(encoding="utf-8")
     assert '"shirt-shoulder-world-diagnostics="' in source
     assert '"shirt-shoulder-reference-depth "' in source
+    assert '"shirt-hem-panel-checkpoint="' in source
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
     assert "shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM" in source
