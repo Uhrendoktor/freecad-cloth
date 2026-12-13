@@ -2829,8 +2829,6 @@ def simulation() -> None:
             "Mannequin near-T pose before cloth",
             "FK pose verified by shoulder-to-wrist geometry before draping",
         )
-    target_ys = [float(vertex[1]) for vertex in target_surface.vertices]
-    y_span = max(target_ys) - min(target_ys)
     x_mid = (shoulder_left.x + shoulder_right.x) / 2.0
     shoulder_z = (shoulder_left.z + shoulder_right.z) / 2.0
     hem_z = hip_point.z
@@ -2841,19 +2839,68 @@ def simulation() -> None:
         if TUNIC_PRODUCTION_AUDIT
         else max(450.0, panel_width + 100.0)
     )
-    # Add 10% horizontal ease at the underarms and shoulders without changing fit height.
+    # Keep the proven 10% horizontal ease; the 15% experiment self-intersected the
+    # authored inward armhole arcs before simulation. Shoulder headroom and fit depth
+    # are handled independently below.
     panel_width *= 1.10
     hem_width *= 1.10
-    # Raise the shoulder seam above the avatar landmark so free drape can settle it down.
     shoulder_headroom_mm = 20.0
-    garment_height = max(560.0, (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94)
+    garment_height = (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94
+    if garment_height <= 0.0:
+        raise RuntimeError("canonical tunic garment height must remain positive")
+    actual_headroom_mm = 0.94 * garment_height - (shoulder_z - hem_z)
     log(
         "tunic-shoulder-headroom target-mm=%.1f actual-mm=%.1f"
-        % (shoulder_headroom_mm, 0.94 * garment_height - (shoulder_z - hem_z))
+        % (shoulder_headroom_mm, actual_headroom_mm)
     )
-    body_depth = max(120.0, min(260.0, y_span))
-    clearance = max(20.0, 0.08 * body_depth)
+    if abs(actual_headroom_mm - shoulder_headroom_mm) > 1.0:
+        raise RuntimeError(
+            "canonical tunic shoulder headroom differs from its authored 20 mm target"
+        )
+    # Start the unpinned garment at the native body-contact shell. The 5 mm target
+    # thickness with 8 mm voxel has a 5 mm effective collision tolerance; the old
+    # 20.8 mm standoff left the tunic unsupported while its shoulder/side seams closed.
+    clearance = 5.0
     rot = App.Rotation(App.Vector(1, 0, 0), 90.0)
+
+    if TUNIC_PRODUCTION_AUDIT:
+        # Keep anatomical references and the target mesh in one document/world
+        # frame. This separates genuine shoulder asymmetry from a bad landmark
+        # or left/right coordinate mapping in the visual acceptance.
+        for shoulder_side, landmark in (
+            ("left", shoulder_left),
+            ("right", shoulder_right),
+        ):
+            shoulder_vertices = [
+                vertex
+                for vertex in target_surface.vertices
+                if abs(float(vertex[0]) - float(landmark.x)) <= 75.0
+                and abs(float(vertex[2]) - float(landmark.z)) <= 100.0
+            ]
+            if shoulder_vertices:
+                shoulder_bounds = [
+                    [
+                        round(min(float(vertex[axis]) for vertex in shoulder_vertices), 3),
+                        round(max(float(vertex[axis]) for vertex in shoulder_vertices), 3),
+                    ]
+                    for axis in range(3)
+                ]
+            else:
+                shoulder_bounds = None
+            log(
+                "tunic-shoulder-landmark-audit side=%s landmark-mm=%r samples=%d "
+                "target-bounds-mm=%r"
+                % (
+                    shoulder_side,
+                    (
+                        round(float(landmark.x), 3),
+                        round(float(landmark.y), 3),
+                        round(float(landmark.z), 3),
+                    ),
+                    len(shoulder_vertices),
+                    shoulder_bounds,
+                )
+            )
 
     def target_relative_piece_placement(
         side: str,
@@ -2873,46 +2920,103 @@ def simulation() -> None:
             ValueError: If side is neither "front" nor "back".
         """
         if TUNIC_PRODUCTION_AUDIT:
+            import math
+
+            from tests.support.layered_outfit_support import (
+                panel_depth_profile_placement_y,
+                sample_local_torso_depth,
+            )
+
             panel_origin_x = x_mid - hem_width / 2.0
-            torso_half_width = max(80.0, 0.30 * shoulder_width)
-            projected_target_ys = [
-                float(vertex[1])
+            # Retain the full authored-outline overlap check, but derive panel depth
+            # from local hip and shoulder bands instead of unrelated global extrema.
+            projected_target_points = [
+                (float(vertex[0]), float(vertex[1]))
                 for vertex in target_surface.vertices
-                if abs(float(vertex[0]) - x_mid) <= torso_half_width
-                and _projected_point_within_outline_margin(
+                if _projected_point_within_outline_margin(
                     float(vertex[0]) - panel_origin_x,
                     float(vertex[2]) - hem_z,
                     outline,
                     clearance,
                 )
             ]
-            if not projected_target_ys:
-                msg = "canonical tunic torso silhouette does not overlap DrapeTarget projections"
+            if not projected_target_points:
+                msg = "canonical tunic panel outline does not overlap DrapeTarget projections"
                 raise RuntimeError(msg)
-            target_front_y = min(projected_target_ys)
-            target_back_y = max(projected_target_ys)
+            projected_target_xs = [point[0] for point in projected_target_points]
+            torso_half_width_mm = max(80.0, 0.30 * shoulder_width)
+            hem_front_y, hem_back_y, hem_sample_count = sample_local_torso_depth(
+                target_surface.vertices,
+                center_x_mm=x_mid,
+                center_z_mm=hem_z,
+                half_width_mm=torso_half_width_mm,
+                half_height_mm=35.0,
+                minimum_samples=50,
+            )
+            shoulder_front_y, shoulder_back_y, shoulder_sample_count = sample_local_torso_depth(
+                target_surface.vertices,
+                center_x_mm=x_mid,
+                center_z_mm=shoulder_z + 10.0,
+                half_width_mm=torso_half_width_mm,
+                half_height_mm=22.0,
+                minimum_samples=50,
+            )
+            front_panel_y, front_depth_slope = panel_depth_profile_placement_y(
+                hem_front_y - clearance,
+                hem_z,
+                shoulder_front_y - clearance,
+                shoulder_z + 10.0,
+                hem_z,
+            )
+            back_panel_y, back_depth_slope = panel_depth_profile_placement_y(
+                hem_back_y + clearance,
+                hem_z,
+                shoulder_back_y + clearance,
+                shoulder_z + 10.0,
+                hem_z,
+            )
+            front_rotation = App.Rotation(
+                App.Vector(1.0, 0.0, 0.0),
+                math.degrees(math.atan2(1.0, front_depth_slope)),
+            )
+            back_rotation = App.Rotation(
+                App.Vector(1.0, 0.0, 0.0),
+                math.degrees(math.atan2(1.0, back_depth_slope)),
+            )
             if side == "front":
-                y = target_front_y - clearance
+                y = front_panel_y
+                panel_rotation = front_rotation
+                depth_slope = front_depth_slope
             elif side == "back":
-                y = target_back_y + clearance
+                y = back_panel_y
+                panel_rotation = back_rotation
+                depth_slope = back_depth_slope
             else:
                 msg = "tunic target-relative side must be front or back"
                 raise ValueError(msg)
             log(
-                "tunic-placement-depth side=%s projected-target-y=[%.2f, %.2f] "
-                "panel-y=%.2f clearance-mm=%.2f torso-x=[%.2f, %.2f] projected-vertices=%d"
+                "tunic-placement-depth-profile side=%s hem-y=[%.2f, %.2f] "
+                "shoulder-y=[%.2f, %.2f] samples=%d/%d panel-y=%.2f "
+                "depth-slope=%.6f outline-x=[%.2f, %.2f] projected-vertices=%d"
                 % (
                     side,
-                    target_front_y,
-                    target_back_y,
+                    hem_front_y,
+                    hem_back_y,
+                    shoulder_front_y,
+                    shoulder_back_y,
+                    hem_sample_count,
+                    shoulder_sample_count,
                     y,
-                    clearance,
-                    x_mid - torso_half_width,
-                    x_mid + torso_half_width,
-                    len(projected_target_ys),
+                    depth_slope,
+                    min(projected_target_xs),
+                    max(projected_target_xs),
+                    len(projected_target_points),
                 )
             )
-            return App.Placement(App.Vector(panel_origin_x, y, hem_z), rot)
+            return App.Placement(
+                App.Vector(panel_origin_x, y, hem_z),
+                panel_rotation,
+            )
         if side == "front":
             y = (shoulder_left.y + shoulder_right.y) / 2.0 - clearance
         elif side == "back":
@@ -2955,10 +3059,38 @@ def simulation() -> None:
         piece.Sketch.Placement = piece.Placement
         return piece, outline
 
-    # Widen the neck opening and lift the shoulder seams 20 mm over the mannequin's shoulder landmark.
+    # Narrow the neckline after the pin-free production audit showed the 0.72
+    # opening let the sewn shell migrate off both shoulders under gravity.
+    # Preserve the measured 20 mm shoulder headroom; do not add fixed particles.
     front_side, back_side = ("back", "front") if TUNIC_PRODUCTION_AUDIT else ("front", "back")
-    front, front_outline = make_piece("VisualTunicFront", front_side, 0.72, 0.03)
-    back, back_outline = make_piece("VisualTunicBack", back_side, 0.72, 0.03)
+    front, front_outline = make_piece("VisualTunicFront", front_side, 0.66, 0.03)
+    back, back_outline = make_piece("VisualTunicBack", back_side, 0.66, 0.03)
+
+    if TUNIC_PRODUCTION_AUDIT:
+        for piece, outline in ((front, front_outline), (back, back_outline)):
+            for shoulder_side, point_index, landmark in (
+                ("right", 3, shoulder_right),
+                ("left", 6, shoulder_left),
+            ):
+                local_x, local_z = outline[point_index]
+                world_point = piece.Placement.multVec(App.Vector(local_x, local_z, 0))
+                log(
+                    "tunic-authored-shoulder-world piece=%s side=%s "
+                    "pattern-mm=(%.3f,%.3f) world-mm=(%.3f,%.3f,%.3f) "
+                    "landmark-mm=(%.3f,%.3f,%.3f)"
+                    % (
+                        piece.Name,
+                        shoulder_side,
+                        float(local_x),
+                        float(local_z),
+                        float(world_point.x),
+                        float(world_point.y),
+                        float(world_point.z),
+                        float(landmark.x),
+                        float(landmark.y),
+                        float(landmark.z),
+                    )
+                )
 
     def log_tunic_outline_topology(piece: _PatternPiece) -> None:
         """Log sampled boundary and crossing-edge evidence before sewing or draping.
@@ -3672,6 +3804,49 @@ def simulation() -> None:
     )
     for diagnostic in diagnostic_maps:
         diagnostic.ViewObject.Visibility = False
+    shoulder_clearance_records = {}
+    if TUNIC_PRODUCTION_AUDIT:
+        from freecad_cloth.common.MeshValidation import nearest_surface_clearance
+
+        shoulder_x_radius_mm = max(35.0, 0.10 * shoulder_width)
+        shoulder_z_radius_mm = max(45.0, 0.10 * garment_height)
+        for side, shoulder_point in (
+            ("left", shoulder_left),
+            ("right", shoulder_right),
+        ):
+            shoulder_vertices = []
+            for panel in scene.DrapePanels:
+                panel_vertices, _panel_triangles = _mesh_geometry(panel.Mesh)
+                shoulder_vertices.extend(
+                    point
+                    for point in panel_vertices
+                    if abs(float(point[0]) - float(shoulder_point.x)) <= shoulder_x_radius_mm
+                    and abs(float(point[2]) - float(shoulder_point.z)) <= shoulder_z_radius_mm
+                )
+            if len(shoulder_vertices) < 3:
+                raise RuntimeError(
+                    "tunic %s shoulder region has too few draped mesh vertices: %d"
+                    % (side, len(shoulder_vertices))
+                )
+            clearance_mm = nearest_surface_clearance(
+                shoulder_vertices,
+                target_surface.vertices,
+                target_surface.triangles,
+            )
+            shoulder_clearance_records[side] = {
+                "sample_count": len(shoulder_vertices),
+                "minimum_surface_clearance_mm": round(float(clearance_mm), 3),
+                "required_minimum_mm": 4.75,
+            }
+            log(
+                "tunic-shoulder-region-clearance side=%s vertices=%d minimum-mm=%.3f "
+                "required-mm=4.750" % (side, len(shoulder_vertices), float(clearance_mm))
+            )
+            if float(clearance_mm) < 4.75:
+                raise RuntimeError(
+                    "tunic %s shoulder region is too close to the mannequin: %.3f mm"
+                    % (side, float(clearance_mm))
+                )
     if TUNIC_PRODUCTION_AUDIT:
         _validate_authoritative_tunic_seams(scene, seam_records)
     write_drape_metrics(
@@ -3684,6 +3859,14 @@ def simulation() -> None:
         proxy=proxy,
         collision_surface=target_surface if TUNIC_PRODUCTION_AUDIT else None,
     )
+    if shoulder_clearance_records:
+        metrics_path = pathlib.Path(METRICS)
+        metrics_payload = json.loads(metrics_path.read_text(encoding="utf-8"))
+        metrics_payload["shoulder_region_clearance"] = shoulder_clearance_records
+        metrics_path.write_text(
+            json.dumps(metrics_payload, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
     bounds = []
     for panel in scene.DrapePanels:
         b = panel.Mesh.BoundBox
@@ -3691,6 +3874,28 @@ def simulation() -> None:
     log(f"drape-bounds={bounds}")
     task_dock.hide()
     events()
+    if TUNIC_PRODUCTION_AUDIT:
+        from freecad_cloth.sewing.SeamOverlay import (
+            seam_highlights_enabled,
+            set_seam_highlights_enabled,
+        )
+
+        highlights_were_enabled = seam_highlights_enabled()
+        try:
+            # Remove the transient colored seam overlay for an unambiguous fit review.
+            set_seam_highlights_enabled(False)
+            view.viewFront()
+            view.fitAll()
+            events()
+            save(
+                "cloth-simulation-draped-front-neutral.png",
+                "Simulation Workbench draped front (neutral fit review)",
+                "step-90 cloth and mannequin with semantic seam overlays disabled; native pin inventory zero",
+            )
+            log("tunic-neutral-front-capture=passed")
+        finally:
+            set_seam_highlights_enabled(highlights_were_enabled)
+            events()
     for direction, method_name in (
         ("front", "viewFront"),
         ("rear", "viewRear"),
@@ -3759,6 +3964,11 @@ def simulation() -> None:
             "panel_mesh_nonempty": True,
             "authoritative_seam_correspondence": True,
             "target_clearance_and_penetration": True,
+            "shoulder_region_clearance": bool(shoulder_clearance_records)
+            and all(
+                value["minimum_surface_clearance_mm"] >= 4.75
+                for value in shoulder_clearance_records.values()
+            ),
             "six_view_visual_capture": True,
             "drape_visual_diagnostics": True,
         }

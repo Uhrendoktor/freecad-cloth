@@ -3,6 +3,7 @@
 
 import contextlib
 import os
+import sys
 import tempfile
 import time
 from collections.abc import Sequence
@@ -12,6 +13,12 @@ from typing import TYPE_CHECKING, Protocol
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tests.support.freecad_pin_free import assert_unpinned
 
 if TYPE_CHECKING:
     from PySide2 import QtWidgets
@@ -228,6 +235,8 @@ def run_acceptance() -> None:
         if scene is None:
             msg = "public Simulation Create command did not create a ClothSimulation object"
             raise RuntimeError(msg)
+        scene.PinMode = "None"
+        scene.PinSelection = []
         scene.ClothPieces = [front, back]
 
         target_body = doc.addObject("Part::Feature", "QualityAcceptanceTarget")
@@ -284,6 +293,12 @@ def run_acceptance() -> None:
         if fast["particles"] <= 0:
             msg = "Fast preset did not build a real simulation discretization"
             raise RuntimeError(msg)
+        assert_unpinned(
+            scene,
+            "initial quality simulation",
+            log=_progress,
+            example="simulation quality acceptance",
+        )
 
         panel = SimulationQualityTaskPanel(scene)
         Gui.Control.showDialog(panel)
@@ -369,6 +384,25 @@ def run_acceptance() -> None:
             if scene is None or target is None or target_body is None:
                 msg = "quality simulation did not survive save/reload"
                 raise RuntimeError(msg)
+            # Native PBD objects are intentionally transient and are rebuilt by
+            # the restored document proxy on recompute after reopening the file.
+            reloaded.recompute()
+            _events()
+            _progress("document-recomputed-after-reload")
+            restored_proxy = scene.Proxy
+            restored_base = restored_proxy._base_or_restore()
+            _progress(
+                "restored-proxy-link=%s restored-backend=%s"
+                % (
+                    getattr(restored_proxy, "Object", None) is scene,
+                    restored_base.backend is not None,
+                )
+            )
+            if restored_base.backend is None:
+                raise RuntimeError("restored quality proxy did not rebuild its native solver")
+            assert_unpinned(
+                scene, "save/reload", log=_progress, example="simulation quality acceptance"
+            )
             persisted = (
                 str(scene.QualityPreset),
                 float(scene.FabricDensity),
@@ -469,6 +503,9 @@ def run_acceptance() -> None:
             if int(scene.Steps) != 1 or not bool(scene.FiniteState):
                 msg = "public Simulation Step did not recover after stale-target refresh"
                 raise RuntimeError(msg)
+            assert_unpinned(
+                scene, "post-reload step", log=_progress, example="simulation quality acceptance"
+            )
             App.closeDocument(reloaded.Name)
             doc = None
         print("simulation quality persistence acceptance passed", flush=True)

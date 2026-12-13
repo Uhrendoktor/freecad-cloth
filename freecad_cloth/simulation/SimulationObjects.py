@@ -460,12 +460,14 @@ def _simulation_source_signature(obj, pieces):
             sorted(str(value) for value in getattr(obj, "GarmentBodyClearanceByGroup", ()) or ())
         ),
     )
+    friction_signature = float(getattr(obj, "FabricFriction", 0.5))
     return (
         pattern_signature,
         target_signature,
         int(getattr(obj, "StitchSamples", 8)),
         pin_signature,
         inter_cloth_signature,
+        friction_signature,
     )
 
 
@@ -1020,6 +1022,7 @@ class SimulationProxy:
             inter_cloth_groups=inter_cloth_groups,
             inter_cloth_clearance_mm=inter_cloth_clearance,
             body_clearance_by_particle_mm=body_clearance_by_particle,
+            friction_coefficient=float(getattr(obj, "FabricFriction", 0.5)),
         )
         self.panel_indices = {}
         self.panel_triangles = {}
@@ -1092,6 +1095,7 @@ class SimulationProxy:
             pins=pins,
             stitches=tuple((stitch.a, stitch.b) for stitch in system.stitches),
             collision_surface=collision_surface,
+            friction_coefficient=float(getattr(obj, "FabricFriction", 0.5)),
         )
         self.panel_indices = {
             "DrapePanelA": tuple(range(offset)),
@@ -1182,7 +1186,9 @@ def create_simulation_scene(
     scene.addProperty("App::PropertyLinkGlobal", "DrapeTarget", "Selection")
     scene.addProperty("App::PropertyEnumeration", "PinMode", "Quality")
     scene.PinMode = list(PIN_MODE_NAMES)
-    scene.PinMode = "Automatic"
+    # New scenes start as free drapes. Automatic/Explicit remain available for
+    # deliberately configured user-authored simulations and legacy saved scenes.
+    scene.PinMode = "None"
     scene.addProperty("App::PropertyStringList", "PinSelection", "Selection").PinSelection = []
     scene.addProperty("App::PropertyStringList", "SeamSelection", "Selection").SeamSelection = []
     scene.addProperty("App::PropertyStringList", "GarmentGroups", "Simulation").GarmentGroups = []
