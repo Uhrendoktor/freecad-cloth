@@ -5,11 +5,60 @@ import pytest
 
 from tests.support.layered_outfit_support import (
     boundary_bounds_mm,
+    envelope_panel_depth_origin_y,
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
     sample_local_torso_depth,
     sample_surface_cross_section,
 )
+
+
+def test_panel_depth_envelope_preserves_clearance_across_intermediate_heights() -> None:
+    """A panel profile must clear a curved torso at more than its two reference planes."""
+    samples = (
+        (0.0, -10.0, 10.0),
+        (5.0, -20.0, 20.0),
+        (10.0, -10.0, 10.0),
+    )
+
+    front_origin, front_shift = envelope_panel_depth_origin_y(
+        -15.0,
+        0.0,
+        0.0,
+        samples,
+        clearance_mm=5.0,
+        side="front",
+    )
+    back_origin, back_shift = envelope_panel_depth_origin_y(
+        15.0,
+        0.0,
+        0.0,
+        samples,
+        clearance_mm=5.0,
+        side="back",
+    )
+
+    assert front_origin == pytest.approx(-25.0)
+    assert front_shift == pytest.approx(-10.0)
+    assert back_origin == pytest.approx(25.0)
+    assert back_shift == pytest.approx(10.0)
+    assert all(
+        front_y - front_origin >= 5.0
+        and back_origin - back_y >= 5.0
+        for _z, front_y, back_y in samples
+    )
+
+
+def test_panel_depth_envelope_rejects_invalid_samples() -> None:
+    """Malformed depth samples must not silently bypass a placement clearance."""
+    with pytest.raises(ValueError, match="requires body samples"):
+        envelope_panel_depth_origin_y(
+            0.0, 0.0, 0.0, (), clearance_mm=5.0, side="front"
+        )
+    with pytest.raises(ValueError, match="side must be front or back"):
+        envelope_panel_depth_origin_y(
+            0.0, 0.0, 0.0, ((0.0, -10.0, 10.0),), clearance_mm=5.0, side="middle"
+        )
 
 
 def test_surface_cross_section_interpolates_triangles_and_clips_to_torso_window() -> None:

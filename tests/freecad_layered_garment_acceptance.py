@@ -1771,10 +1771,10 @@ def run_acceptance() -> None:
             "skirt|%.1f" % SKIRT_BODY_CLEARANCE_MM,
         ]
         scene.QualityPreset = "Fast"
-        # The fitted 232 mm side joins need at least twelve boundary vertices for
-        # twelve exact seam pairs. Twenty-millimetre spacing yields thirteen vertices
-        # while retaining the authored straight semantic edge and the 12-pair gate.
-        scene.ParticleDistance = 20.0
+        # The body-fitted side joins narrow to roughly 165 mm. Twelve-millimetre
+        # spacing preserves at least twelve boundary pairs on both waistband sides;
+        # the authored seam-count and gap acceptance limits remain unchanged.
+        scene.ParticleDistance = 12.0
         # The 260-439 mm skirt/waistband joins need dense correspondence. The
         # sampler selects existing boundary particles, so 32 requests the full
         # available edge resolution rather than the previous eight-pair cap.

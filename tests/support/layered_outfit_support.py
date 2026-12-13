@@ -7,6 +7,63 @@ from collections.abc import Sequence
 from math import isfinite
 
 
+def envelope_panel_depth_origin_y(
+    origin_y_mm: float,
+    depth_slope: float,
+    reference_z_mm: float,
+    depth_samples: Sequence[tuple[float, float, float]],
+    *,
+    clearance_mm: float,
+    side: str,
+) -> tuple[float, float]:
+    """Shift a linear panel depth profile outwards to clear every sampled body band.
+
+    Args:
+        origin_y_mm: Current panel-origin Y coordinate at the reference height.
+        depth_slope: Change in panel Y per millimetre of world Z.
+        reference_z_mm: World Z coordinate corresponding to origin_y_mm.
+        depth_samples: (world Z, front-most Y, back-most Y) body samples.
+        clearance_mm: Required non-negative body-to-cloth separation.
+        side: "front" for the negative-Y shell or "back" for the positive-Y shell.
+
+    Returns:
+        Adjusted origin Y and its signed outward shift (negative front, positive back).
+
+    Raises:
+        ValueError: If coordinates, side, or samples are invalid.
+    """
+    values = (origin_y_mm, depth_slope, reference_z_mm, clearance_mm)
+    if not all(isfinite(float(value)) for value in values):
+        raise ValueError("panel depth envelope coordinates must be finite")
+    if clearance_mm < 0.0:
+        raise ValueError("panel depth envelope clearance must be non-negative")
+    if side not in ("front", "back"):
+        raise ValueError("panel depth envelope side must be front or back")
+    if not depth_samples:
+        raise ValueError("panel depth envelope requires body samples")
+
+    margins: list[float] = []
+    for sample in depth_samples:
+        if len(sample) != 3:
+            raise ValueError("panel depth samples must contain Z, front Y and back Y")
+        sample_z, front_y, back_y = (float(value) for value in sample)
+        if not all(isfinite(value) for value in (sample_z, front_y, back_y)):
+            raise ValueError("panel depth samples must be finite")
+        panel_y = float(origin_y_mm) + float(depth_slope) * (
+            sample_z - float(reference_z_mm)
+        )
+        if side == "front":
+            margins.append(front_y - float(clearance_mm) - panel_y)
+        else:
+            margins.append(panel_y - (back_y + float(clearance_mm)))
+
+    minimum_margin = min(margins)
+    if minimum_margin >= 0.0:
+        return float(origin_y_mm), 0.0
+    shift_y = minimum_margin if side == "front" else -minimum_margin
+    return float(origin_y_mm) + shift_y, shift_y
+
+
 def sample_surface_cross_section(
     vertices: Sequence[Sequence[float]],
     triangles: Sequence[Sequence[int]],

@@ -943,7 +943,7 @@ def test_layered_outfit_uses_fitted_waistband_ease_at_native_contact_clearance()
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
     assert "WAISTBAND_NEGATIVE_EASE_MM = 24.0" in source
-    assert "scene.ParticleDistance = 20.0" in source
+    assert "scene.ParticleDistance = 12.0" in source
     assert "SKIRT_BODY_CLEARANCE_MM = 6.0" in source
     assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source
     assert "- WAISTBAND_NEGATIVE_EASE_MM" in source

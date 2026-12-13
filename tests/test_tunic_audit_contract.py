@@ -147,8 +147,17 @@ def test_tunic_fixture_uses_arrangement_points_and_unpinned_neckline() -> None:
     assert "boundary_index >= len(boundary_chains)" not in source, (
         'Contract failed: "boundary_index >= len(boundary_chains)...'
     )
-    assert "nearest_target_clearance" in source, (
-        'Contract failed: "nearest_target_clearance" in source'
+    assert "nearest_target_observation" in source, (
+        'Contract failed: "nearest_target_observation" in source'
+    )
+    assert "tunic-step0-nearest-pair clearance-mm=" in source, (
+        'Contract failed: "tunic-step0-nearest-pair clearance-mm=" in source'
+    )
+    assert "envelope_panel_depth_origin_y(" in source, (
+        'Contract failed: "envelope_panel_depth_origin_y(" in source'
+    )
+    assert "depth_profile_samples" in source, (
+        'Contract failed: "depth_profile_samples" in source'
     )
     assert "step0-target-vertex-clearance-mm=" in source, (
         'Contract failed: "step0-target-vertex-clearance-mm=" in ...'

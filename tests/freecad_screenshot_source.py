@@ -2923,6 +2923,7 @@ def simulation() -> None:
             import math
 
             from tests.support.layered_outfit_support import (
+                envelope_panel_depth_origin_y,
                 panel_depth_profile_placement_y,
                 sample_local_torso_depth,
             )
@@ -2951,6 +2952,7 @@ def simulation() -> None:
                 abs(projected_x_max_mm - x_mid),
             )
             torso_half_width_mm = max(80.0, projected_half_width_mm + clearance)
+            profile_top_z_mm = shoulder_z + 10.0
             hem_front_y, hem_back_y, hem_sample_count = sample_local_torso_depth(
                 target_surface.vertices,
                 center_x_mm=x_mid,
@@ -2962,24 +2964,75 @@ def simulation() -> None:
             shoulder_front_y, shoulder_back_y, shoulder_sample_count = sample_local_torso_depth(
                 target_surface.vertices,
                 center_x_mm=x_mid,
-                center_z_mm=shoulder_z + 10.0,
+                center_z_mm=profile_top_z_mm,
                 half_width_mm=torso_half_width_mm,
                 half_height_mm=22.0,
                 minimum_samples=50,
+            )
+            profile_segment_count = max(
+                1,
+                int(math.ceil((profile_top_z_mm - hem_z) / 30.0)),
+            )
+            depth_profile_samples: list[tuple[float, float, float]] = [
+                (hem_z, hem_front_y, hem_back_y)
+            ]
+            intermediate_sample_counts: list[int] = []
+            for sample_index in range(1, profile_segment_count):
+                sample_z_mm = hem_z + (
+                    (profile_top_z_mm - hem_z) * sample_index / profile_segment_count
+                )
+                sample_front_y, sample_back_y, sample_count = sample_local_torso_depth(
+                    target_surface.vertices,
+                    center_x_mm=x_mid,
+                    center_z_mm=sample_z_mm,
+                    half_width_mm=torso_half_width_mm,
+                    half_height_mm=22.0,
+                    minimum_samples=50,
+                )
+                depth_profile_samples.append((sample_z_mm, sample_front_y, sample_back_y))
+                intermediate_sample_counts.append(sample_count)
+            depth_profile_samples.append(
+                (profile_top_z_mm, shoulder_front_y, shoulder_back_y)
             )
             front_panel_y, front_depth_slope = panel_depth_profile_placement_y(
                 hem_front_y - clearance,
                 hem_z,
                 shoulder_front_y - clearance,
-                shoulder_z + 10.0,
+                profile_top_z_mm,
                 hem_z,
             )
             back_panel_y, back_depth_slope = panel_depth_profile_placement_y(
                 hem_back_y + clearance,
                 hem_z,
                 shoulder_back_y + clearance,
-                shoulder_z + 10.0,
+                profile_top_z_mm,
                 hem_z,
+            )
+            front_panel_y, front_envelope_shift_mm = envelope_panel_depth_origin_y(
+                front_panel_y,
+                front_depth_slope,
+                hem_z,
+                depth_profile_samples,
+                clearance_mm=clearance,
+                side="front",
+            )
+            back_panel_y, back_envelope_shift_mm = envelope_panel_depth_origin_y(
+                back_panel_y,
+                back_depth_slope,
+                hem_z,
+                depth_profile_samples,
+                clearance_mm=clearance,
+                side="back",
+            )
+            log(
+                "tunic-depth-clearance-envelope samples=%d intermediate-samples=%d "
+                "front-shift-mm=%.2f back-shift-mm=%.2f"
+                % (
+                    len(depth_profile_samples),
+                    len(intermediate_sample_counts),
+                    front_envelope_shift_mm,
+                    back_envelope_shift_mm,
+                )
             )
             front_rotation = App.Rotation(
                 App.Vector(1.0, 0.0, 0.0),
@@ -3583,10 +3636,26 @@ def simulation() -> None:
     )
     initial_clearance = None
     try:
-        from freecad_cloth.common.MeshValidation import nearest_target_clearance
+        from freecad_cloth.common.MeshValidation import nearest_target_observation
 
-        initial_clearance = nearest_target_clearance(
-            tuple(backend.positions()), tuple(surface.vertices)
+        garment_positions = tuple(backend.positions())
+        initial_clearance, nearest_target_point = nearest_target_observation(
+            garment_positions, tuple(surface.vertices)
+        )
+        nearest_garment_point = min(
+            garment_positions,
+            key=lambda point: sum(
+                (float(point[axis]) - nearest_target_point[axis]) ** 2
+                for axis in range(3)
+            ),
+        )
+        log(
+            "tunic-step0-nearest-pair clearance-mm=%.3f garment-mm=%r target-mm=%r"
+            % (
+                float(initial_clearance),
+                tuple(round(float(value), 3) for value in nearest_garment_point),
+                tuple(round(float(value), 3) for value in nearest_target_point),
+            )
         )
     except (ImportError, ValueError):
         initial_clearance = None
