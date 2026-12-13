@@ -69,6 +69,7 @@ MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0
 SHIRT_SHOULDER_HEADROOM_MM = 100.0
+SHIRT_NECKLINE_SCOOP_RATIO = 0.10
 SHIRT_SHOULDER_EDGE_RATIO = 0.88
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
@@ -207,7 +208,7 @@ def _make_tunic_piece(
     x_offset = 0.5 * (hem_width - panel_width)
     armhole_z = SHIRT_ARMHOLE_HEIGHT_RATIO * garment_height
     shoulder_z = 0.94 * garment_height
-    scoop_depth = 0.12 * garment_height
+    scoop_depth = SHIRT_NECKLINE_SCOOP_RATIO * garment_height
     scoop_z = neck_z - scoop_depth
     armhole_mid_z = armhole_z + 0.5 * (shoulder_z - armhole_z)
     points = (
