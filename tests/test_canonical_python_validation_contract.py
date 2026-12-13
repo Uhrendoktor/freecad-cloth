@@ -2,12 +2,14 @@
 """Regression contracts for the canonical Python and visual-evidence CI path."""
 
 import ast
+import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
 import pytest
+from PIL import Image, ImageDraw
 
 from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 from tools.ci import (
@@ -391,7 +393,41 @@ def test_production_tunic_manifest_does_not_require_realtime_metrics(
                 "drape-metrics=",
                 "diagnostic-map=passed metric=stress",
                 "diagnostic-stale-guard=passed",
+                "tunic-neutral-front-capture=passed",
+                "tunic-shoulder-region-clearance side=left vertices=8 minimum-mm=5.100 "
+                "required-mm=4.750",
+                "tunic-shoulder-region-clearance side=right vertices=9 minimum-mm=5.200 "
+                "required-mm=4.750",
             )
+        ),
+        encoding="utf-8",
+    )
+    neutral_front = generated / "cloth-simulation-draped-front-neutral.png"
+    image = Image.new("RGB", (1280, 720), "white")
+    draw = ImageDraw.Draw(image)
+    for index in range(16):
+        red = 12 * index
+        green = 240 - 9 * index
+        blue = 32 + 11 * index
+        x0 = 40 + index * 36
+        draw.rectangle((x0, 100, x0 + 26, 520), fill=(red, green, blue))
+    image.save(neutral_front, format="PNG")
+    (generated / "drape-visual-metrics.json").write_text(
+        json.dumps(
+            {
+                "shoulder_region_clearance": {
+                    "left": {
+                        "sample_count": 8,
+                        "minimum_surface_clearance_mm": 5.1,
+                    },
+                    "right": {
+                        "sample_count": 9,
+                        "minimum_surface_clearance_mm": 5.2,
+                    },
+                }
+            },
+            indent=2,
+            sort_keys=True,
         ),
         encoding="utf-8",
     )
