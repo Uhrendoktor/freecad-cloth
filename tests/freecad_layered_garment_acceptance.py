@@ -209,11 +209,8 @@ def _make_tunic_piece(
     neck_z = (1.0 - neck_drop) * garment_height
     x_offset = 0.5 * (hem_width - panel_width)
     shoulder_z = 0.94 * garment_height
-    armhole_z = (
-        shoulder_z
-        - SHIRT_SHOULDER_HEADROOM_MM
-        - SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM
-    )
+    armhole_z = shoulder_z - SHIRT_SHOULDER_HEADROOM_MM
+    armhole_z -= SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM
     if not 0.0 < armhole_z < shoulder_z:
         raise ValueError("shirt armhole endpoint must remain below its pattern shoulder line")
     scoop_depth = SHIRT_NECKLINE_SCOOP_RATIO * garment_height
