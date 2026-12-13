@@ -57,8 +57,8 @@ def _safe_error_body_preview(body: bytes) -> str:
 
 
 def latest_artifacts_by_name(
-    artifacts: Iterable[Mapping[str, object]],
-) -> list[Mapping[str, object]]:
+    artifacts: Iterable[Mapping[str, JSONValue]],
+) -> list[Mapping[str, JSONValue]]:
     """Keep the newest upload for each logical artifact name across run attempts.
 
     Args:
@@ -70,7 +70,7 @@ def latest_artifacts_by_name(
     Raises:
         ValueError: If duplicate uploads cannot be ordered deterministically.
     """
-    latest: dict[str, Mapping[str, object]] = {}
+    latest: dict[str, Mapping[str, JSONValue]] = {}
     for artifact in artifacts:
         name = artifact.get("name")
         if not isinstance(name, str) or not name:
@@ -101,20 +101,25 @@ def latest_artifacts_by_name(
 
 
 def artifacts_in_validation_budget(
-    artifacts: Iterable[Mapping[str, object]],
-) -> list[Mapping[str, object]]:
-    """Exclude documentation-only capture uploads from the acceptance evidence budget.
+    artifacts: Iterable[Mapping[str, JSONValue]],
+    *,
+    exclude_documentation_publication_artifacts: bool = False,
+) -> list[Mapping[str, JSONValue]]:
+    """Apply the 10 MB evidence budget, with a main-publication-only render exception.
 
-    The main-branch publisher needs still images and animation frames as temporary inputs.
-    Those assets are reported separately because they are publication inputs, not validation
-    evidence. All other artifacts remain subject to the unchanged 10 MB limit.
+    Only the infrequent push to main may exclude the three temporary README/wiki render
+    inputs. Pull-request runs count every artifact, regardless of its name, so rapid
+    prototyping cannot evade the 10 MB limit by using a documentation artifact name.
 
     Args:
         artifacts: Latest upload for each logical artifact name.
+        exclude_documentation_publication_artifacts: True only for a push to main.
 
     Returns:
-        Artifacts counted against the validation evidence budget.
+        Artifacts counted against the 10 MB validation budget.
     """
+    if not exclude_documentation_publication_artifacts:
+        return list(artifacts)
     return [
         artifact
         for artifact in artifacts
@@ -122,7 +127,7 @@ def artifacts_in_validation_budget(
     ]
 
 
-def accumulated_size(artifacts: Iterable[Mapping[str, object]]) -> int:
+def accumulated_size(artifacts: Iterable[Mapping[str, JSONValue]]) -> int:
     """Return the accumulated stored size of workflow artifacts in bytes.
 
     Args:
@@ -258,7 +263,7 @@ def request_artifact_payload(
 
 def fetch_artifact_page(
     repository: str, run_id: int, token: str, page: int
-) -> list[Mapping[str, object]]:
+) -> list[Mapping[str, JSONValue]]:
     """Fetch one paginated workflow-artifact response.
 
     Args:
@@ -300,7 +305,7 @@ def fetch_artifact_page(
     if not isinstance(artifacts, list):
         msg = "GitHub artifact API response has no artifact list"
         raise TypeError(msg)
-    normalized: list[Mapping[str, object]] = []
+    normalized: list[Mapping[str, JSONValue]] = []
     for item in artifacts:
         if not isinstance(item, dict):
             msg = "GitHub artifact API returned a malformed artifact list"
@@ -309,7 +314,7 @@ def fetch_artifact_page(
     return normalized
 
 
-def fetch_run_artifacts(repository: str, run_id: int, token: str) -> list[Mapping[str, object]]:
+def fetch_run_artifacts(repository: str, run_id: int, token: str) -> list[Mapping[str, JSONValue]]:
     """Fetch every artifact belonging to one workflow run.
 
     Args:
@@ -320,7 +325,7 @@ def fetch_run_artifacts(repository: str, run_id: int, token: str) -> list[Mappin
     Returns:
         All artifact records from the workflow run.
     """
-    artifacts: list[Mapping[str, object]] = []
+    artifacts: list[Mapping[str, JSONValue]] = []
     page = 1
     while True:
         batch = fetch_artifact_page(repository, run_id, token, page)
@@ -350,12 +355,20 @@ def main() -> int:
 
     uploads = fetch_run_artifacts(repository, run_id, token)
     artifacts = latest_artifacts_by_name(uploads)
+    is_main_branch_publication = (
+        os.environ.get("GITHUB_EVENT_NAME", "").strip() == "push"
+        and os.environ.get("GITHUB_REF", "").strip() == "refs/heads/main"
+    )
     documentation = [
         artifact
         for artifact in artifacts
-        if artifact.get("name") in DOCUMENTATION_PUBLICATION_ARTIFACTS
+        if is_main_branch_publication
+        and artifact.get("name") in DOCUMENTATION_PUBLICATION_ARTIFACTS
     ]
-    validation_artifacts = artifacts_in_validation_budget(artifacts)
+    validation_artifacts = artifacts_in_validation_budget(
+        artifacts,
+        exclude_documentation_publication_artifacts=is_main_branch_publication,
+    )
     total = accumulated_size(validation_artifacts)
     documentation_total = accumulated_size(documentation)
     sys.stdout.write(
