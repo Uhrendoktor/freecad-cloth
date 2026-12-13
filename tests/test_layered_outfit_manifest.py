@@ -939,7 +939,8 @@ def test_layered_outfit_uses_negative_ease_for_pin_free_waistband_retention() ->
     source = (
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
-    assert "WAISTBAND_NEGATIVE_EASE_MM = 2.0" in source
+    assert "WAISTBAND_NEGATIVE_EASE_MM = 8.0" in source
+    assert "SKIRT_BODY_CLEARANCE_MM = 5.0" in source
     assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source
     assert "- WAISTBAND_NEGATIVE_EASE_MM" in source
     assert "waist_half_depth - WAISTBAND_NEGATIVE_EASE_MM" in source
