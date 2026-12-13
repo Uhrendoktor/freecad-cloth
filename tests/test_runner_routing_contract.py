@@ -111,7 +111,9 @@ def test_guarded_rebase_uses_the_verified_conflict_resolver() -> None:
     assert broker.count("bash tools/ci/guarded_rebase_conflict_entrypoint.sh") >= 6
     assert 'elif [[ "${rebase_commit}" == "541d1f8b4d025c71cf7da2ffc92fb8eda426e10b" ]]' in broker
     assert '[[ "${conflicted_files}" == "tests/freecad_sketcher_acceptance.py" ]]' in broker
-    assert "current main already has equivalent stage logging and non-zero failure handling" in broker
+    assert (
+        "current main already has equivalent stage logging and non-zero failure handling" in broker
+    )
     assert "def _append_stage_text(message: str) -> None:" in broker
     assert "def test_sketcher_stage_writer_creates_missing_parent_directories" in broker
     assert "def test_sketcher_top_level_acceptance_errors_exit_nonzero" in broker
