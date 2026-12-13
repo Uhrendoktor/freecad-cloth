@@ -258,6 +258,7 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
     image = workflow.split("  pbd_validation_image:", 1)[1].split("  diagnostic-pbd-contact:", 1)[0]
     cleanup = workflow.split("  maintenance-cleanup:", 1)[1].split("  artifact-budget:", 1)[0]
     artifact_budget = workflow.split("  artifact-budget:", 1)[1].split("  benchmark:", 1)[0]
+    required_gate = workflow.split("  required-validation-gate:", 1)[1]
 
     assert f"!({reserved_activation})" in readiness
     assert f"!({cleanup_activation})" in image
@@ -269,6 +270,7 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
         "!startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')"
         in artifact_budget
     )
+    assert f"!({cleanup_activation})" in required_gate
 
 
 def test_dead_code_gate_scans_the_full_static_core_inventory() -> None:
