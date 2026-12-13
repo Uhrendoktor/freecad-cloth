@@ -31,7 +31,7 @@ def dataset() -> JsonObject:
 
 def test_frozen_dataset_satisfies_schema_and_condition_matching(dataset: JsonObject) -> None:
     assert validate_dataset(dataset) == ()
-    assert len(dataset["matched_cases"]) == 2
+    assert len(dataset["matched_cases"]) == 3
     case = dataset["matched_cases"][0]
     assert set(case["evidence_conditions"]) == set(CONDITIONS)
     assert case["provenance"]["model_version"] == "not_run"
@@ -345,3 +345,40 @@ def test_avatar_large_initial_seam_gap_is_retained_as_unmatched_evidence(
         "kind must be image, scene_map, report, or log" in error
         for error in validate_dataset(invalid)
     )
+
+
+def test_layered_group_contact_correction_case_is_matched_but_family_remains_partial(
+    dataset: JsonObject,
+) -> None:
+    """Capture real group correction without claiming the missing balanced counterfactual."""
+    case = next(
+        item
+        for item in dataset["matched_cases"]
+        if item["case_id"] == "layered-outfit-contact-corrected-subclearance"
+    )
+    assert set(case["evidence_conditions"]) == set(CONDITIONS)
+    assert case["provenance"]["workflow_run_id"] == 49107434938
+    assert case["provenance"]["artifact_id"] == 16673961768
+    assert case["provenance"]["artifact_sha256"] == (
+        "e4e086daaeda0c303032751b3f2c2b5618ea9491a13b47bf016b0e9fab334720"
+    )
+    combined = case["evidence_conditions"]["combined"]["assets"]
+    assert sum(asset["kind"] == "image" for asset in combined) == 15
+    assert sum(asset["kind"] == "scene_map" for asset in combined) == 1
+    truth = case["ground_truth"]
+    assert truth["technical_status"] == "pass"
+    assert truth["visual_quality_status"] == "not_assessed"
+    assert truth["verdict"] == "uncertain"
+    assert truth["metrics"]["requested_inter_garment_clearance_mm"] == 8.0
+    assert truth["metrics"]["shirt_hem_front_initial_y_gap_mm"] == 5.0
+    assert truth["metrics"]["shirt_hem_back_initial_y_gap_mm"] == 5.0
+    assert truth["metrics"]["step_5_contact_count"] == 8.0
+    assert truth["metrics"]["step_5_corrected_particle_count"] == 5.0
+    assert truth["metrics"]["step_5_residual_penetration_mm"] == 0.0
+    assert truth["metrics"]["step_15_contact_count"] == 0.0
+    assert truth["metrics"]["step_60_contact_count"] == 0.0
+    assert truth["metrics"]["step_60_hem_drift_mm"] < 25.0
+    coverage = dataset["case_family_coverage"]["garment_group_contact_vs_requested_clearance"]
+    assert coverage["status"] == "partial"
+    assert "separate balanced artifact" in coverage["note"]
+
