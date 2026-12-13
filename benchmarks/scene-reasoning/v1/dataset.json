@@ -965,6 +965,21 @@
           "Final state meets requested hem clearance and has zero residual contacts, but no calibrated wearability map or independent visual-fit adjudication is present.",
           "The vertical hem interface metric is not a signed volumetric intersection depth; the manifest defines it as a two-sided edge-to-triangle position projection."
         ]
+      },
+      "viewpoint_variants": {
+        "step15_oblique_group_views": {
+          "view_family": "mixed",
+          "description": "The same step-15 pin-free layered scene rendered as one axonometric view plus separate front, rear and right orthographic captures of the shirt and skirt groups. These are less familiar because the garments are isolated by group and the axonometric view exposes depth and group placement.",
+          "asset_paths": [
+            "layered-outfit/final-group-view/step-015-shirt-only-front.png",
+            "layered-outfit/final-group-view/step-015-shirt-only-rear.png",
+            "layered-outfit/final-group-view/step-015-shirt-only-right.png",
+            "layered-outfit/final-group-view/step-015-skirt-only-front.png",
+            "layered-outfit/final-group-view/step-015-skirt-only-rear.png",
+            "layered-outfit/final-group-view/step-015-skirt-only-right.png",
+            "layered-outfit/step-015-axonometric.png"
+          ]
+        }
       }
     }
   ],
@@ -1168,7 +1183,7 @@
     ],
     "same_scene_prompt_model_answer_schema_required": true,
     "image_reordering_check": "seeded_payload_order_variants_not_evaluated",
-    "unfamiliar_viewpoint_check": "not_seeded",
+    "unfamiliar_viewpoint_check": "seeded_payload_viewpoint_variants_not_evaluated",
     "counterfactual_geometry_check": "not_seeded",
     "live_model_inference_performed": false,
     "no_network_calls_in_ci": true,
@@ -1176,6 +1191,9 @@
     "image_order_variants": [
       "original",
       "reversed"
+    ],
+    "viewpoint_variants": [
+      "step15_oblique_group_views"
     ]
   },
   "limitations": [
@@ -1183,6 +1201,7 @@
     "The supplementary shoulder divergence case lacks a final scene map and is not included in the matched triplets.",
     "Four of the six required case families are not seeded; garment-group contact-vs-clearance and valid-drape/topology/seam/fit-measurement are partial pending balanced counterfactual evidence and human fit review.",
     "No model response has been collected; model_version is not_run.",
-    "No per-category comparative results or model-capability claim is available."
+    "No per-category comparative results or model-capability claim is available.",
+    "One step-15 mixed axonometric/group-viewpoint payload variant is seeded from existing immutable artifact images; no model has been evaluated on it. Changed-world-relation counterfactuals remain absent."
   ]
 }
