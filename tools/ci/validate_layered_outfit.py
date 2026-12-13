@@ -42,6 +42,7 @@ MAXIMUM_RESIDUAL_PENETRATION_MM = 0.5
 MAXIMUM_SEAM_GAP_MM = 12.0
 MAXIMUM_EARLY_SEAM_GAP_MM = 100.0
 MINIMUM_BODY_CLEARANCE_MM = 5.0
+MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM = 200.0
 
 
 def _require(condition: bool, message: str) -> None:
@@ -951,6 +952,19 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
             _require(
                 not stationary_skirt,
                 "skirt panel did not move under the PBD simulation: %s" % stationary_skirt,
+            )
+            displaced_skirt = [
+                "%s=%.3fmm"
+                % (str(record.get("piece_name", piece_id)), _number(record, "mean_displacement_mm"))
+                for piece_id, record in panel_motion_by_piece.items()
+                if record.get("role") in {"skirt_body", "waistband"}
+                and _number(record, "mean_displacement_mm")
+                > MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM
+            ]
+            _require(
+                not displaced_skirt,
+                "skirt body/waistband panels moved outside the mannequin-retention envelope: %s"
+                % displaced_skirt,
             )
 
     from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
