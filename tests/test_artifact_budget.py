@@ -132,6 +132,7 @@ def test_pr_push_counts_every_artifact_including_documentation_names(
     assert "artifact-budget=10921439/10000000 bytes" in output
     assert "documentation_artifacts=0" in output
 
+
 @pytest.mark.parametrize(
     ("event_name", "ref", "artifacts", "expected_budget"),
     [
