@@ -307,12 +307,19 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
         else:
             for variant_name, raw_variant in raw_viewpoint_variants.items():
                 variant_label = f"{label}.viewpoint_variants.{variant_name}"
-                if not isinstance(variant_name, str) or not variant_name or variant_name == "all_evidence":
+                if (
+                    not isinstance(variant_name, str)
+                    or not variant_name
+                    or variant_name == "all_evidence"
+                ):
                     errors.append(f"{variant_label} has an invalid or reserved name")
                 variant = _mapping(raw_variant, variant_label, errors)
                 if variant.get("view_family") not in {"oblique", "orthographic", "mixed"}:
                     errors.append(f"{variant_label}.view_family is invalid")
-                if not isinstance(variant.get("description"), str) or not variant.get("description"):
+                if (
+                    not isinstance(variant.get("description"), str)
+                    or not variant.get("description")
+                ):
                     errors.append(f"{variant_label}.description is required")
                 paths = variant.get("asset_paths")
                 if (
@@ -320,14 +327,19 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
                     or not paths
                     or not all(isinstance(path, str) and path for path in paths)
                 ):
-                    errors.append(f"{variant_label}.asset_paths must be a non-empty string array")
+                    errors.append(
+                        f"{variant_label}.asset_paths must be a non-empty string array"
+                    )
                 else:
-                    if len(paths) != len(set(paths)):
+                    string_paths = [path for path in paths if isinstance(path, str)]
+                    if len(paths) != len(set(string_paths)):
                         errors.append(f"{variant_label}.asset_paths must not contain duplicates")
-                    if not set(paths) <= image_paths:
-                        errors.append(f"{variant_label}.asset_paths must reference frozen image assets")
+                    if not set(string_paths) <= image_paths:
+                        errors.append(
+                            f"{variant_label}.asset_paths must reference frozen image assets"
+                        )
                     if variant.get("view_family") in {"oblique", "mixed"} and not any(
-                        "axonometric" in path.lower() for path in paths
+                        "axonometric" in path.lower() for path in string_paths
                     ):
                         errors.append(f"{variant_label} must include an axonometric image")
         if (
@@ -584,9 +596,14 @@ def _viewpoint_assets(
     if not isinstance(variant, Mapping):
         raise ValueError(f"invalid viewpoint variant: {viewpoint_variant}")
     paths = variant.get("asset_paths")
-    if not isinstance(paths, list) or not paths:
-        raise ValueError(f"viewpoint variant has no image paths: {viewpoint_variant}")
-    wanted = set(paths)
+    if (
+        not isinstance(paths, list)
+        or not paths
+        or not all(isinstance(path, str) and path for path in paths)
+    ):
+        raise ValueError(f"viewpoint variant has no valid image paths: {viewpoint_variant}")
+    string_paths = [path for path in paths if isinstance(path, str)]
+    wanted = set(string_paths)
     image_assets = {
         str(asset.get("path")): asset
         for asset in raw_assets
@@ -596,7 +613,7 @@ def _viewpoint_assets(
         raise ValueError(
             f"viewpoint variant assets are unavailable in {condition_name}: {viewpoint_variant}"
         )
-    selected_images = [image_assets[path] for path in paths]
+    selected_images = [image_assets[path] for path in string_paths]
     non_image_assets = [
         asset
         for asset in raw_assets
