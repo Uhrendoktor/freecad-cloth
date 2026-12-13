@@ -456,14 +456,42 @@ def test_validator_accepts_complete_layered_outfit_artifacts(tmp_path: Path) -> 
 
 
 def test_validator_rejects_shirt_hem_in_the_flared_skirt_body(tmp_path: Path) -> None:
-    """The shirt hem must terminate at the waistband top, above the skirt panels."""
+    """The shirt hem must not start below the waistband top."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     for record in (manifest["outfit"], manifest["scene_map"]):
         record["vertical_layer_interfaces"]["shirt_hem_z_mm"] = 109.0
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="shirt hem must meet the waistband top"):
+    with pytest.raises(ValueError, match="shirt hem must start at or above the waistband top"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_accepts_bounded_free_drape_hem_compensation(tmp_path: Path) -> None:
+    """Accept an authored hem above the waistband when scene geometry records it exactly."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for record in (manifest["outfit"], manifest["scene_map"]):
+        record["vertical_layer_interfaces"]["shirt_hem_z_mm"] = 145.0
+    for panel in manifest["scene_map"]["pieces"][:2]:
+        panel["local_to_world"]["translation_mm"][2] = 145.0
+        panel["world_bounds_mm"]["min"][2] = 145.0
+        panel["world_bounds_mm"]["max"][2] = 285.0
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate_manifest(manifest_path)
+    assert result["pieces"] == 10
+
+
+def test_validator_rejects_excessive_free_drape_hem_compensation(tmp_path: Path) -> None:
+    """Reject an initial hem rise larger than the measured 35 mm compensation."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for record in (manifest["outfit"], manifest["scene_map"]):
+        record["vertical_layer_interfaces"]["shirt_hem_z_mm"] = 145.001
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="35 mm drape compensation"):
         validate_manifest(manifest_path)
 
 
@@ -475,10 +503,14 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     source = source_path.read_text(encoding="utf-8")
     assert '"shirt-shoulder-world-diagnostics="' in source
     assert '"shirt-shoulder-reference-depth "' in source
-    assert '"shirt-hem-panel-checkpoint="' in source
+    assert '"shirt-hem-panel-checkpoint=%d' in source
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
+    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 35.0" in source
+    assert "shirt_bottom_z = waistband_top_z + SHIRT_HEM_START_ABOVE_WAISTBAND_MM" in source
     assert "shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM" in source
+    assert "waistband_top_z - hem_bounds_min[2]" in source
+    assert "waistband_top_z - panel_min[2]" in source
     panel = source.split("def _make_tunic_piece(", 1)[1].split("\ndef _make_ring(", 1)[0]
     assert "scoop_depth = SHIRT_NECKLINE_SCOOP_RATIO * garment_height" in panel
     assert "if index == 2:" in panel
