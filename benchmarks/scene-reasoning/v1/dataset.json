@@ -1,0 +1,1207 @@
+{
+  "schema": "freecad-cloth.scene-reasoning-benchmark",
+  "schema_version": 1,
+  "benchmark_id": "freecad-cloth-cad-scene-reasoning-v1",
+  "benchmark_status": "seeded_partial_not_accepted",
+  "created_date": "2026-12-09",
+  "prompt_id": "cad-scene-diagnosis-v1",
+  "prompt": "You are diagnosing an immutable FreeCAD Cloth garment case. Use only the supplied evidence. Return one JSON object conforming exactly to the provided answer schema. Identify the earliest causal failure stage, distinguish technical simulation acceptance from visual garment-quality acceptance, localize relevant pieces, edges and avatar landmarks, describe garment-group relations, report millimetre coordinates and metrics when supported, assess cross-view consistency, and list unsupported claims. Do not infer geometry absent from the evidence. A zero collision residual or valid seam record does not by itself establish body coverage, fit or attachment.",
+  "prompt_sha256": "2d2e5cd140a521ca007f329110197ff24510b68cac0536ab04b51f11f0f030e4",
+  "answer_schema": {
+    "id": "scene-reasoning-answer-v1",
+    "format": "json",
+    "required_fields": [
+      "first_failed_stage",
+      "technical_status",
+      "visual_quality_status",
+      "verdict",
+      "piece_ids",
+      "edge_ids",
+      "landmark_ids",
+      "group_relations",
+      "coordinates_mm",
+      "metrics",
+      "cross_view_consistent",
+      "claims",
+      "unsupported_claims",
+      "rationale"
+    ],
+    "first_failed_stage_enum": [
+      "pattern_construction",
+      "pattern_topology",
+      "sewing_preview",
+      "initial_placement",
+      "drape",
+      "fit_review",
+      "none",
+      "unknown"
+    ],
+    "technical_status_enum": [
+      "pass",
+      "fail",
+      "uncertain"
+    ],
+    "visual_quality_status_enum": [
+      "accept",
+      "reject",
+      "not_assessed"
+    ],
+    "verdict_enum": [
+      "accept",
+      "reject",
+      "uncertain"
+    ],
+    "length_unit": "mm",
+    "coordinate_frame": "FreeCAD world X/Y/Z"
+  },
+  "required_case_families": [
+    "invalid_sketcher_boundary_vs_valid_geometry",
+    "wrong_or_reversed_semantic_seam",
+    "local_to_world_transform_or_front_back_error",
+    "garment_group_contact_vs_requested_clearance",
+    "body_penetration_vs_intercloth_clearance_failure",
+    "valid_drape_topology_seams_and_fit_measurements"
+  ],
+  "case_family_coverage": {
+    "invalid_sketcher_boundary_vs_valid_geometry": {
+      "status": "not_seeded",
+      "note": "No matched valid/invalid Sketcher pair with independent renders and exact boundary ground truth yet."
+    },
+    "wrong_or_reversed_semantic_seam": {
+      "status": "not_seeded",
+      "note": "The supplementary seam-divergence case is a measured gap failure, not a wrong-edge or reversed-correspondence counterfactual."
+    },
+    "local_to_world_transform_or_front_back_error": {
+      "status": "not_seeded",
+      "note": "No paired native transform/front-back counterfactual and matching views yet."
+    },
+    "garment_group_contact_vs_requested_clearance": {
+      "status": "partial",
+      "note": "A matched pin-free layered-outfit time series captures two independent groups, an 8-pair/5-particle contact-correction event at step 5, and 8 mm requested hem clearance with zero residual contacts at steps 15/60. A separate balanced artifact whose groups begin already at the requested clearance without requiring correction is still absent; this family remains partial."
+    },
+    "body_penetration_vs_intercloth_clearance_failure": {
+      "status": "not_seeded",
+      "note": "The seed has no body-penetration counterfactual paired with inter-cloth clearance failure."
+    },
+    "valid_drape_topology_seams_and_fit_measurements": {
+      "status": "partial",
+      "note": "A matched two-panel tunic case now provides valid PatternIR/draft topology, four seam measurements and 90/360 production evidence, but its shoulder fit heuristic returns review_required; no independent visual-fit adjudication or save/reload was observed, so a confirmed positive fit case remains missing."
+    }
+  },
+  "matched_cases": [
+    {
+      "case_id": "layered-outfit-metric-pass-visual-reject",
+      "family": "metric_pass_visual_quality_reject",
+      "matched_case": true,
+      "scene_id": "layered-outfit-source-529e3eb0",
+      "prompt_id": "cad-scene-diagnosis-v1",
+      "answer_schema_id": "scene-reasoning-answer-v1",
+      "description": "Technical drape/contact/seam gates pass at step 60, but the six-view artifact is adjudicated as an oversimplified sleeveless, box-like feasibility shell rather than accepted garment fit.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "529e3eb0390f0bafbad100d6e2dba61565488cd0",
+        "workflow": "Commit validation",
+        "workflow_run_id": 47140833728,
+        "workflow_attempt": 1,
+        "artifact_name": "layered-outfit-acceptance",
+        "artifact_id": 15744298234,
+        "artifact_sha256": "28c28b7e841b3c7d712b09eac6158339234a22ff2d702c01ac1c8509427aa6b1",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3",
+        "units": "mm",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "evidence_conditions": {
+        "images_only": {
+          "scene_id": "layered-outfit-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "layered-outfit/final-six-view/step-060-front.png",
+              "kind": "image",
+              "sha256": "4db5516ae673a756ecfc3977e51732f27288f32ad0d2a29409733826c0d325c4",
+              "size_bytes": 57818
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-rear.png",
+              "kind": "image",
+              "sha256": "4f888686023988944fd042b138a0d8960f6b0e7dfaed59a295782e53039e2a05",
+              "size_bytes": 55208
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-left.png",
+              "kind": "image",
+              "sha256": "f7b46c2d867aed2067ca355b997a4e0df0d18c2bf4fcb80762f2f21418f13ced",
+              "size_bytes": 37664
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-right.png",
+              "kind": "image",
+              "sha256": "4d6caeeaefcab239f2257ab7959ee301a01a22ff62ccdc17bad065512b43e713",
+              "size_bytes": 38108
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-top.png",
+              "kind": "image",
+              "sha256": "e985dd99e5b5cd7c5adb02f3045fca4f8018a0d48b99abd4f54827d48b101001",
+              "size_bytes": 27121
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-bottom.png",
+              "kind": "image",
+              "sha256": "749f18f3e428b14d1a93a800feef7cb6276bf3c18c4323896084adc63f72f433",
+              "size_bytes": 27866
+            }
+          ]
+        },
+        "scene_map_only": {
+          "scene_id": "layered-outfit-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "layered-outfit/layered-outfit-manifest.json",
+              "kind": "scene_map",
+              "sha256": "a205e760a7ee377261c46506b43a68a894ba2d4e71ee8f7394b2d191b0e3b877",
+              "size_bytes": 167632
+            }
+          ]
+        },
+        "combined": {
+          "scene_id": "layered-outfit-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "layered-outfit/final-six-view/step-060-front.png",
+              "kind": "image",
+              "sha256": "4db5516ae673a756ecfc3977e51732f27288f32ad0d2a29409733826c0d325c4",
+              "size_bytes": 57818
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-rear.png",
+              "kind": "image",
+              "sha256": "4f888686023988944fd042b138a0d8960f6b0e7dfaed59a295782e53039e2a05",
+              "size_bytes": 55208
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-left.png",
+              "kind": "image",
+              "sha256": "f7b46c2d867aed2067ca355b997a4e0df0d18c2bf4fcb80762f2f21418f13ced",
+              "size_bytes": 37664
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-right.png",
+              "kind": "image",
+              "sha256": "4d6caeeaefcab239f2257ab7959ee301a01a22ff62ccdc17bad065512b43e713",
+              "size_bytes": 38108
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-top.png",
+              "kind": "image",
+              "sha256": "e985dd99e5b5cd7c5adb02f3045fca4f8018a0d48b99abd4f54827d48b101001",
+              "size_bytes": 27121
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-bottom.png",
+              "kind": "image",
+              "sha256": "749f18f3e428b14d1a93a800feef7cb6276bf3c18c4323896084adc63f72f433",
+              "size_bytes": 27866
+            },
+            {
+              "path": "layered-outfit/layered-outfit-manifest.json",
+              "kind": "scene_map",
+              "sha256": "a205e760a7ee377261c46506b43a68a894ba2d4e71ee8f7394b2d191b0e3b877",
+              "size_bytes": 167632
+            }
+          ]
+        }
+      },
+      "ground_truth": {
+        "first_failed_stage": "none",
+        "technical_status": "pass",
+        "visual_quality_status": "reject",
+        "verdict": "reject",
+        "piece_ids": [
+          "pattern-piece-9",
+          "pattern-piece-10",
+          "pattern-piece-1",
+          "pattern-piece-2",
+          "pattern-piece-3",
+          "pattern-piece-4",
+          "pattern-piece-5",
+          "pattern-piece-6",
+          "pattern-piece-7",
+          "pattern-piece-8"
+        ],
+        "edge_ids": [
+          "pattern-piece-9:edge:5",
+          "pattern-piece-10:edge:5",
+          "pattern-piece-9:edge:7",
+          "pattern-piece-10:edge:7",
+          "pattern-piece-9:edge:3",
+          "pattern-piece-10:edge:3",
+          "pattern-piece-9:edge:1",
+          "pattern-piece-10:edge:1",
+          "pattern-piece-3:edge:2",
+          "pattern-piece-7:edge:0",
+          "pattern-piece-1:edge:2",
+          "pattern-piece-5:edge:0",
+          "pattern-piece-4:edge:2",
+          "pattern-piece-8:edge:0",
+          "pattern-piece-2:edge:2",
+          "pattern-piece-6:edge:0",
+          "pattern-piece-3:edge:1",
+          "pattern-piece-4:edge:3",
+          "pattern-piece-1:edge:1",
+          "pattern-piece-2:edge:3",
+          "pattern-piece-4:edge:1",
+          "pattern-piece-1:edge:3",
+          "pattern-piece-2:edge:1",
+          "pattern-piece-3:edge:3",
+          "pattern-piece-7:edge:1",
+          "pattern-piece-8:edge:3",
+          "pattern-piece-5:edge:1",
+          "pattern-piece-6:edge:3",
+          "pattern-piece-8:edge:1",
+          "pattern-piece-5:edge:3",
+          "pattern-piece-6:edge:1",
+          "pattern-piece-7:edge:3"
+        ],
+        "landmark_ids": [
+          "neck",
+          "chest",
+          "waist",
+          "hip",
+          "shoulder_left",
+          "shoulder_right",
+          "knee_left",
+          "knee_right"
+        ],
+        "group_relations": {
+          "shirt|skirt": "requested_clearance_met",
+          "shirt|body": "no_penetration",
+          "skirt|body": "no_penetration"
+        },
+        "coordinates_mm": {
+          "neck": [
+            0,
+            0,
+            1447.5
+          ],
+          "chest": [
+            0,
+            0,
+            1260
+          ],
+          "waist": [
+            0,
+            0,
+            1074
+          ],
+          "hip": [
+            0,
+            0,
+            920
+          ],
+          "shoulder_left": [
+            -220,
+            0,
+            1347.5
+          ],
+          "shoulder_right": [
+            220,
+            0,
+            1347.5
+          ],
+          "knee_left": [
+            -68.18197762056796,
+            0,
+            531
+          ],
+          "knee_right": [
+            68.18197762056796,
+            0,
+            531
+          ]
+        },
+        "metrics": {
+          "maximum_seam_gap_mm": 2.935925571095804,
+          "minimum_body_clearance_mm": 6,
+          "requested_intercloth_clearance_mm": 8,
+          "residual_clearance_deficit_mm": 0,
+          "remaining_intercloth_contact_pairs": 0,
+          "body_inside_particle_count": 0
+        },
+        "cross_view_consistent": true,
+        "adjudication": {
+          "type": "human_visual_review_of_frozen_six_view_artifact",
+          "label": "reject_as_production_fit",
+          "reason": "The garment reads as a simplified sleeveless, box-like shell. Passing non-penetration and semantic seam metrics do not establish recognizable fitted garment silhouette, coverage or attachment.",
+          "fit_measurement_state": "not_a_calibrated_fit_map",
+          "independent_review_required": true
+        },
+        "limits": [
+          "No calibrated strain, pressure or wearability map is present.",
+          "Scene-map geometry is authoritative for coordinates, but visual garment-quality label remains a separate human adjudication.",
+          "A visual reject does not imply a technical solver stage failed; first_failed_stage is none."
+        ]
+      }
+    },
+    {
+      "case_id": "two-panel-tunic-technical-pass-fit-review-required",
+      "family": "valid_drape_topology_seams_and_fit_measurements",
+      "matched_case": true,
+      "scene_id": "two-panel-tunic-source-529e3eb0",
+      "prompt_id": "cad-scene-diagnosis-v1",
+      "answer_schema_id": "scene-reasoning-answer-v1",
+      "description": "The canonical two-panel tunic completes 90 scene steps and 360 backend steps; native PatternIR/draft topology is valid, four semantic seams remain within 0.000129 mm correspondence gap and solver panel metrics are structurally plausible. A fit bounds heuristic flags the upper cloth extent 120.101 mm above its estimated shoulder level (threshold 88.306 mm), so the producer marks review_required. This is an uncertain fit-review case, not a confirmed positive garment-fit result.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "529e3eb0390f0bafbad100d6e2dba61565488cd0",
+        "workflow": "Commit validation",
+        "workflow_run_id": 47140833728,
+        "workflow_attempt": 1,
+        "artifact_name": "tunic-visual-audit",
+        "artifact_id": 15746165441,
+        "artifact_sha256": "547bd7dbb0b374746d0fa577bba0cebbee0e1eb277d35180dc3feee7213eeb64",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3",
+        "units": "mm",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "evidence_conditions": {
+        "images_only": {
+          "scene_id": "two-panel-tunic-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-front.png",
+              "kind": "image",
+              "sha256": "417db97f75840b2cacccbdd655a5660309165cf30581b945dc264942188bd16d",
+              "size_bytes": 148437
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-rear.png",
+              "kind": "image",
+              "sha256": "c5c74663d61e074b8e2b8ae49bf2648fea7d8689f79e79b4f1c3bea110487678",
+              "size_bytes": 149145
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-left.png",
+              "kind": "image",
+              "sha256": "046afbe3132f6394a66fefccd5125bf1e662d58a2255ca2b1f9022f99c9b0be6",
+              "size_bytes": 135880
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-right.png",
+              "kind": "image",
+              "sha256": "b3eebcd8efc0ad6f5230b10dc7d2ade9663c41857ad41d08e120482a1f0d198a",
+              "size_bytes": 136968
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-top.png",
+              "kind": "image",
+              "sha256": "8cff50725920ccb5071a304ee9c848a08c458743f9c276b812514df0206ec364",
+              "size_bytes": 131976
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-bottom.png",
+              "kind": "image",
+              "sha256": "0e73b9efe14a06610a061e3427d1675569407a3867125ef506cef091f9abefb3",
+              "size_bytes": 128997
+            }
+          ]
+        },
+        "scene_map_only": {
+          "scene_id": "two-panel-tunic-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "docs/images/generated/scene-understanding.json",
+              "kind": "scene_map",
+              "sha256": "551ddf90c918dd6b3297499ac59e6f02dce803afdeeac2aeb09ef5e0898345f2",
+              "size_bytes": 87958
+            }
+          ]
+        },
+        "combined": {
+          "scene_id": "two-panel-tunic-source-529e3eb0",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-front.png",
+              "kind": "image",
+              "sha256": "417db97f75840b2cacccbdd655a5660309165cf30581b945dc264942188bd16d",
+              "size_bytes": 148437
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-rear.png",
+              "kind": "image",
+              "sha256": "c5c74663d61e074b8e2b8ae49bf2648fea7d8689f79e79b4f1c3bea110487678",
+              "size_bytes": 149145
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-left.png",
+              "kind": "image",
+              "sha256": "046afbe3132f6394a66fefccd5125bf1e662d58a2255ca2b1f9022f99c9b0be6",
+              "size_bytes": 135880
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-right.png",
+              "kind": "image",
+              "sha256": "b3eebcd8efc0ad6f5230b10dc7d2ade9663c41857ad41d08e120482a1f0d198a",
+              "size_bytes": 136968
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-top.png",
+              "kind": "image",
+              "sha256": "8cff50725920ccb5071a304ee9c848a08c458743f9c276b812514df0206ec364",
+              "size_bytes": 131976
+            },
+            {
+              "path": "docs/images/generated/cloth-simulation-draped-bottom.png",
+              "kind": "image",
+              "sha256": "0e73b9efe14a06610a061e3427d1675569407a3867125ef506cef091f9abefb3",
+              "size_bytes": 128997
+            },
+            {
+              "path": "docs/images/generated/scene-understanding.json",
+              "kind": "scene_map",
+              "sha256": "551ddf90c918dd6b3297499ac59e6f02dce803afdeeac2aeb09ef5e0898345f2",
+              "size_bytes": 87958
+            }
+          ]
+        }
+      },
+      "ground_truth": {
+        "first_failed_stage": "none",
+        "technical_status": "pass",
+        "visual_quality_status": "not_assessed",
+        "verdict": "uncertain",
+        "piece_ids": [
+          "pattern-piece-1",
+          "pattern-piece-2"
+        ],
+        "edge_ids": [
+          "pattern-piece-1:edge:0",
+          "pattern-piece-1:edge:7",
+          "pattern-piece-1:edge:6",
+          "pattern-piece-1:edge:5",
+          "pattern-piece-1:edge:4",
+          "pattern-piece-1:edge:3",
+          "pattern-piece-1:edge:2",
+          "pattern-piece-1:edge:1",
+          "pattern-piece-2:edge:0",
+          "pattern-piece-2:edge:7",
+          "pattern-piece-2:edge:6",
+          "pattern-piece-2:edge:5",
+          "pattern-piece-2:edge:4",
+          "pattern-piece-2:edge:3",
+          "pattern-piece-2:edge:2",
+          "pattern-piece-2:edge:1"
+        ],
+        "landmark_ids": [],
+        "group_relations": {},
+        "coordinates_mm": {
+          "VisualTunicFront:panel_min_world": [
+            -322.52972412109375,
+            -40.55747604370117,
+            905.8385009765625
+          ],
+          "VisualTunicFront:panel_max_world": [
+            302.5091552734375,
+            220.61679077148438,
+            1467.601318359375
+          ],
+          "VisualTunicBack:panel_min_world": [
+            -322.52972412109375,
+            -141.06983947753906,
+            869.5887451171875
+          ],
+          "VisualTunicBack:panel_max_world": [
+            302.5091552734375,
+            51.51211929321289,
+            1467.601318359375
+          ],
+          "hem_reference_world": [
+            0,
+            0,
+            920
+          ],
+          "shoulder_reference_world": [
+            0,
+            0,
+            1347.5
+          ]
+        },
+        "metrics": {
+          "maximum_seam_correspondence_gap_mm": 0.000129,
+          "front_panel_target_vertex_clearance_mm": 5.086902429133848,
+          "back_panel_target_vertex_clearance_mm": 5.035401054989164,
+          "penetrating_vertex_count": 0,
+          "front_panel_connected_components": 1,
+          "back_panel_connected_components": 1,
+          "shoulder_overrun_mm": 120.101,
+          "shoulder_review_threshold_mm": 88.306,
+          "hem_overrun_mm": 50.411,
+          "hem_reference_z_mm": 920,
+          "shoulder_reference_z_mm": 1347.5,
+          "scene_steps_completed": 90,
+          "backend_steps_completed": 360,
+          "elapsed_production_ms": 294254.221
+        },
+        "cross_view_consistent": true,
+        "adjudication": {
+          "type": "machine_generated_CAD_scene_report_plus_production_gate_results",
+          "report_schema": "freecad-cloth.scene-understanding",
+          "result": "review_required",
+          "last_completed_stage": "drape",
+          "failed_stage": null,
+          "fit_assessment_state": "review_required",
+          "fit_method": "final panel world-space Z bounds compared with declared hem and bounding-box-derived shoulder reference",
+          "shoulder_reference_source": "avatar bounding-box heuristic, not an anatomical landmark",
+          "independent_visual_fit_review": "not_performed",
+          "save_reload": "not_observed",
+          "reason": "All seven production acceptance gates pass and native pattern/seam/mesh evidence is structurally plausible, but the fit heuristic reports the cloth top 120.101 mm above its shoulder reference, exceeding the 88.306 mm review threshold. The source report explicitly requires front/rear/left/right review before acceptance.",
+          "cross_view_consistency_source": "Six orthographic views are captured from the same frozen scene; camera-order/reordering robustness is not assessed."
+        },
+        "limitations": [
+          "This is not a confirmed positive fit case; fit review remains unresolved.",
+          "Shoulder reference is a mannequin bounding-box heuristic, not an anatomical landmark.",
+          "No save/reload evidence was observed in this run.",
+          "Non-penetration and seam coherence do not certify body coverage or attachment.",
+          "The report's scene map contains CAD-derived boundaries and simulation diagnostics, not a native scene file."
+        ]
+      }
+    },
+    {
+      "case_id": "layered-outfit-contact-corrected-subclearance",
+      "family": "garment_group_contact_vs_requested_clearance",
+      "matched_case": true,
+      "scene_id": "layered-outfit-contact-corrected-47363412",
+      "prompt_id": "cad-scene-diagnosis-v1",
+      "answer_schema_id": "scene-reasoning-answer-v1",
+      "description": "Pin-free two-group layered outfit time series. The shirt and skirt begin with 5 mm lateral front/back hem gaps against an 8 mm requested clearance; at step 5 the native backend reports eight inter-cloth contact pairs and five corrected particles, with zero residual penetration. By steps 15 and 60 the measured hem gaps are 8 mm and no inter-cloth contacts remain. Technical gates pass; visual fit is not independently assessed.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "473634129b469916c93175c31ffee5929467a45f",
+        "workflow": "Full validation",
+        "workflow_run_id": 49107434938,
+        "workflow_attempt": 1,
+        "artifact_name": "layered-outfit-acceptance",
+        "artifact_id": 16673961768,
+        "artifact_sha256": "e4e086daaeda0c303032751b3f2c2b5618ea9491a13b47bf016b0e9fab334720",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3",
+        "units": "mm",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "evidence_conditions": {
+        "images_only": {
+          "scene_id": "layered-outfit-contact-corrected-47363412",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "layered-outfit/step-000-axonometric.png",
+              "kind": "image",
+              "sha256": "48ca09dc16e2feeaa2091c997890b1e15b9803691d85305ac2fd6c410ca587e9",
+              "size_bytes": 32040
+            },
+            {
+              "path": "layered-outfit/step-005-axonometric.png",
+              "kind": "image",
+              "sha256": "feba58b43102218c2dc673771db00fe42d6b7f5a3143e0830b974703fc6bfb1c",
+              "size_bytes": 41807
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-shirt-only-front.png",
+              "kind": "image",
+              "sha256": "8774f3b22414ca18c4354c27374bee96c68112a863497d1d2e3a760a78cc7826",
+              "size_bytes": 48053
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-shirt-only-rear.png",
+              "kind": "image",
+              "sha256": "3014034bd794e660772c007cd566478dd186909704acf033a1a5945ce701a0cf",
+              "size_bytes": 48171
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-shirt-only-right.png",
+              "kind": "image",
+              "sha256": "8a6e5de50ea488f7e1aeb0613e192230a31e83a14dd2fe96d0ddcd0ef0add34d",
+              "size_bytes": 30462
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-skirt-only-front.png",
+              "kind": "image",
+              "sha256": "f55889e374373537a27f21783659c890046507bf5634692ef21c9c1918ca88b0",
+              "size_bytes": 37830
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-skirt-only-rear.png",
+              "kind": "image",
+              "sha256": "0970627f485c912c1fef09883478a0f34794a7f3bfc0082e643d37da1623f7fe",
+              "size_bytes": 35633
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-skirt-only-right.png",
+              "kind": "image",
+              "sha256": "7e12ee7df176cc4d092534fea1a70b6dfd2522f16fc41dc8e619f1a5ae370718",
+              "size_bytes": 23423
+            },
+            {
+              "path": "layered-outfit/step-015-axonometric.png",
+              "kind": "image",
+              "sha256": "5c0ca09d7f03b0f2ce7fd8af28f0f945e277abdcc018d56073ee77b0a2d7d82c",
+              "size_bytes": 44125
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-front.png",
+              "kind": "image",
+              "sha256": "b3df886ca4978d4a3591d7a89e747f762f52163fb77fc967ef88603c094d5d7e",
+              "size_bytes": 49806
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-rear.png",
+              "kind": "image",
+              "sha256": "cc5c7085546aadee817c2d6ea86a631f24ed9a52a510c6360b0f95330a7281d3",
+              "size_bytes": 51396
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-right.png",
+              "kind": "image",
+              "sha256": "9556315df6b24c966da885c1ff6b13a1dc1827b7ab160b02b31b7d9a4049ca8f",
+              "size_bytes": 34585
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-left.png",
+              "kind": "image",
+              "sha256": "ec7afe434ec5591a212fd443ebf9b6027deacf671863df2f615862bcd55f0e91",
+              "size_bytes": 33999
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-top.png",
+              "kind": "image",
+              "sha256": "55db8e321d15cd7af06690e7941e8dc7fe2f92498fc17bcab5bd4b59bedd4397",
+              "size_bytes": 22485
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-bottom.png",
+              "kind": "image",
+              "sha256": "6abe27c329eec70a86f91e6bc53e7d5f3487d6b1f045f92b42d70090342353ee",
+              "size_bytes": 22773
+            }
+          ]
+        },
+        "scene_map_only": {
+          "scene_id": "layered-outfit-contact-corrected-47363412",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "layered-outfit/layered-outfit-manifest.json",
+              "kind": "scene_map",
+              "sha256": "3744f660ba1dd8ab8c48418006a6819f5c3d85acbabbb77b04eb548a60ceb8c6",
+              "size_bytes": 156290
+            }
+          ]
+        },
+        "combined": {
+          "scene_id": "layered-outfit-contact-corrected-47363412",
+          "prompt_id": "cad-scene-diagnosis-v1",
+          "answer_schema_id": "scene-reasoning-answer-v1",
+          "assets": [
+            {
+              "path": "layered-outfit/step-000-axonometric.png",
+              "kind": "image",
+              "sha256": "48ca09dc16e2feeaa2091c997890b1e15b9803691d85305ac2fd6c410ca587e9",
+              "size_bytes": 32040
+            },
+            {
+              "path": "layered-outfit/step-005-axonometric.png",
+              "kind": "image",
+              "sha256": "feba58b43102218c2dc673771db00fe42d6b7f5a3143e0830b974703fc6bfb1c",
+              "size_bytes": 41807
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-shirt-only-front.png",
+              "kind": "image",
+              "sha256": "8774f3b22414ca18c4354c27374bee96c68112a863497d1d2e3a760a78cc7826",
+              "size_bytes": 48053
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-shirt-only-rear.png",
+              "kind": "image",
+              "sha256": "3014034bd794e660772c007cd566478dd186909704acf033a1a5945ce701a0cf",
+              "size_bytes": 48171
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-shirt-only-right.png",
+              "kind": "image",
+              "sha256": "8a6e5de50ea488f7e1aeb0613e192230a31e83a14dd2fe96d0ddcd0ef0add34d",
+              "size_bytes": 30462
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-skirt-only-front.png",
+              "kind": "image",
+              "sha256": "f55889e374373537a27f21783659c890046507bf5634692ef21c9c1918ca88b0",
+              "size_bytes": 37830
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-skirt-only-rear.png",
+              "kind": "image",
+              "sha256": "0970627f485c912c1fef09883478a0f34794a7f3bfc0082e643d37da1623f7fe",
+              "size_bytes": 35633
+            },
+            {
+              "path": "layered-outfit/final-group-view/step-015-skirt-only-right.png",
+              "kind": "image",
+              "sha256": "7e12ee7df176cc4d092534fea1a70b6dfd2522f16fc41dc8e619f1a5ae370718",
+              "size_bytes": 23423
+            },
+            {
+              "path": "layered-outfit/step-015-axonometric.png",
+              "kind": "image",
+              "sha256": "5c0ca09d7f03b0f2ce7fd8af28f0f945e277abdcc018d56073ee77b0a2d7d82c",
+              "size_bytes": 44125
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-front.png",
+              "kind": "image",
+              "sha256": "b3df886ca4978d4a3591d7a89e747f762f52163fb77fc967ef88603c094d5d7e",
+              "size_bytes": 49806
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-rear.png",
+              "kind": "image",
+              "sha256": "cc5c7085546aadee817c2d6ea86a631f24ed9a52a510c6360b0f95330a7281d3",
+              "size_bytes": 51396
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-right.png",
+              "kind": "image",
+              "sha256": "9556315df6b24c966da885c1ff6b13a1dc1827b7ab160b02b31b7d9a4049ca8f",
+              "size_bytes": 34585
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-left.png",
+              "kind": "image",
+              "sha256": "ec7afe434ec5591a212fd443ebf9b6027deacf671863df2f615862bcd55f0e91",
+              "size_bytes": 33999
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-top.png",
+              "kind": "image",
+              "sha256": "55db8e321d15cd7af06690e7941e8dc7fe2f92498fc17bcab5bd4b59bedd4397",
+              "size_bytes": 22485
+            },
+            {
+              "path": "layered-outfit/final-six-view/step-060-bottom.png",
+              "kind": "image",
+              "sha256": "6abe27c329eec70a86f91e6bc53e7d5f3487d6b1f045f92b42d70090342353ee",
+              "size_bytes": 22773
+            },
+            {
+              "path": "layered-outfit/layered-outfit-manifest.json",
+              "kind": "scene_map",
+              "sha256": "3744f660ba1dd8ab8c48418006a6819f5c3d85acbabbb77b04eb548a60ceb8c6",
+              "size_bytes": 156290
+            }
+          ]
+        }
+      },
+      "ground_truth": {
+        "first_failed_stage": "none",
+        "technical_status": "pass",
+        "visual_quality_status": "not_assessed",
+        "verdict": "uncertain",
+        "piece_ids": [
+          "pattern-piece-9",
+          "pattern-piece-10",
+          "pattern-piece-1",
+          "pattern-piece-2",
+          "pattern-piece-3",
+          "pattern-piece-4",
+          "pattern-piece-5",
+          "pattern-piece-6",
+          "pattern-piece-7",
+          "pattern-piece-8"
+        ],
+        "edge_ids": [
+          "pattern-piece-9:edge:5",
+          "pattern-piece-10:edge:5",
+          "pattern-piece-9:edge:7",
+          "pattern-piece-10:edge:7",
+          "pattern-piece-9:edge:3",
+          "pattern-piece-10:edge:3",
+          "pattern-piece-9:edge:1",
+          "pattern-piece-10:edge:1",
+          "pattern-piece-3:edge:2",
+          "pattern-piece-7:edge:0",
+          "pattern-piece-1:edge:2",
+          "pattern-piece-5:edge:0",
+          "pattern-piece-4:edge:2",
+          "pattern-piece-8:edge:0",
+          "pattern-piece-2:edge:2",
+          "pattern-piece-6:edge:0",
+          "pattern-piece-3:edge:1",
+          "pattern-piece-4:edge:3",
+          "pattern-piece-1:edge:1",
+          "pattern-piece-2:edge:3",
+          "pattern-piece-4:edge:1",
+          "pattern-piece-1:edge:3",
+          "pattern-piece-2:edge:1",
+          "pattern-piece-3:edge:3",
+          "pattern-piece-7:edge:1",
+          "pattern-piece-8:edge:3",
+          "pattern-piece-5:edge:1",
+          "pattern-piece-6:edge:3",
+          "pattern-piece-8:edge:1",
+          "pattern-piece-5:edge:3",
+          "pattern-piece-6:edge:1",
+          "pattern-piece-7:edge:3"
+        ],
+        "landmark_ids": [
+          "neck",
+          "chest",
+          "waist",
+          "hip",
+          "shoulder_left",
+          "shoulder_right",
+          "knee_left",
+          "knee_right"
+        ],
+        "group_relations": {
+          "shirt|skirt": "initial_contact_corrected_to_requested_clearance",
+          "shirt|body": "no_penetration",
+          "skirt|body": "no_penetration"
+        },
+        "coordinates_mm": {
+          "neck": [
+            0,
+            0,
+            1447.5
+          ],
+          "chest": [
+            0,
+            0,
+            1260
+          ],
+          "waist": [
+            0,
+            0,
+            1074
+          ],
+          "hip": [
+            0,
+            0,
+            920
+          ],
+          "shoulder_left": [
+            -220,
+            0,
+            1347.5
+          ],
+          "shoulder_right": [
+            220,
+            0,
+            1347.5
+          ],
+          "knee_left": [
+            -68.18197762056796,
+            0,
+            531
+          ],
+          "knee_right": [
+            68.18197762056796,
+            0,
+            531
+          ]
+        },
+        "metrics": {
+          "requested_inter_garment_clearance_mm": 8,
+          "shirt_hem_front_initial_y_gap_mm": 5,
+          "shirt_hem_back_initial_y_gap_mm": 5,
+          "shirt_hem_front_final_gap_mm": 8,
+          "shirt_hem_back_final_gap_mm": 8,
+          "step_5_contact_count": 8,
+          "step_5_corrected_particle_count": 5,
+          "step_5_remaining_contact_count": 0,
+          "step_5_max_penetration_before_mm": 2.4831196407512808,
+          "step_5_residual_penetration_mm": 0,
+          "step_5_max_seam_gap_mm": 1.6137532286844385,
+          "step_15_contact_count": 0,
+          "step_15_corrected_particle_count": 0,
+          "step_15_max_seam_gap_mm": 0.8896896067531059,
+          "step_15_minimum_body_clearance_mm": 5.9999999999999885,
+          "step_60_contact_count": 0,
+          "step_60_corrected_particle_count": 0,
+          "step_60_max_seam_gap_mm": 1.3341873535882693,
+          "step_60_minimum_body_clearance_mm": 11.831385187073673,
+          "step_60_hem_drift_mm": 16.633807748641402,
+          "step_60_top_drop_mm": 0,
+          "step_60_remaining_contact_count": 0,
+          "step_60_residual_penetration_mm": 0,
+          "step_60_body_inside_particle_count": 0,
+          "step_60_pin_count": 0
+        },
+        "cross_view_consistent": true,
+        "adjudication": {
+          "type": "machine_generated_native_manifest_with_human_visual_quality_unassessed",
+          "label": "contact_correction_technical_pass",
+          "reason": "The native scene map and checkpoints record two independent garment groups, initial 5 mm lateral front/back hem gaps below the requested 8 mm clearance, eight inter-cloth contact pairs and five corrected particles at step 5, followed by 8 mm measured front/back hem clearance and zero residual contacts at steps 15 and 60. Visual garment fit was not independently adjudicated.",
+          "fit_assessment_state": "not_assessed",
+          "independent_review_required": true
+        },
+        "limits": [
+          "This is a time-series contact-correction case within one scene, not a separate counterfactual artifact whose garment groups begin already at or above the requested 8 mm clearance.",
+          "The initial 5 mm hem gaps are positive lateral offsets; step-5 contact_count and penetration-before metrics are the independent evidence of actual group correction.",
+          "Final state meets requested hem clearance and has zero residual contacts, but no calibrated wearability map or independent visual-fit adjudication is present.",
+          "The vertical hem interface metric is not a signed volumetric intersection depth; the manifest defines it as a two-sided edge-to-triangle position projection."
+        ]
+      },
+      "viewpoint_variants": {
+        "step15_oblique_group_views": {
+          "view_family": "mixed",
+          "description": "The same step-15 pin-free layered scene rendered as one axonometric view plus separate front, rear and right orthographic captures of the shirt and skirt groups. These are less familiar because the garments are isolated by group and the axonometric view exposes depth and group placement.",
+          "asset_paths": [
+            "layered-outfit/final-group-view/step-015-shirt-only-front.png",
+            "layered-outfit/final-group-view/step-015-shirt-only-rear.png",
+            "layered-outfit/final-group-view/step-015-shirt-only-right.png",
+            "layered-outfit/final-group-view/step-015-skirt-only-front.png",
+            "layered-outfit/final-group-view/step-015-skirt-only-rear.png",
+            "layered-outfit/final-group-view/step-015-skirt-only-right.png",
+            "layered-outfit/step-015-axonometric.png"
+          ]
+        }
+      }
+    }
+  ],
+  "supplementary_cases": [
+    {
+      "case_id": "avatar-ladder-two-piece-large-seam-converged",
+      "family": "large_initial_seam_gap_valid_correspondence",
+      "matched_case": false,
+      "scene_map_status": "partial",
+      "description": "Two-piece avatar collision-ladder rung 10 starts with six supplied seam particle pairs at an 80 mm maximum pre-step span. The fixed PBD run converges the same pairs to a 0.024589 mm maximum seam gap by step 90, while remaining finite with zero reported target penetration. This preserves a large-initial-gap case that looks like a seam failure at setup but is not a wrong/reversed semantic edge.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "ec5497dfd4fd4cbea1f75adc6ced0ffbdd955e9b",
+        "workflow": "Commit validation",
+        "workflow_run_id": 48622429824,
+        "workflow_attempt": 1,
+        "artifact_name": "simulation-collision-ladder",
+        "artifact_id": 16444436786,
+        "artifact_sha256": "bf11cf4c51ee7d1ad2e68d2e7eb6e8e22ffae71ad0ce08a167314f04363b1c5d",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "source_manifest": "avatar-ladder-manifest.json",
+      "source_manifest_sha256": "e1808cce081540b7022419a038c9e9f7ca7703c3d8bc9c68a6f996179ff98d74",
+      "ground_truth": {
+        "case_id": "rung-10-avatar-two-piece-large-seam",
+        "first_failed_stage": "none",
+        "technical_status": "pass",
+        "visual_quality_status": "not_assessed",
+        "verdict": "uncertain",
+        "piece_count": 2,
+        "pin_mode": "None",
+        "seam_mode": "large",
+        "pre_step_seam_pair_count": 6,
+        "pre_step_max_seam_gap_mm": 80,
+        "final_max_seam_gap_mm": 0.024589,
+        "final_target_clearance_mm": 50.33218016351517,
+        "maximum_target_penetration_mm": 0,
+        "connected_components": 2,
+        "finite": true,
+        "contact_mode": "avatar-diagnostic",
+        "note": "This is a valid supplied correspondence that converges, not an intentionally wrong/reversed edge mapping; visual fit is not assessed."
+      },
+      "assets": [
+        {
+          "path": "avatar-ladder-manifest.json",
+          "kind": "report",
+          "sha256": "e1808cce081540b7022419a038c9e9f7ca7703c3d8bc9c68a6f996179ff98d74",
+          "size_bytes": 72080
+        },
+        {
+          "path": "agent-observation.json",
+          "kind": "report",
+          "sha256": "b2868f80f148e4879c3d6dcb25826a14666f73082cebcb1f9826181eea209aaa",
+          "size_bytes": 2168
+        },
+        {
+          "path": "avatar-ladder-run.log",
+          "kind": "log",
+          "sha256": "c4842877795684caf91627e4ca577b27b37d03b6e670936c9e7d6cf623503434",
+          "size_bytes": 77927
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-000.png",
+          "kind": "image",
+          "sha256": "831a68b0a0c0cb89dcbe6f9c901aaab6e215e620e853f98bf2df130491eeac38",
+          "size_bytes": 20821
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-001.png",
+          "kind": "image",
+          "sha256": "388a19fe318683472f937939430636d9ffdcc6b2bd00cb3523ef87bfbf052b27",
+          "size_bytes": 20457
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-005.png",
+          "kind": "image",
+          "sha256": "9170fa31621e9ed0be3a9c14fa520a2d776399d94c0f08ece93a67a35fa15bac",
+          "size_bytes": 20883
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-015.png",
+          "kind": "image",
+          "sha256": "d681b014f889ce3a8221fbf4d3687383590eabe6382f4b38fe94d2baaeed6c4b",
+          "size_bytes": 21089
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-045.png",
+          "kind": "image",
+          "sha256": "7848b8a4c4c46ac765dd78cbb6547a9cb43a002ce341100909dce7e03b5af063",
+          "size_bytes": 21718
+        },
+        {
+          "path": "avatar-ladder/rung-10-avatar-two-piece-large-seam/step-090.png",
+          "kind": "image",
+          "sha256": "3658d15ac3455b2c2bb80013fb4cf6c413018723dd099293ea5f6b7295a4d4e9",
+          "size_bytes": 21362
+        }
+      ],
+      "exclusion_reason": "Not eligible for the wrong/reversed semantic-seam family because the six supplied particle correspondences are valid and converge to a sub-millimetre final gap. The avatar ladder is not a fully mapped garment-fit scene; it has no independent visual-fit adjudication and remains supplementary."
+    },
+    {
+      "case_id": "layered-outfit-shoulder-seam-divergence",
+      "family": "seam_divergence_failure",
+      "matched_case": false,
+      "scene_map_status": "missing",
+      "description": "Two shirt shoulder semantic seams exceed the 12 mm maximum at step 60; visual frames and structured logs exist, but no final CAD manifest/FCStd was emitted.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "9ccafb9380878b3e598380a8fbac58d157397ded",
+        "workflow": "Commit validation",
+        "workflow_run_id": 46917880782,
+        "workflow_attempt": 1,
+        "artifact_name": "layered-outfit-acceptance",
+        "artifact_id": 15626856486,
+        "artifact_sha256": "4c447d9a5b41eeef02870a7a26d580f0fd14d198acf0bf3e0be4c590b42929fc",
+        "model_version": "not_run"
+      },
+      "assets": [
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-front.png",
+          "kind": "image",
+          "sha256": "db9c2757440c9150347d9a91cfdf22cf2b28c6c3c468ce6cb67675a5291764b5",
+          "size_bytes": 48691
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-right.png",
+          "kind": "image",
+          "sha256": "0d9f04669f5b90b37878fbc9f0bb8569b99e1b3ed6b35cf16236123fa3153462",
+          "size_bytes": 30240
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-rear.png",
+          "kind": "image",
+          "sha256": "aa147391fb00b86bd23887cde275bc4b2dda28850f87010c0b774c6a8bdc5bff",
+          "size_bytes": 48292
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-front.png",
+          "kind": "image",
+          "sha256": "75bb3c86c6ff0ce0e42ca7bd4fa8ffb60248c160a22b7208fb988720bbb1e699",
+          "size_bytes": 41407
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-rear.png",
+          "kind": "image",
+          "sha256": "623344d5b74835c5964c238aa082a6eaf9ffb1daddd4e36265da7b460627ed36",
+          "size_bytes": 38224
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-right.png",
+          "kind": "image",
+          "sha256": "cdc1966c116becfc68dbcbcee1134eae55dd1a0a1c45c9ab15fac04c92c0e9b6",
+          "size_bytes": 26804
+        },
+        {
+          "path": "layered-outfit/scene-understanding.json",
+          "kind": "report",
+          "sha256": "4c84f2b1cb0a6d84598b439339f4c6ba0bc265503f85e48c054c646e3077eeff",
+          "size_bytes": 4971
+        },
+        {
+          "path": "layered-outfit/step-000-axonometric.png",
+          "kind": "image",
+          "sha256": "ef546ef727791ce6501bf78e431e5f19697961769f3cf31f0978a986bc2bbd51",
+          "size_bytes": 32204
+        },
+        {
+          "path": "layered-outfit/step-005-axonometric.png",
+          "kind": "image",
+          "sha256": "65f2e034ce257b9961385fd8c5043a62c0042792cde19edb49ba3796f640219f",
+          "size_bytes": 24337
+        },
+        {
+          "path": "layered-outfit/step-015-axonometric.png",
+          "kind": "image",
+          "sha256": "544948911c2e2838caadb001ded4cf78469ce090ca3ed9b68b83253c2566bf96",
+          "size_bytes": 46367
+        }
+      ],
+      "ground_truth": {
+        "last_completed_stage": "drape",
+        "failed_stage": "drape",
+        "failed_invariant": "semantic_stitch_gap",
+        "seam_max_gap_mm": {
+          "Shirt-Left-Shoulder": 45.268,
+          "Shirt-Right-Shoulder": 31.024
+        },
+        "acceptance_limit_mm": 12,
+        "fit_assessment": "not_assessed"
+      },
+      "exclusion_reason": "Not eligible for the matched images-only / scene-map-only / combined comparison because the native manifest and final FCStd are absent. Do not synthesize a complete scene map from the report."
+    }
+  ],
+  "evaluation_protocol": {
+    "conditions": [
+      "images_only",
+      "scene_map_only",
+      "combined"
+    ],
+    "same_scene_prompt_model_answer_schema_required": true,
+    "image_reordering_check": "seeded_payload_order_variants_not_evaluated",
+    "unfamiliar_viewpoint_check": "seeded_payload_viewpoint_variants_not_evaluated",
+    "counterfactual_geometry_check": "not_seeded",
+    "live_model_inference_performed": false,
+    "no_network_calls_in_ci": true,
+    "human_adjudication_required": true,
+    "image_order_variants": [
+      "original",
+      "reversed"
+    ],
+    "viewpoint_variants": [
+      "step15_oblique_group_views"
+    ]
+  },
+  "limitations": [
+    "Three matched triplets are seeded: a technical metric-pass / visual-quality-reject layered outfit, a technically passing two-panel tunic whose heuristic fit review remains unresolved, and a pin-free two-group contact-correction time series whose visual fit is not independently assessed.",
+    "The supplementary shoulder divergence case lacks a final scene map and is not included in the matched triplets.",
+    "Four of the six required case families are not seeded; garment-group contact-vs-clearance and valid-drape/topology/seam/fit-measurement are partial pending balanced counterfactual evidence and human fit review.",
+    "No model response has been collected; model_version is not_run.",
+    "No per-category comparative results or model-capability claim is available.",
+    "One step-15 mixed axonometric/group-viewpoint payload variant is seeded from existing immutable artifact images; no model has been evaluated on it. Changed-world-relation counterfactuals remain absent."
+  ]
+}
