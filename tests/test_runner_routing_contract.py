@@ -38,6 +38,7 @@ def _job_block(source: str, job: str) -> str:
         block.append(line)
     return "".join(block)
 
+
 def test_one_canonical_workflow() -> None:
     """Require one reusable engine and the PR/merge plus main-publication entrypoints."""
     workflow_dir = ROOT / ".github" / "workflows"
