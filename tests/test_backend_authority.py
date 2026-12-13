@@ -208,7 +208,6 @@ def test_pbd_collision_sdf_key_is_deterministic_and_covers_all_inputs() -> None:
     )
 
 
-
 @pytest.mark.parametrize("coefficient", (0.0, 0.5, 1.0))
 def test_fabric_contact_friction_accepts_the_supported_range(coefficient: float) -> None:
     """Accept the full normalized friction range exposed by simulation material controls."""

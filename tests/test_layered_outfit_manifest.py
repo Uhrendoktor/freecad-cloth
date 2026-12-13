@@ -412,7 +412,6 @@ def test_validator_rejects_stationary_skirt_panel(tmp_path: Path) -> None:
         validate_manifest(manifest_path)
 
 
-
 @pytest.mark.parametrize("role", ("skirt_body", "waistband"))
 def test_validator_rejects_skirt_panel_that_falls_away_from_the_mannequin(
     tmp_path: Path,
