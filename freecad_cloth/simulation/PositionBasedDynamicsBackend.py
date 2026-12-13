@@ -50,6 +50,24 @@ def _emit_diagnostic(message: str) -> None:
     emit_diagnostic(message)
 
 
+def _validated_friction_coefficient(value: object) -> float:
+    """Validate a normalized cloth-to-target friction coefficient.
+
+    Args:
+        value: Candidate non-dimensional friction value from the simulation scene.
+
+    Returns:
+        The finite friction coefficient in the supported zero-to-one range.
+
+    Raises:
+        ValueError: If the value is non-finite or outside the supported range.
+    """
+    coefficient = validate_finite_number(value)
+    if not 0.0 <= coefficient <= 1.0:
+        raise ValueError("fabric friction coefficient must be between 0 and 1")
+    return coefficient
+
+
 type FloatArray = npt.NDArray[np.float64]
 
 
@@ -614,6 +632,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         inter_cloth_groups: Mapping[str, Sequence[tuple[int, int, int]]] | None = None,
         inter_cloth_clearance_mm: float = 1.0,
         body_clearance_by_particle_mm: Sequence[float] | None = None,
+        friction_coefficient: float = 0.5,
     ) -> None:
         """Initialize the native PBD model, constraints, and optional collision surface.
 
@@ -627,11 +646,13 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             inter_cloth_groups: Independent garment group IDs mapped to global triangle indices.
             inter_cloth_clearance_mm: Minimum requested separation between garment groups.
             body_clearance_by_particle_mm: Optional mannequin standoff for each cloth particle.
+            friction_coefficient: Tangential fabric-to-mannequin friction in the zero-to-one range.
 
         Raises:
             RuntimeError: Raised when the native pyPBD binding is unavailable.
             ValueError: Raised when the collision mode is unsupported.
         """
+        self._friction_coefficient = _validated_friction_coefficient(friction_coefficient)
         try:
             import pypbd
         except ImportError as exc:
@@ -811,6 +832,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             f"configured_tolerance_mm={configured_tolerance_mm:.2f} "
             f"voxel_mm={collision_voxel_mm:.2f} "
             f"effective_tolerance_mm={effective_tolerance_mm:.2f} "
+            f"friction_coefficient={self._friction_coefficient:.2f} "
             f"resolution={list(self._collision_sdf_resolution)}"
         )
         # Supplement native contacts with a positional pass for every closed
@@ -882,7 +904,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             sdf=self._collision_sdf,
         )
         rigid_body.setMass(0.0)
-        rigid_body.setFrictionCoeff(0.5)
+        rigid_body.setFrictionCoeff(self._friction_coefficient)
 
         collision_detection = sim.getTimeStep().getCollisionDetection()
         collision_detection.setTolerance(effective_tolerance_mm / _MM)
