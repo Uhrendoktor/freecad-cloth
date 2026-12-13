@@ -1166,9 +1166,10 @@ def run_acceptance() -> None:
 
         bottom_section = section_measurements.get(int(round(waistband_bottom_z)), {})
         top_section = section_measurements.get(int(round(waistband_top_z)), {})
-        if int(bottom_section.get("sample_count", 0)) < 50 or int(
-            top_section.get("sample_count", 0)
-        ) < 50:
+        if (
+            int(bottom_section.get("sample_count", 0)) < 50
+            or int(top_section.get("sample_count", 0)) < 50
+        ):
             raise RuntimeError("waistband anatomical edge sections have too few body samples")
         waistband_top_radius_x_mm = max(
             150.0,
@@ -1304,7 +1305,6 @@ def run_acceptance() -> None:
                     "waistband_center_y_mm": center_y,
                     "waistband_radius_y_mm": radius_y,
                     "waistband_top_radius_x_mm": waistband_top_radius_x_mm,
-                    "waistband_center_y_mm": center_y,
                     "waistband_bottom_section_mm": bottom_section,
                     "waistband_top_section_mm": top_section,
                     "front_initial_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
@@ -1320,11 +1320,6 @@ def run_acceptance() -> None:
                     "hip_slice_center_y_mm": hip_center_y,
                     "shirt_torso_midplane_y_mm": shirt_midplane_y,
                     "shirt_hem_midplane_y_mm": 0.5 * (shirt_hem_front_y + shirt_hem_back_y),
-                    "waistband_center_y_mm": center_y,
-                    "shirt_hem_z_mm": shirt_bottom_z,
-                    "waistband_top_z_mm": waistband_top_z,
-                    "waistband_radius_y_mm": radius_y,
-                    "waistband_top_radius_x_mm": waistband_top_radius_x_mm,
                     "waistband_center_y_mm": center_y,
                     "waistband_bottom_section_mm": bottom_section,
                     "waistband_top_section_mm": top_section,
