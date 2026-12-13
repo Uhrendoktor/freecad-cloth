@@ -2,7 +2,7 @@
 
 This is an offline, artifact-only benchmark seed. It compares three evidence conditions on the exact same frozen scene and fixed prompt/schema:
 
-1. `images_only`: six orthographic images from one GitHub Actions artifact.
+1. `images_only`: the case-specific frozen image set from a GitHub Actions artifact (orthographic, and where retained, oblique or group-isolated views).
 2. `scene_map_only`: the CAD-derived `layered-outfit-manifest.json` from that artifact.
 3. `combined`: the exact same six images plus the exact same manifest.
 
@@ -75,6 +75,27 @@ python tools/ci/scene_reasoning_benchmark.py prepare \
 ```
 
 Each payload carries the same prompt bytes/hash, case/scene ID and answer-schema ID. The benchmark does not call any model. Record the evaluated model/version, exact response, condition, operator and human adjudication in a separate run record before drawing comparisons. Do not compare responses from different prompt/model/schema versions.
+
+### Viewpoint robustness payloads
+
+The third matched case also declares the frozen `step15_oblique_group_views` variant. It selects seven images captured at the same simulation checkpoint: one axonometric view plus front/rear/right shirt-only and skirt-only views. The image paths and SHA-256 digests are reused from the original artifact; no new or synthetic renders are introduced. For this variant, `images_only` and `combined` receive the selected images, while `scene_map_only` keeps the exact same scene-map asset. Prompt bytes, prompt hash, answer schema, scene identity and ground truth remain unchanged.
+
+```bash
+python tools/ci/scene_reasoning_benchmark.py prepare \
+  --case-id layered-outfit-contact-corrected-subclearance \
+  --condition images_only --viewpoint-variant step15_oblique_group_views \
+  --output /tmp/step15-views-images-only.json
+python tools/ci/scene_reasoning_benchmark.py prepare \
+  --case-id layered-outfit-contact-corrected-subclearance \
+  --condition combined --viewpoint-variant step15_oblique_group_views \
+  --output /tmp/step15-views-combined.json
+python tools/ci/scene_reasoning_benchmark.py prepare \
+  --case-id layered-outfit-contact-corrected-subclearance \
+  --condition scene_map_only --viewpoint-variant step15_oblique_group_views \
+  --output /tmp/step15-views-scene-map-only.json
+```
+
+This seeds a reproducible less-familiar viewpoint payload, but **no model has been evaluated on it**. It does not seed a changed-world-relation counterfactual: the underlying geometry and expected answers are unchanged.
 
 ### Image-order robustness payloads
 
