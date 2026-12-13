@@ -11,12 +11,31 @@ from tools.ci.check_artifact_budget import (
     MAX_ARTIFACT_BYTES,
     accumulated_size,
     artifacts_in_validation_budget,
+    is_main_branch_publication_run,
     latest_artifacts_by_name,
     request_artifact_payload,
 )
 
 EXPECTED_ACCUMULATED_BYTES = 9_500_000
 MAX_EXPECTED_ERROR_MESSAGE_LENGTH = 700
+
+
+@pytest.mark.parametrize(
+    ("event_name", "ref", "expected"),
+    [
+        ("push", "refs/heads/main", True),
+        ("pull_request", "refs/pull/3036/merge", False),
+        ("push", "refs/heads/prototype", False),
+        ("workflow_dispatch", "refs/heads/main", False),
+    ],
+)
+def test_documentation_render_exception_is_main_push_only(
+    event_name: str,
+    ref: str,
+    expected: bool,
+) -> None:
+    """Scope the uncapped documentation-render exception to pushes on main."""
+    assert is_main_branch_publication_run(event_name, ref) is expected
 
 
 def test_accumulated_size_sums_all_artifacts() -> None:
