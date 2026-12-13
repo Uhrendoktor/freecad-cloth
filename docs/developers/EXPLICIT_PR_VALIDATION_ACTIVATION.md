@@ -16,7 +16,7 @@ A failed maintenance/rebase helper must not be presented as a failed source-vali
 When a PR branch needs updating, rebase it from a maintainer-authenticated checkout (or use
 the GitHub branch-update controls when they can produce the required merge result), resolve
 and review conflicts, then push the branch with the maintainer's normal Git credentials.
-Do not attempt to grant `GITHUB_TOKEN` workflow-file permissions through workflow YAML.
+Do not attempt to grant `GITHUB_TOKEN` workflow-file permissions through workflow YAML, and do not use that token to push workflow files.
 Reintroducing automated workflow-file pushes would require a separately provisioned credential
 with the appropriate repository workflow permission and an explicit security review.
 
