@@ -589,7 +589,7 @@
       "description": "Two-piece avatar collision-ladder rung 10 starts with six supplied seam particle pairs at an 80 mm maximum pre-step span. The fixed PBD run converges the same pairs to a 0.024589 mm maximum seam gap by step 90, while remaining finite with zero reported target penetration. This preserves a large-initial-gap case that looks like a seam failure at setup but is not a wrong/reversed semantic edge.",
       "provenance": {
         "repository": "Uhrendoktor/freecad-cloth",
-        "source_sha": "ec5497dfd4fd8d8a1f75adc6ced0ffbdd955e9b",
+        "source_sha": "ec5497dfd4fd4cbea1f75adc6ced0ffbdd955e9b",
         "workflow": "Commit validation",
         "workflow_run_id": 48622429824,
         "workflow_attempt": 1,
