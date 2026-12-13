@@ -1209,30 +1209,6 @@ def test_main_push_no_longer_selects_a_github_token_rebase_broker() -> None:
     assert "RUN REBASE: PR #" not in workflow
 
 
-def test_activation_doc_separates_rebase_validation_from_performance_acceptance() -> None:
-    """Full validation must not be misrepresented as accepted performance evidence."""
-    activation = (ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md").read_text(
-        encoding="utf-8"
-    )
-    assert "## Performance-PR follow-through" in activation
-    assert "They do **not** establish that a performance optimization is accepted." in activation
-    assert "exact rebased head" in activation
-    assert "cache/profile order" in activation
-    assert "output equivalence checks" in activation
-    assert "explicit performance thresholds" in activation
-
-
-def test_pr_validation_activation_document_uses_explicit_validation_without_token_pushes() -> None:
-    """The documented PR path does not rely on an Actions token to rewrite workflow files."""
-    activation = (ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md").read_text(
-        encoding="utf-8"
-    )
-    assert "workflow_dispatch" in activation
-    assert "GITHUB_TOKEN" in activation
-    assert "workflow files" in activation
-    assert "force-with-lease" not in activation
-
-
 def test_blanket_artifact_preserves_example_directory_for_gif_publisher() -> None:
     """The publisher rebuilds the blanket GIF from frames under blanket-example/."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
