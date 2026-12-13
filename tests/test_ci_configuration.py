@@ -103,6 +103,7 @@ def test_freecad_timeout_is_positive_and_declared_once() -> None:
         'Expected pyproject.count("freecad_application_timeout_seconds") == 1.'
     )
 
+
 def test_freecad_timeout_override_accepts_extended_validation_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
