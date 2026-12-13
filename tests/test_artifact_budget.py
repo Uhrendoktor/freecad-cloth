@@ -2,6 +2,8 @@
 """Tests for the accumulated GitHub Actions artifact budget."""
 
 import http.client
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from unittest.mock import Mock
 
 import pytest
@@ -52,32 +54,56 @@ def test_accumulated_size_sums_all_artifacts() -> None:
     )
 
 
-def test_main_push_exempts_documentation_renders_but_caps_validation_artifacts(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Exclude main-only README renders while retaining the 10 MB evidence limit."""
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
-    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
-    monkeypatch.setenv("GITHUB_RUN_ID", "42")
-    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
-    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
-    artifacts = [
+def _documentation_artifacts() -> list[dict[str, int | str]]:
+    """Build the representative mixed evidence and documentation-render uploads."""
+    return [
         {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
         {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
         {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
         {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
         {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
     ]
+
+
+def _run_artifact_budget(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    event_name: str,
+    ref: str,
+    artifacts: list[dict[str, int | str]],
+) -> tuple[int, str]:
+    """Run the budget entrypoint with an isolated mocked GitHub Actions environment."""
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setenv("GITHUB_RUN_ID", "42")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event_name)
+    monkeypatch.setenv("GITHUB_REF", ref)
     monkeypatch.setattr(
         check_artifact_budget,
         "fetch_run_artifacts",
         Mock(return_value=artifacts),
     )
+    stdout = StringIO()
+    stderr = StringIO()
+    with redirect_stdout(stdout), redirect_stderr(stderr):
+        status = main()
+    return status, stdout.getvalue() + stderr.getvalue()
 
-    assert main() == 0
 
-    output = capsys.readouterr().out
+def test_main_push_exempts_documentation_renders_but_caps_validation_artifacts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exclude main-only README renders while retaining the 10 MB evidence limit."""
+    artifacts = _documentation_artifacts()
+
+    status, output = _run_artifact_budget(
+        monkeypatch,
+        event_name="push",
+        ref="refs/heads/main",
+        artifacts=artifacts,
+    )
+
+    assert status == 0
     assert "artifact-budget=6000000/10000000 bytes" in output
     assert "documentation_artifacts=3" in output
     assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
@@ -85,68 +111,45 @@ def test_main_push_exempts_documentation_renders_but_caps_validation_artifacts(
 
 def test_main_push_still_caps_non_documentation_artifacts(
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Reject oversized acceptance evidence on main even when render inputs are exempt."""
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
-    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
-    monkeypatch.setenv("GITHUB_RUN_ID", "42")
-    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
-    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     artifacts = [
         {"name": "acceptance-evidence", "size_in_bytes": 9_000_000},
         {"name": "diagnostic-evidence", "size_in_bytes": 1_000_001},
         {"name": "avatar-documentation-assets", "size_in_bytes": 5_000_000},
     ]
-    monkeypatch.setattr(
-        check_artifact_budget,
-        "fetch_run_artifacts",
-        Mock(return_value=artifacts),
+
+    status, output = _run_artifact_budget(
+        monkeypatch,
+        event_name="push",
+        ref="refs/heads/main",
+        artifacts=artifacts,
     )
 
-    assert main() == 1
-
-    output = capsys.readouterr().out
+    assert status == 1
     assert "artifact-budget=10000001/10000000 bytes" in output
+
 
 def test_pr_push_enforces_ten_mb_for_every_artifact_name(
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Reject PR prototypes above 10 MB, including documentation-named uploads."""
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
-    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
-    monkeypatch.setenv("GITHUB_RUN_ID", "42")
-    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
-    monkeypatch.setenv("GITHUB_REF", "refs/pull/3036/merge")
-    artifacts = [
-        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
-        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
-        {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
-        {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
-        {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
-    ]
-    monkeypatch.setattr(
-        check_artifact_budget,
-        "fetch_run_artifacts",
-        Mock(return_value=artifacts),
+    artifacts = _documentation_artifacts()
+
+    status, output = _run_artifact_budget(
+        monkeypatch,
+        event_name="pull_request",
+        ref="refs/pull/3036/merge",
+        artifacts=artifacts,
     )
 
-    assert main() == 1
-
-    output = capsys.readouterr().out
+    assert status == 1
     assert "artifact-budget=10575855/10000000 bytes" in output
 
 
 def test_main_push_documentation_captures_are_reported_separately() -> None:
     """Separate temporary README publication frames in the main-push size report."""
-    artifacts = [
-        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
-        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
-        {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
-        {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
-        {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
-    ]
+    artifacts = _documentation_artifacts()
 
     validation = artifacts_in_validation_budget(
         artifacts,
@@ -163,13 +166,7 @@ def test_main_push_documentation_captures_are_reported_separately() -> None:
 
 def test_pr_budget_counts_every_artifact_even_documentation_named_uploads() -> None:
     """Do not let PR prototypes evade the 10 MB cap through documentation artifact names."""
-    artifacts = [
-        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
-        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
-        {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
-        {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
-        {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
-    ]
+    artifacts = _documentation_artifacts()
 
     validation = artifacts_in_validation_budget(artifacts)
 
@@ -181,16 +178,6 @@ def test_pr_budget_counts_every_artifact_even_documentation_named_uploads() -> N
         "simulation-turntable-documentation-frames",
     ]
     assert accumulated_size(validation) > MAX_ARTIFACT_BYTES
-
-
-def test_unrecognized_large_artifacts_remain_in_validation_budget() -> None:
-    """Only the three known publication-input artifacts are excluded."""
-    artifacts = [
-        {"name": "validation-evidence", "size_in_bytes": 9_000_000},
-        {"name": "unexpected-large-upload", "size_in_bytes": 1_000_001},
-    ]
-
-    assert accumulated_size(artifacts_in_validation_budget(artifacts)) > MAX_ARTIFACT_BYTES
 
 
 def test_ten_mb_budget_boundary_is_allowed() -> None:
