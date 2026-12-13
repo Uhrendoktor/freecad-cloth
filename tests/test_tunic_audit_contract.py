@@ -899,11 +899,6 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "hem_width = max(500.0, panel_width + 100.0)",
             "panel_width *= 1.15",
             "hem_width *= 1.10",
-            "projected_target_points",
-            "nearest_surface_clearance",
-            "tunic-shoulder-region-clearance",
-            "cloth-simulation-draped-front-neutral.png",
-            "set_seam_highlights_enabled(False)",
         ),
         forbidden=(
             "SimulationQualityRuntimeV2",
@@ -931,8 +926,13 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "clearance = max(20.0, 0.08 * body_depth)",
             "panel_width *= 1.15",
             "hem_width *= 1.10",
+            "projected_target_points",
+            "nearest_surface_clearance",
+            "tunic-shoulder-region-clearance",
+            "cloth-simulation-draped-front-neutral.png",
+            "set_seam_highlights_enabled(False)",
         ),
-        forbidden=(),
+        forbidden=("abs(float(vertex[0]) - x_mid) <= torso_half_width",),
         contract="canonical tunic source",
     )
     _require_source_contract(
