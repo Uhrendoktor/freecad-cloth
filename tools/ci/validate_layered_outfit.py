@@ -149,9 +149,7 @@ def _validated_vertical_layer_interfaces(
     )
     hem_start_above_waistband_mm = values["shirt_hem_z_mm"] - values["waistband_top_z_mm"]
     _require(
-        -1e-6
-        <= hem_start_above_waistband_mm
-        <= MAXIMUM_SHIRT_HEM_START_ABOVE_WAISTBAND_MM + 1e-6,
+        -1e-6 <= hem_start_above_waistband_mm <= MAXIMUM_SHIRT_HEM_START_ABOVE_WAISTBAND_MM + 1e-6,
         "%s shirt hem must start at or above the waistband top within the 35 mm drape compensation"
         % source,
     )
