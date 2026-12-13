@@ -72,6 +72,9 @@ def test_guarded_rebase_uses_the_verified_conflict_resolver() -> None:
 
     assert "if ! git rebase origin/main; then" in rebase
     assert "bash tools/ci/guarded_rebase_conflict_entrypoint.sh" in rebase
+    assert "gh workflow run commit-validation.yml" in rebase
+    assert "--workflow commit-validation.yml" in rebase
+    assert '--workflow "Commit validation"' not in rebase
     assert '[[ "${rebase_commit}" == "ec93982d0267fe54c679e3edb89e67f42dff09ec" ]]' in broker
     assert '[[ "${conflicted_files}" == "tools/ci/resolve_guarded_rebase_conflicts.sh" ]]' in broker
     assert "git checkout --ours -- tools/ci/resolve_guarded_rebase_conflicts.sh" in broker
