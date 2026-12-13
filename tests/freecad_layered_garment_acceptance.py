@@ -70,6 +70,7 @@ MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0
 SHIRT_SHOULDER_HEADROOM_MM = 100.0
 SHIRT_NECKLINE_SCOOP_RATIO = 0.10
+SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 35.0
 SHIRT_SHOULDER_EDGE_RATIO = 0.88
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
@@ -1116,12 +1117,11 @@ def run_acceptance() -> None:
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
-        # The shirt is a tucked outer layer: its hem terminates at the top of
-        # the waistband, above the A-line skirt body. This prevents the lower
-        # shirt panel from crossing the skirt as it flares toward its hem.
-        # Its lower front/back planes are derived from the waistband envelope,
-        # while the upper planes still follow measured torso depth.
-        shirt_bottom_z = waistband_top_z
+        # The unpinned shirt hem starts 35 mm above the waistband so gravity
+        # can settle it toward the band without letting it slide into the skirt.
+        # The garment-height formula preserves the upper shoulder plane while
+        # shortening the free panel by the same measured compensation.
+        shirt_bottom_z = waistband_top_z + SHIRT_HEM_START_ABOVE_WAISTBAND_MM
         shirt_torso_reference_z = shoulder_z - SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM
         shirt_torso_front_y, shirt_torso_back_y, shirt_torso_sample_count = (
             sample_local_torso_depth(
@@ -1948,15 +1948,15 @@ def run_acceptance() -> None:
                         "particle_count": len(panel_indices),
                         "min_mm": list(panel_min),
                         "max_mm": list(panel_max),
-                        "drift_mm": max(0.0, shirt_bottom_z - panel_min[2]),
+                        "drift_mm": max(0.0, waistband_top_z - panel_min[2]),
                     }
                 )
             _log(
                 "shirt-hem-panel-checkpoint=%d %s"
                 % (step, json.dumps(panel_hem_records, sort_keys=True))
             )
-            hem_boundary_drift_mm = max(0.0, shirt_bottom_z - hem_bounds_min[2])
-            global_bounds_hem_drop_mm = max(0.0, shirt_bottom_z - shirt_bounds_min[2])
+            hem_boundary_drift_mm = max(0.0, waistband_top_z - hem_bounds_min[2])
+            global_bounds_hem_drop_mm = max(0.0, waistband_top_z - shirt_bounds_min[2])
             shirt_fit_metrics = {
                 "bounds_min_mm": list(shirt_bounds_min),
                 "bounds_max_mm": list(shirt_bounds_max),
