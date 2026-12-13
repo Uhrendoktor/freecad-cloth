@@ -96,3 +96,13 @@ For autonomous work, a green run must mean that the product or produced artifact
 ## Repository state hygiene
 
 Task progress, decisions, diagnostics, and evidence belong in the governing GitHub issue or pull request. Do not add status documents, agent activity histories, or copied PR timelines. Repository files should contain durable instructions or documented facts only.
+
+## Example simulation invariant
+
+All shipped cloth examples and their acceptance fixtures must be pin-free. Set
+`PinMode = "None"`, clear `PinSelection`, and independently verify that the
+native solver contains zero fixed particles at construction, checkpoints, and
+after save/reload. Never use fixed particles, automatic pinning, or support
+anchors to make an example garment hold its shape; repair pattern geometry,
+placement, seams, or collision instead. This rule applies to examples and
+fixtures, not to the product's user-controlled pinning feature.
