@@ -516,8 +516,10 @@ def validate_tunic_production() -> None:
             rf"minimum-mm=([0-9.]+) required-mm=4\.750",
             progress_text,
         )
-        if marker is None or int(marker.group(1)) != sample_count or not isclose(
-            float(marker.group(2)), float(clearance_mm), abs_tol=0.001
+        if (
+            marker is None
+            or int(marker.group(1)) != sample_count
+            or not isclose(float(marker.group(2)), float(clearance_mm), abs_tol=0.001)
         ):
             raise SystemExit(
                 f"tunic-production: {side} shoulder metrics do not match the GUI progress log"
