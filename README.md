@@ -1,5 +1,7 @@
 # FreeCAD Cloth
 
+[![CI](https://github.com/Uhrendoktor/freecad-cloth/actions/workflows/main-publication.yml/badge.svg?branch=main)](https://github.com/Uhrendoktor/freecad-cloth/actions/workflows/main-publication.yml?query=branch%3Amain)
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Uhrendoktor/freecad-cloth/refs/heads/docs/screenshots/docs/images/generated/cloth-simulation-draped.png" alt="Finished tunic draped over the FreeCAD mannequin after cloth simulation" width="820">
 </p>
