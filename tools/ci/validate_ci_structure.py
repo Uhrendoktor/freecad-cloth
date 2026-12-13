@@ -360,13 +360,12 @@ def _validate_entrypoint_workflows() -> None:
         "push:",
         "branches: [main]",
         "uses: ./.github/workflows/canonical-execution.yml",
-        "execution_mode: publication",
+        "execution_mode: full",
     )
-    if (
-        any(marker not in publication_workflow for marker in required_publication_markers)
-        or "RUN REBASE: PR #" in publication_workflow
-    ):
-        msg = "main-publication.yml must route all main pushes through canonical publication/rebase selection"
+    if any(marker not in publication_workflow for marker in required_publication_markers):
+        msg = (
+            "main-publication.yml must run full main-branch validation through the canonical engine"
+        )
         raise SystemExit(msg)
 
 

@@ -42,6 +42,7 @@ dev = [
   "pre-commit==4.7.0",
   "pyright==1.1.414",
   "pytest>=9,<10",
+  "PyYAML>=6,<7",
   "ruff==0.17.6",
   "freecad-stubs==1.0.21",
   "scipy-stubs==1.18.1.1",

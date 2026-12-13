@@ -154,6 +154,13 @@ runs:
         validator_bin="${RUNNER_TOOL_CACHE:-$HOME/.cache}/freecad-cloth/venvs/evidence-validator/bin"
         PATH="$validator_bin:$PATH" bash -c "$VALIDATE_COMMAND"
 
+    - name: Losslessly optimize blanket documentation PNGs
+      if: ${{ success() && inputs.artifact-name == 'blanket-visual-example' && hashFiles('docs/images/generated/blanket-example/*.png') != '' }}
+      shell: bash
+      run: |
+        validator_python="${RUNNER_TOOL_CACHE:-$HOME/.cache}/freecad-cloth/venvs/evidence-validator/bin/python"
+        "$validator_python" tools/ci/optimize_png_artifacts.py docs/images/generated/blanket-example
+
     - name: Create optional agent observation manifest
       id: agent-observation
       if: ${{ always() && inputs.observation-files != '' }}
@@ -177,4 +184,4 @@ runs:
           ${{ inputs.artifact-path }}
           ${{ inputs.observation-files != '' && format('{0}/agent-observation.json', inputs.observation-root) || '' }}
         if-no-files-found: warn
-        compression-level: 1
+        compression-level: 9

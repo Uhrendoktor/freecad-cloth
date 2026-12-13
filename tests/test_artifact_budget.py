@@ -2,20 +2,43 @@
 """Tests for the accumulated GitHub Actions artifact budget."""
 
 import http.client
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from unittest.mock import Mock
 
 import pytest
 
+from tools.ci import check_artifact_budget
 from tools.ci.check_artifact_budget import (
     API_USER_AGENT,
     MAX_ARTIFACT_BYTES,
     accumulated_size,
+    is_main_branch_publication_run,
     latest_artifacts_by_name,
+    main,
     request_artifact_payload,
 )
 
 EXPECTED_ACCUMULATED_BYTES = 9_500_000
 MAX_EXPECTED_ERROR_MESSAGE_LENGTH = 700
+
+
+@pytest.mark.parametrize(
+    ("event_name", "ref", "expected"),
+    [
+        ("push", "refs/heads/main", True),
+        ("pull_request", "refs/pull/3036/merge", False),
+        ("push", "refs/heads/prototype", False),
+        ("workflow_dispatch", "refs/heads/main", False),
+    ],
+)
+def test_main_push_artifact_budget_exemption_is_main_push_only(
+    event_name: str,
+    ref: str,
+    expected: bool,
+) -> None:
+    """Scope the documentation-render exception to pushes on main."""
+    assert is_main_branch_publication_run(event_name, ref) is expected
 
 
 def test_accumulated_size_sums_all_artifacts() -> None:
@@ -28,6 +51,129 @@ def test_accumulated_size_sums_all_artifacts() -> None:
     assert accumulated_size(artifacts) == EXPECTED_ACCUMULATED_BYTES, (
         "artifact sizes should be summed across all records"
     )
+
+
+def _publication_artifacts() -> list[dict[str, int | str]]:
+    """Build temporary captures and regular visual evidence for budget tests."""
+    return [
+        {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
+        {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
+        {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
+        {"name": "readme-turntables", "size_in_bytes": 2_454},
+        {"name": "blanket-visual-example", "size_in_bytes": 343_130},
+    ]
+
+
+def _run_artifact_budget(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    event_name: str,
+    ref: str,
+    artifacts: list[dict[str, int | str]],
+) -> tuple[int, str]:
+    """Run the budget entrypoint with an isolated mocked GitHub Actions environment."""
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setenv("GITHUB_RUN_ID", "42")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event_name)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setattr(
+        check_artifact_budget,
+        "fetch_run_artifacts",
+        Mock(return_value=artifacts),
+    )
+    stdout = StringIO()
+    stderr = StringIO()
+    with redirect_stdout(stdout), redirect_stderr(stderr):
+        status = main()
+    return status, stdout.getvalue() + stderr.getvalue()
+
+
+def test_main_push_exempts_only_three_documentation_captures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exclude the three main-only capture inputs, not regular visual evidence."""
+    artifacts = [
+        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
+        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
+        *_publication_artifacts(),
+    ]
+
+    status, output = _run_artifact_budget(
+        monkeypatch,
+        event_name="push",
+        ref="refs/heads/main",
+        artifacts=artifacts,
+    )
+
+    assert status == 0
+    assert "artifact-budget=6345584/10000000 bytes" in output
+    assert "documentation_artifacts=3" in output
+
+
+def test_pr_push_counts_every_artifact_including_documentation_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Count every upload on PRs, even the three names exempt on main."""
+    artifacts = [
+        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
+        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
+        *_publication_artifacts(),
+    ]
+
+    status, output = _run_artifact_budget(
+        monkeypatch,
+        event_name="pull_request",
+        ref="refs/pull/3036/merge",
+        artifacts=artifacts,
+    )
+
+    assert status == 1
+    assert "artifact-budget=10921439/10000000 bytes" in output
+    assert "documentation_artifacts=0" in output
+
+
+@pytest.mark.parametrize(
+    ("event_name", "ref", "artifacts", "expected_budget"),
+    [
+        (
+            "push",
+            "refs/heads/main",
+            [
+                {"name": "acceptance-evidence", "size_in_bytes": 9_000_000},
+                {"name": "diagnostic-evidence", "size_in_bytes": 1_000_001},
+                {"name": "avatar-documentation-assets", "size_in_bytes": 5_000_000},
+            ],
+            "artifact-budget=10000001/10000000 bytes",
+        ),
+        (
+            "pull_request",
+            "refs/pull/3036/merge",
+            [
+                *_publication_artifacts(),
+                {"name": "agent-prototype-bundle", "size_in_bytes": 10_000_001},
+            ],
+            "artifact-budget=14921440/10000000 bytes",
+        ),
+    ],
+)
+def test_non_exempt_artifacts_stay_within_ten_mb_budget(
+    monkeypatch: pytest.MonkeyPatch,
+    event_name: str,
+    ref: str,
+    artifacts: list[dict[str, int | str]],
+    expected_budget: str,
+) -> None:
+    """Keep the cap on non-render evidence and arbitrary PR prototype uploads."""
+    status, output = _run_artifact_budget(
+        monkeypatch,
+        event_name=event_name,
+        ref=ref,
+        artifacts=artifacts,
+    )
+
+    assert status == 1
+    assert expected_budget in output
 
 
 def test_ten_mb_budget_boundary_is_allowed() -> None:
