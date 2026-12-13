@@ -320,9 +320,8 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
                 variant = _mapping(raw_variant, variant_label, errors)
                 if variant.get("view_family") not in {"oblique", "orthographic", "mixed"}:
                     errors.append(f"{variant_label}.view_family is invalid")
-                if (
-                    not isinstance(variant.get("description"), str)
-                    or not variant.get("description")
+                if not isinstance(variant.get("description"), str) or not variant.get(
+                    "description"
                 ):
                     errors.append(f"{variant_label}.description is required")
                 paths = variant.get("asset_paths")
@@ -331,9 +330,7 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
                     or not paths
                     or not all(isinstance(path, str) and path for path in paths)
                 ):
-                    errors.append(
-                        f"{variant_label}.asset_paths must be a non-empty string array"
-                    )
+                    errors.append(f"{variant_label}.asset_paths must be a non-empty string array")
                 else:
                     string_paths = [path for path in paths if isinstance(path, str)]
                     if len(paths) != len(set(string_paths)):
