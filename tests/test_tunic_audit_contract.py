@@ -923,7 +923,7 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "true U-shaped neckline",
             "shoulder_width + 105.0",
             "else max(450.0, panel_width + 100.0)",
-            "clearance = max(20.0, 0.08 * body_depth)",
+            "clearance = 5.0",
             "panel_width *= 1.10",
             "hem_width *= 1.10",
             "projected_target_points",
@@ -942,7 +942,7 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             '("back", "front") if TUNIC_PRODUCTION_AUDIT else ("front", "back")',
             'make_piece("VisualTunicFront", front_side, 0.72, 0.03)',
             'make_piece("VisualTunicBack", back_side, 0.72, 0.03)',
-            "clearance = max(20.0, 0.08 * body_depth)",
+            "clearance = 5.0",
             "panel_width = max(420.0, shoulder_width + 105.0)",
         ),
         forbidden=(
