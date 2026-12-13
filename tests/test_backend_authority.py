@@ -1,6 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Regression contracts for the solver-neutral cloth backend boundary."""
 
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -257,7 +258,7 @@ def test_native_collision_body_uses_the_configured_fabric_friction(
     )
 
     class _VertexData:
-        def addVertex(self, _value: object) -> None:
+        def addVertex(self, _value: Sequence[float]) -> None:
             return None
 
     class _IndexedFaceMesh:
