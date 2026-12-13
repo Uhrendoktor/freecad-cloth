@@ -301,8 +301,8 @@ def run():
     shoulder_width = abs(float(shoulder_right.x) - float(shoulder_left.x))
     panel_width = max(420.0, shoulder_width + 105.0)
     hem_width = max(500.0, panel_width + 100.0)
-    # Match the canonical 15% horizontal ease used by the production visual fixture.
-    panel_width *= 1.15
+    # Match the canonical 10% horizontal ease used by the production visual fixture.
+    panel_width *= 1.10
     hem_width *= 1.10
     # Match the canonical 20 mm vertical shoulder headroom while keeping the hem at the hip.
     shoulder_headroom_mm = 20.0
