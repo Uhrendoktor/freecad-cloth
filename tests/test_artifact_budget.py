@@ -54,13 +54,13 @@ def test_accumulated_size_sums_all_artifacts() -> None:
 
 
 def _documentation_artifacts() -> list[dict[str, int | str]]:
-    """Build the representative mixed evidence and documentation-render uploads."""
+    """Build the complete allowlisted README/wiki render-artifact fixture."""
     return [
-        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
-        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
         {"name": "avatar-documentation-assets", "size_in_bytes": 635_118},
         {"name": "avatar-turntable-documentation-frames", "size_in_bytes": 2_819_028},
         {"name": "simulation-turntable-documentation-frames", "size_in_bytes": 1_121_709},
+        {"name": "readme-turntables", "size_in_bytes": 2_454},
+        {"name": "blanket-visual-example", "size_in_bytes": 343_130},
     ]
 
 
@@ -89,22 +89,35 @@ def _run_artifact_budget(
     return status, stdout.getvalue() + stderr.getvalue()
 
 
-def test_main_push_exempts_documentation_renders_but_caps_validation_artifacts(
+@pytest.mark.parametrize(
+    ("event_name", "ref"),
+    [
+        ("push", "refs/heads/main"),
+        ("pull_request", "refs/pull/3036/merge"),
+    ],
+)
+def test_documentation_renders_are_exempt_on_main_and_pr_runs(
     monkeypatch: pytest.MonkeyPatch,
+    event_name: str,
+    ref: str,
 ) -> None:
-    """Exclude main-only README renders while retaining the 10 MB evidence limit."""
-    artifacts = _documentation_artifacts()
+    """Keep README/wiki render uploads outside the evidence budget on every event."""
+    artifacts = [
+        {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
+        {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
+        *_documentation_artifacts(),
+    ]
 
     status, output = _run_artifact_budget(
         monkeypatch,
-        event_name="push",
-        ref="refs/heads/main",
+        event_name=event_name,
+        ref=ref,
         artifacts=artifacts,
     )
 
     assert status == 0
     assert "artifact-budget=6000000/10000000 bytes" in output
-    assert "documentation_artifacts=3" in output
+    assert "documentation_artifacts=5" in output
     assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
 
 
@@ -124,8 +137,11 @@ def test_main_push_exempts_documentation_renders_but_caps_validation_artifacts(
         (
             "pull_request",
             "refs/pull/3036/merge",
-            _documentation_artifacts(),
-            "artifact-budget=10575855/10000000 bytes",
+            [
+                *_documentation_artifacts(),
+                {"name": "agent-prototype-bundle", "size_in_bytes": 10_000_001},
+            ],
+            "artifact-budget=10000001/10000000 bytes",
         ),
     ],
 )
@@ -136,7 +152,7 @@ def test_non_exempt_artifacts_stay_within_ten_mb_budget(
     artifacts: list[dict[str, int | str]],
     expected_budget: str,
 ) -> None:
-    """Keep the cap for non-render evidence on main and every upload on PRs."""
+    """Keep the cap on non-render evidence and arbitrary PR prototype uploads."""
     status, output = _run_artifact_budget(
         monkeypatch,
         event_name=event_name,
