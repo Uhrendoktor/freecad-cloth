@@ -362,10 +362,10 @@ def _validate_entrypoint_workflows() -> None:
         "uses: ./.github/workflows/canonical-execution.yml",
         "execution_mode: full",
     )
-    if (
-        any(marker not in publication_workflow for marker in required_publication_markers)
-    ):
-        msg = "main-publication.yml must run full main-branch validation through the canonical engine"
+    if any(marker not in publication_workflow for marker in required_publication_markers):
+        msg = (
+            "main-publication.yml must run full main-branch validation through the canonical engine"
+        )
         raise SystemExit(msg)
 
 
