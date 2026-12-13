@@ -1131,6 +1131,39 @@ def run_acceptance() -> None:
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
+        # Diagnostic-only anatomical section measurements: determine whether the
+        # current constant-section waistband spans the mannequin's hip-to-waist
+        # transition before choosing a tapered ring profile.
+        for section_offset_mm in (-40.0, 0.0, 40.0, 60.0, 80.0, 100.0, 120.0):
+            section_z_mm = hip_z + section_offset_mm
+            section_vertices = [
+                vertex
+                for vertex in body_surface.vertices
+                if abs(float(vertex[2]) - section_z_mm) <= 12.0
+                and abs(float(vertex[0]) - center_x) <= torso_x_limit
+            ]
+            if section_vertices:
+                section_xs = [float(vertex[0]) - center_x for vertex in section_vertices]
+                section_ys = [float(vertex[1]) for vertex in section_vertices]
+                section_zs = [float(vertex[2]) for vertex in section_vertices]
+                section_metrics = {
+                    "sample_count": len(section_vertices),
+                    "x_radius_mm": round(max(abs(value) for value in section_xs), 3),
+                    "y_front_mm": round(min(section_ys), 3),
+                    "y_back_mm": round(max(section_ys), 3),
+                    "y_center_mm": round(0.5 * (min(section_ys) + max(section_ys)), 3),
+                    "z_bounds_mm": [round(min(section_zs), 3), round(max(section_zs), 3)],
+                }
+            else:
+                section_metrics = {"sample_count": 0}
+            _log(
+                "layered-avatar-cross-section "
+                + json.dumps(
+                    {"center_z_mm": section_z_mm, **section_metrics},
+                    sort_keys=True,
+                )
+            )
+
         # The unpinned shirt hem starts 25 mm above the waistband so gravity
         # can settle it toward the band without letting it slide into the skirt.
         # The garment-height formula preserves the upper shoulder plane while
