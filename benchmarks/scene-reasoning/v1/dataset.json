@@ -779,12 +779,16 @@
       "combined"
     ],
     "same_scene_prompt_model_answer_schema_required": true,
-    "image_reordering_check": "not_seeded",
+    "image_reordering_check": "seeded_payload_order_variants_not_evaluated",
     "unfamiliar_viewpoint_check": "not_seeded",
     "counterfactual_geometry_check": "not_seeded",
     "live_model_inference_performed": false,
     "no_network_calls_in_ci": true,
-    "human_adjudication_required": true
+    "human_adjudication_required": true,
+    "image_order_variants": [
+      "original",
+      "reversed"
+    ]
   },
   "limitations": [
     "Two matched triplets are seeded: one technical metric-pass / visual-quality-reject layered outfit, and one technically passing two-panel tunic whose heuristic fit review remains unresolved.",
