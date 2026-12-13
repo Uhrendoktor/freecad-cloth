@@ -262,7 +262,7 @@ def test_pull_request_turntable_validation_skips_wiki_only_avatar_renders() -> N
     assert "CLOTH_TURNTABLE_FRAMES=${{ env.CLOTH_TURNTABLE_FRAMES }}" in documentation_job
 
 
-def test_wiki_visual_generation_is_publication_only() -> None:
+def test_wiki_visual_generation_runs_with_main_full_validation() -> None:
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
@@ -284,7 +284,9 @@ def test_wiki_visual_generation_is_publication_only() -> None:
         "  publish-readme-turntables:", 1
     )[0]
     assert 'if: "${{' in documentation_job
-    assert "inputs.execution_mode == 'publication'" in documentation_job
+    assert "inputs.execution_mode == 'full'" in documentation_job
+    assert "github.event_name == 'push'" in documentation_job
+    assert "github.ref == 'refs/heads/main'" in documentation_job
 
 
 def test_documentation_turntable_capture_does_not_run_simulation_release_gates() -> None:
@@ -295,6 +297,14 @@ def test_documentation_turntable_capture_does_not_run_simulation_release_gates()
     assert "CLOTH_DOCUMENTATION_CAPTURE_ONLY=true" in workflow
     assert "if documentation_capture_only:" in simulation
     assert "stage=documentation-capture-only" in simulation
+
+
+def test_readme_exposes_the_main_branch_ci_status_badge() -> None:
+    """The README status badge tracks the main workflow that runs full validation."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert "main-publication.yml/badge.svg?branch=main" in readme
+    assert "actions/workflows/main-publication.yml?query=branch%3Amain" in readme
 
 
 def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() -> None:
@@ -321,7 +331,7 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     assert "workflow_dispatch:" not in shared
     assert "push:" in publication
     assert "branches: [main]" in publication
-    assert "execution_mode: publication" in publication
+    assert "execution_mode: full" in publication
     assert "workflow_run:" not in commits
     assert "workflow_run:" not in publication
     assert "\nenv:\n" not in commits
@@ -336,60 +346,33 @@ def test_ci_workflow_entry_points_keep_triggers_and_configuration_centralized() 
     assert "needs: [local_runner_readiness]" in shared
 
 
-def test_main_publication_requires_artifacts_from_a_matching_full_validation_tree() -> None:
-    """Require exact-tree full validation before publishing main documentation assets."""
+def test_main_push_runs_full_validation_before_publishing_documentation_assets() -> None:
+    """The badge workflow validates the pushed source before publishing same-run artifacts."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
-    lookup = (ROOT / "tools" / "ci" / "find_validated_visual_run.py").read_text(encoding="utf-8")
-    publisher = (ROOT / "tools" / "ci" / "publish_visual_evidence.py").read_text(encoding="utf-8")
-    assert "python3 tools/ci/find_validated_visual_run.py" in workflow
-    lookup_job = workflow.split("  find-validation-artifacts:", 1)[1].split(
-        "  gui-documentation-assets:", 1
-    )[0]
-    checkout_step = "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-    assert checkout_step in lookup_job
-    assert "ref: ${{ github.sha }}" in lookup_job
-    assert "persist-credentials: false" in lookup_job
-    assert lookup_job.index(checkout_step) < lookup_job.index(
-        "run: python3 tools/ci/find_validated_visual_run.py"
-    )
-    assert "source_tree" in lookup
-    assert "candidate_tree == source_tree" in lookup
-    assert "No successful full-validation run matched source tree" in lookup
-    assert "merge_group" in lookup
-    assert "workflow_dispatch" in lookup
-    assert "pull_request" in lookup
-    assert "event={event}" in lookup
-    assert "status=success" in lookup
-    assert "HTTP\\s+50[234]" in lookup
-    assert "_MAX_RUN_PAGES" in lookup
-    assert "Required merge validation" in lookup
-    assert "Full validation / Required validation gate" in lookup
-    assert "Full validation (explicit request)" not in lookup
-    commit_workflow = (ROOT / ".github" / "workflows" / "commit-validation.yml").read_text(
+    publication = (ROOT / ".github" / "workflows" / "main-publication.yml").read_text(
         encoding="utf-8"
     )
-    assert "Required merge validation" in commit_workflow
+    publisher = (ROOT / ".github" / "actions" / "publish-visual-evidence" / "action.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "execution_mode: full" in publication
+    assert "name: Required validation gate" in workflow
     doc_assets = workflow.split("  gui-documentation-assets:", 1)[1].split(
         "  publish-readme-turntables:", 1
     )[0]
-    assert (
-        "needs: [find-validation-artifacts, local_runner_readiness, pbd_validation_image]"
-        in doc_assets
-    )
-    pbd_image = workflow.split("  pbd_validation_image:", 1)[1].split(
-        "  diagnostic-pbd-contact:", 1
+    assert "inputs.execution_mode == 'full' && github.event_name == 'push'" in doc_assets
+    assert "needs: [local_runner_readiness, pbd_validation_image]" in doc_assets
+    readme_publish = workflow.split("  publish-readme-turntables:", 1)[1].split(
+        "  maintenance-cleanup:", 1
     )[0]
-    assert 'if: "${{' in pbd_image
-    assert "inputs.execution_mode != 'publication'" in pbd_image
-    assert "github.event_name == 'push'" in pbd_image
-    assert "github.ref == 'refs/heads/main'" in pbd_image
-    assert "startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')" in pbd_image
-    assert 'build_visual_gif_set("turntables", Path("turntable-doc-assets"))' in publisher
-    assert 'build_visual_gif_set("blanket", Path("blanket"))' in publisher
-
-
+    assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in readme_publish
+    assert "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]" in readme_publish
+    assert "artifact-run-id: ${{ github.run_id }}" in readme_publish
+    assert "inputs.artifact-run-id || github.run_id" in publisher
+    assert "VISUAL_PUBLISH_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}" in workflow
 def test_blanket_publication_restores_flattened_artifact_directory(tmp_path: Path) -> None:
     """The publisher restores the directory prefix stripped by artifact upload."""
     from tools.ci import publish_visual_evidence
