@@ -202,3 +202,101 @@ def test_pbd_collision_sdf_key_is_deterministic_and_covers_all_inputs() -> None:
     assert key != _pbd_collision_sdf_cache_key(moved_surface, list(GRID_RESOLUTION)), (
         "Surface geometry changes must invalidate the SDF cache key."
     )
+
+
+
+@pytest.mark.parametrize("coefficient", (0.0, 0.5, 1.0))
+def test_fabric_contact_friction_accepts_the_supported_range(coefficient: float) -> None:
+    """Accept the full normalized friction range exposed by simulation material controls."""
+    from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
+        _validated_friction_coefficient,
+    )
+
+    assert _validated_friction_coefficient(coefficient) == coefficient
+
+
+@pytest.mark.parametrize("coefficient", (-0.01, 1.01, float("nan"), float("inf")))
+def test_fabric_contact_friction_rejects_values_outside_the_supported_range(
+    coefficient: float,
+) -> None:
+    """Reject invalid material friction before the native PBD runtime is touched."""
+    from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
+        _validated_friction_coefficient,
+    )
+
+    with pytest.raises(ValueError, match="fabric friction coefficient"):
+        _validated_friction_coefficient(coefficient)
+
+
+def test_native_collision_body_uses_the_configured_fabric_friction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Forward the scene's friction value to the actual pyPBD rigid-body contact surface."""
+    from importlib import import_module
+
+    pbd_runtime = import_module("freecad_cloth.simulation.PositionBasedDynamicsBackend")
+    surface = surface_from_triangles(
+        ((0.0, 0.0, 0.0), (100.0, 0.0, 0.0), (0.0, 100.0, 0.0)),
+        ((0, 1, 2),),
+        thickness=SURFACE_THICKNESS_MM,
+    )
+    friction_values: list[float] = []
+    mass_values: list[float] = []
+    tolerance_values: list[float] = []
+    body = SimpleNamespace(
+        setMass=lambda value: mass_values.append(float(value)),
+        setFrictionCoeff=lambda value: friction_values.append(float(value)),
+    )
+    model = SimpleNamespace(addRigidBody=lambda *_args, **_kwargs: body)
+    detection = SimpleNamespace(setTolerance=lambda value: tolerance_values.append(float(value)))
+    sim = SimpleNamespace(
+        getTimeStep=lambda: SimpleNamespace(getCollisionDetection=lambda: detection)
+    )
+
+    class _VertexData:
+        def addVertex(self, _value: object) -> None:
+            return None
+
+    class _IndexedFaceMesh:
+        def initMesh(self, *_args: int) -> None:
+            return None
+
+        def addFace(self, _face: list[int]) -> None:
+            return None
+
+        def buildNeighbors(self) -> None:
+            return None
+
+    native = SimpleNamespace(
+        VertexData=_VertexData,
+        IndexedFaceMesh=_IndexedFaceMesh,
+        CubicSDFCollisionDetection=SimpleNamespace(
+            generateSDF=lambda *_args: object(),
+        ),
+    )
+    monkeypatch.setattr(pbd_runtime, "pbd_collision_resolution", lambda _surface: [8, 8, 8])
+    monkeypatch.setattr(pbd_runtime, "_pbd_collision_voxel_mm", lambda: 12.0)
+    monkeypatch.setattr(pbd_runtime, "_pbd_collision_tolerance_mm", lambda: 1.0)
+    monkeypatch.setattr(pbd_runtime, "_pbd_collision_effective_tolerance_mm", lambda _surface: 1.0)
+    monkeypatch.setattr(pbd_runtime, "_PBD_COLLISION_SDF_CACHE_KEY", None)
+    monkeypatch.setattr(pbd_runtime, "_PBD_COLLISION_SDF_CACHE", None)
+
+    backend = PositionBasedDynamicsBackend.__new__(PositionBasedDynamicsBackend)
+    backend._source_collision_surface = surface
+    backend._collision_surface = surface
+    backend._collision_sdf = None
+    backend._collision_projector = None
+    backend._body_clearance_by_particle_mm = None
+    backend._substeps = 1
+    backend._pbd = native
+    backend._friction_coefficient = 0.85
+
+    PositionBasedDynamicsBackend._add_collision_body(
+        cast("PositionBasedDynamicsBackend", backend),
+        sim,
+        model,
+    )
+
+    assert mass_values == [0.0]
+    assert friction_values == [0.85]
+    assert tolerance_values == [0.001]
