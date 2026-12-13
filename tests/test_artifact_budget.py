@@ -31,12 +31,12 @@ MAX_EXPECTED_ERROR_MESSAGE_LENGTH = 700
         ("workflow_dispatch", "refs/heads/main", False),
     ],
 )
-def test_documentation_render_exception_is_main_push_only(
+def test_main_push_artifact_budget_exemption_is_main_push_only(
     event_name: str,
     ref: str,
     expected: bool,
 ) -> None:
-    """Scope the uncapped documentation-render exception to pushes on main."""
+    """Scope the uncapped artifact-size policy to pushes on main."""
     assert is_main_branch_publication_run(event_name, ref) is expected
 
 
@@ -70,7 +70,8 @@ def test_main_push_artifacts_are_not_subject_to_ten_mb_limit(
                 {
                     "name": "avatar-documentation-assets",
                     "size_in_bytes": MAX_ARTIFACT_BYTES + 1,
-                }
+                },
+                {"name": "diagnostic-evidence", "size_in_bytes": 2_000_000},
             ]
         ),
     )
@@ -79,7 +80,7 @@ def test_main_push_artifacts_are_not_subject_to_ten_mb_limit(
 
     output = capsys.readouterr().out
     assert "artifact-budget=not-enforced" in output
-    assert f"main_push_artifact_bytes={MAX_ARTIFACT_BYTES + 1}" in output
+    assert f"main_push_artifact_bytes={MAX_ARTIFACT_BYTES + 1 + 2_000_000}" in output
 
 
 def test_pr_push_enforces_ten_mb_for_every_artifact_name(
@@ -111,8 +112,8 @@ def test_pr_push_enforces_ten_mb_for_every_artifact_name(
     assert "artifact-budget=10575855/10000000 bytes" in output
 
 
-def test_main_push_documentation_captures_are_outside_validation_budget() -> None:
-    """Exclude temporary README publication frames only from the main-push budget."""
+def test_main_push_documentation_captures_are_reported_separately() -> None:
+    """Separate temporary README publication frames in the main-push size report."""
     artifacts = [
         {"name": "avatar-pose-ui", "size_in_bytes": 4_000_000},
         {"name": "layered-outfit-acceptance", "size_in_bytes": 2_000_000},
