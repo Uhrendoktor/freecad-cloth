@@ -369,10 +369,16 @@ def test_main_push_runs_full_validation_before_publishing_documentation_assets()
         "  maintenance-cleanup:", 1
     )[0]
     assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in readme_publish
-    assert "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]" in readme_publish
+    assert (
+        "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]"
+        in readme_publish
+    )
     assert "artifact-run-id: ${{ github.run_id }}" in readme_publish
     assert "inputs.artifact-run-id || github.run_id" in publisher
-    assert "VISUAL_PUBLISH_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}" in workflow
+    assert (
+        "VISUAL_PUBLISH_REQUIRED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+        in workflow
+    )
 
 
 def test_blanket_publication_restores_flattened_artifact_directory(tmp_path: Path) -> None:
