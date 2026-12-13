@@ -407,7 +407,8 @@ def test_mixed_oblique_viewpoint_variant_reuses_exact_frozen_scene_assets(
         asset["path"]
         for asset in dataset["matched_cases"][2]["evidence_conditions"]["scene_map_only"]["assets"]
     ]
-    assert scene_assets == dataset["matched_cases"][2]["evidence_conditions"]["scene_map_only"]["assets"]
+    scene_case = dataset["matched_cases"][2]
+    assert scene_assets == scene_case["evidence_conditions"]["scene_map_only"]["assets"]
     assert any("axonometric" in asset["path"] for asset in image_assets)
     for payload in payloads.values():
         assert payload["viewpoint_variant"] == variant
