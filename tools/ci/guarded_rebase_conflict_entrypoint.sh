@@ -297,6 +297,35 @@ PY
       exit 1
     fi
   fi
+elif [[ "${rebase_commit}" == "541d1f8b4d025c71cf7da2ffc92fb8eda426e10b" ]] &&
+  [[ "${conflicted_files}" == "tests/freecad_sketcher_acceptance.py" ]]; then
+  acceptance_path="tests/freecad_sketcher_acceptance.py"
+  contract_path="tests/test_sketcher_bootstrap_contract.py"
+  changed_paths="$(git diff-tree --no-commit-id --name-only -r "${rebase_commit}")"
+  if [[ "${changed_paths}" != "${acceptance_path}" ]] ||
+    ! git show "origin/main:${acceptance_path}" | grep -Fq "def _append_stage_text(message: str) -> None:" ||
+    ! git show "origin/main:${acceptance_path}" | grep -Fq "path.parent.mkdir(parents=True, exist_ok=True)" ||
+    ! git show "origin/main:${acceptance_path}" | grep -Fq '_append_stage_text(callback_traceback.rstrip("\\n"))' ||
+    ! git show "origin/main:${acceptance_path}" | grep -Fq "os._exit(1)" ||
+    ! git show "origin/main:${contract_path}" | grep -Fq "def test_sketcher_stage_writer_creates_missing_parent_directories" ||
+    ! git show "origin/main:${contract_path}" | grep -Fq "def test_sketcher_top_level_acceptance_errors_exit_nonzero" ||
+    ! git show "${rebase_commit}:${acceptance_path}" | grep -Fq "def _append_stage_message(message: str) -> None:" ||
+    ! git show "${rebase_commit}:${acceptance_path}" | grep -Fq "os._exit(1)"; then
+    echo "::error::Refusing to skip Sketcher stage logging unless exact commit, conflict path, current-main implementation, and regression tests match."
+    exit 1
+  fi
+  echo "::notice::Skipping exact 541d1f8b duplicate Sketcher logging change; current main already has equivalent stage logging and non-zero failure handling with regression coverage."
+  git checkout origin/main -- "${acceptance_path}"
+  git add "${acceptance_path}"
+  if ! git rebase --skip; then
+    rebase_merge="$(git rev-parse --git-path rebase-merge)"
+    rebase_apply="$(git rev-parse --git-path rebase-apply)"
+    if [[ -d "${rebase_merge}" || -d "${rebase_apply}" ]]; then
+      bash tools/ci/guarded_rebase_conflict_entrypoint.sh
+    else
+      exit 1
+    fi
+  fi
 else
   bash tools/ci/resolve_guarded_rebase_conflicts.sh
 fi
