@@ -520,6 +520,7 @@ class QualitySimulationProxy:
             pins=pins,
             stitches=tuple((stitch.a, stitch.b) for stitch in system.stitches),
             collision_surface=collision_surface,
+            friction_coefficient=float(getattr(obj, "FabricFriction", 0.5)),
         )
         base.source_signature = signature
         base.last_steps = 0
