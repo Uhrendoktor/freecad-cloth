@@ -7,18 +7,18 @@ push to `main`, then publishes README/wiki visual evidence from that same run.
 
 ## Rebase and validation
 
-The former title-triggered `RUN REBASE: PR #<number>` automation has been removed. It
-attempted to force-push rebased PR branches using the workflow's `GITHUB_TOKEN`. That token
-cannot authorize writes to `.github/workflows/*` or push workflow files; the rebase could complete locally but
-the branch update was rejected when the rebased commit contained workflow-file changes.
-A failed maintenance/rebase helper must not be presented as a failed source-validation run.
+The former title-triggered PR-branch rebase automation has been removed. It attempted
+to force-push rebased PR branches using the workflow's `GITHUB_TOKEN`. That token cannot
+update files under `.github/workflows/`, so GitHub rejected the branch update when a rebase
+changed a workflow file. A failed maintenance operation must not be presented as a failed
+source-validation run.
 
 When a PR branch needs updating, rebase it from a maintainer-authenticated checkout (or use
 the GitHub branch-update controls when they can produce the required merge result), resolve
 and review conflicts, then push the branch with the maintainer's normal Git credentials.
-Do not attempt to grant `GITHUB_TOKEN` workflow-file permissions through workflow YAML, and do not use that token to push workflow files.
-Reintroducing automated workflow-file pushes would require a separately provisioned credential
-with the appropriate repository workflow permission and an explicit security review.
+Changing workflow YAML cannot grant the `GITHUB_TOKEN` additional repository permissions.
+Any workflow-file update must use maintainer-authenticated credentials and the normal review
+process.
 
 For an explicit full validation of a same-repository PR head, use the `workflow_dispatch` event with `execution_mode=full`:
 
