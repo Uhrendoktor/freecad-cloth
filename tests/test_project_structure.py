@@ -242,6 +242,25 @@ def _workflow_step(steps: JsonValue, uses: str) -> tuple[int, JsonObject]:
     return matches[0]
 
 
+def test_freecad_evidence_upload_uses_maximum_zip_compression() -> None:
+    """Keep every validation artifact while minimizing its stored ZIP size."""
+    root = Path(__file__).resolve().parents[1]
+    action = _load_workflow_mapping(
+        root / ".github" / "actions" / "freecad-test" / "action.yml"
+    )
+    runs = _mapping_value(action, "runs")
+    upload_index, upload_step = _workflow_step(
+        runs.get("steps"),
+        "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+    )
+    del upload_index
+    upload_with = _mapping_value(upload_step, "with")
+    require(
+        condition=(upload_with.get("compression-level") == "9"),
+        message="test_freecad_evidence_upload_uses_maximum_zip_compression: evidence uploads use level 9",
+    )
+
+
 def test_canonical_workflow_pr_validation_contract() -> None:
     """Preserve the dispatch, PR, merge-queue, and publication workflow configuration."""
     root = Path(__file__).resolve().parents[1]
