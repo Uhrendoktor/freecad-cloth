@@ -143,8 +143,8 @@ def _validate_asset_list(
             or ".." in Path(path).parts
         ):
             errors.append(f"{label}[{index}].path must be a safe artifact-relative path")
-        if kind not in {"image", "scene_map", "report"}:
-            errors.append(f"{label}[{index}].kind must be image, scene_map, or report")
+        if kind not in {"image", "scene_map", "report", "log"}:
+            errors.append(f"{label}[{index}].kind must be image, scene_map, report, or log")
         if not isinstance(digest, str) or _SHA256.fullmatch(digest) is None:
             errors.append(f"{label}[{index}].sha256 must be a 64-character lowercase SHA-256")
         result.append(asset)
