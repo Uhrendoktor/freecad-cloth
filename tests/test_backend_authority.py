@@ -14,6 +14,9 @@ from freecad_cloth.simulation.cloth_backend import (
 )
 from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
     PositionBasedDynamicsBackend,
+    _NativePBDAPI,
+    _NativePBDModel,
+    _NativePBDSimulation,
     _pbd_collision_sdf_cache_key,
 )
 
@@ -288,13 +291,13 @@ def test_native_collision_body_uses_the_configured_fabric_friction(
     backend._collision_projector = None
     backend._body_clearance_by_particle_mm = None
     backend._substeps = 1
-    backend._pbd = native
+    backend._pbd = cast("_NativePBDAPI", native)
     backend._friction_coefficient = 0.85
 
     PositionBasedDynamicsBackend._add_collision_body(
         cast("PositionBasedDynamicsBackend", backend),
-        sim,
-        model,
+        cast("_NativePBDSimulation", sim),
+        cast("_NativePBDModel", model),
     )
 
     assert mass_values == [0.0]
