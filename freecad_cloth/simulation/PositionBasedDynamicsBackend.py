@@ -283,6 +283,11 @@ class _NativePBDSimulation(Protocol):
         """
         ...
 
+    @property
+    def friction_coefficient(self) -> float:
+        """Return the validated fabric-to-mannequin friction used by native contacts."""
+        return self._friction_coefficient
+
     def reset(self) -> None:
         """Reset the current simulation before releasing and rebuilding its model."""
         ...
