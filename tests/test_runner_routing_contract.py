@@ -58,6 +58,7 @@ def test_one_canonical_workflow() -> None:
     assert "Required merge validation" in entry
     assert "workflow_run:" not in shared
 
+
 def test_pull_requests_and_merge_queue_share_full_validation() -> None:
     """Run the same fail-closed full validation for trusted PR heads and merge candidates."""
     workflow_dir = ROOT / ".github" / "workflows"
