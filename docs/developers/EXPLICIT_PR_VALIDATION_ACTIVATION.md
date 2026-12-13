@@ -35,8 +35,8 @@ optimization is accepted.
 ## Performance-PR follow-through
 
 A successful rebase and full-validation run establish that the rebased source integrates
-and passes the repository's functional gates. They do **not** establish that a performance
-optimization is accepted.
+and passes the repository's functional gates.
+They do **not** establish that a performance optimization is accepted.
 
 For a performance PR, keep the PR Draft until its declared measurement protocol is rerun
 on the exact rebased head. Preserve the prescribed cache/profile order, identical input
