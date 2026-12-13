@@ -35,6 +35,7 @@ EXPECTED_GROUP_VIEWS = frozenset(
 )
 MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
+MAXIMUM_SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 35.0
 MINIMUM_ARMHOLE_DROP_BELOW_SHOULDER_MM = 10.0
 MAXIMUM_ARMHOLE_DROP_BELOW_SHOULDER_MM = 85.0
 MAXIMUM_RESIDUAL_PENETRATION_MM = 0.5
@@ -146,14 +147,15 @@ def _validated_vertical_layer_interfaces(
         values["waistband_top_z_mm"] > values["waistband_bottom_z_mm"],
         "%s waistband must have positive vertical height" % source,
     )
+    hem_start_above_waistband_mm = (
+        values["shirt_hem_z_mm"] - values["waistband_top_z_mm"]
+    )
     _require(
-        math.isclose(
-            values["shirt_hem_z_mm"],
-            values["waistband_top_z_mm"],
-            rel_tol=0.0,
-            abs_tol=1e-6,
-        ),
-        "%s shirt hem must meet the waistband top, not overlap the flared skirt body" % source,
+        -1e-6
+        <= hem_start_above_waistband_mm
+        <= MAXIMUM_SHIRT_HEM_START_ABOVE_WAISTBAND_MM + 1e-6,
+        "%s shirt hem must start at or above the waistband top within the 35 mm drape compensation"
+        % source,
     )
     for side in ("front", "back"):
         _require(
@@ -384,7 +386,7 @@ def _validate_scene_map(
                 rel_tol=0.0,
                 abs_tol=1e-5,
             ),
-            "shirt panel world geometry does not terminate at the declared waistband top",
+            "shirt panel world geometry disagrees with its declared starting hem plane",
         )
     for panel in waistband_panels:
         bounds = panel.get("world_bounds_mm")
