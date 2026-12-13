@@ -2842,15 +2842,22 @@ def simulation() -> None:
         else max(450.0, panel_width + 100.0)
     )
     # Add 10% horizontal ease at the underarms and shoulders without changing fit height.
-    panel_width *= 1.10
+    # Add 15% horizontal wearing ease so the upper body and shoulder straps do not fit skin-tight.
+    panel_width *= 1.15
     hem_width *= 1.10
-    # Raise the shoulder seam above the avatar landmark so free drape can settle it down.
     shoulder_headroom_mm = 20.0
-    garment_height = max(560.0, (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94)
+    garment_height = (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94
+    if garment_height <= 0.0:
+        raise RuntimeError("canonical tunic garment height must remain positive")
+    actual_headroom_mm = 0.94 * garment_height - (shoulder_z - hem_z)
     log(
         "tunic-shoulder-headroom target-mm=%.1f actual-mm=%.1f"
-        % (shoulder_headroom_mm, 0.94 * garment_height - (shoulder_z - hem_z))
+        % (shoulder_headroom_mm, actual_headroom_mm)
     )
+    if abs(actual_headroom_mm - shoulder_headroom_mm) > 1.0:
+        raise RuntimeError(
+            "canonical tunic shoulder headroom differs from its authored 20 mm target"
+        )
     body_depth = max(120.0, min(260.0, y_span))
     clearance = max(20.0, 0.08 * body_depth)
     rot = App.Rotation(App.Vector(1, 0, 0), 90.0)
@@ -2874,21 +2881,24 @@ def simulation() -> None:
         """
         if TUNIC_PRODUCTION_AUDIT:
             panel_origin_x = x_mid - hem_width / 2.0
-            torso_half_width = max(80.0, 0.30 * shoulder_width)
-            projected_target_ys = [
-                float(vertex[1])
+            # Use the complete authored panel outline, including the lateral shoulders,
+            # when estimating the mannequin depth envelope. A narrow central torso band
+            # omitted the shoulder surface and allowed the sewn straps to intersect it.
+            projected_target_points = [
+                (float(vertex[0]), float(vertex[1]))
                 for vertex in target_surface.vertices
-                if abs(float(vertex[0]) - x_mid) <= torso_half_width
-                and _projected_point_within_outline_margin(
+                if _projected_point_within_outline_margin(
                     float(vertex[0]) - panel_origin_x,
                     float(vertex[2]) - hem_z,
                     outline,
                     clearance,
                 )
             ]
-            if not projected_target_ys:
-                msg = "canonical tunic torso silhouette does not overlap DrapeTarget projections"
+            if not projected_target_points:
+                msg = "canonical tunic panel outline does not overlap DrapeTarget projections"
                 raise RuntimeError(msg)
+            projected_target_ys = [point[1] for point in projected_target_points]
+            projected_target_xs = [point[0] for point in projected_target_points]
             target_front_y = min(projected_target_ys)
             target_back_y = max(projected_target_ys)
             if side == "front":
@@ -2900,16 +2910,16 @@ def simulation() -> None:
                 raise ValueError(msg)
             log(
                 "tunic-placement-depth side=%s projected-target-y=[%.2f, %.2f] "
-                "panel-y=%.2f clearance-mm=%.2f torso-x=[%.2f, %.2f] projected-vertices=%d"
+                "panel-y=%.2f clearance-mm=%.2f outline-x=[%.2f, %.2f] projected-vertices=%d"
                 % (
                     side,
                     target_front_y,
                     target_back_y,
                     y,
                     clearance,
-                    x_mid - torso_half_width,
-                    x_mid + torso_half_width,
-                    len(projected_target_ys),
+                    min(projected_target_xs),
+                    max(projected_target_xs),
+                    len(projected_target_points),
                 )
             )
             return App.Placement(App.Vector(panel_origin_x, y, hem_z), rot)
