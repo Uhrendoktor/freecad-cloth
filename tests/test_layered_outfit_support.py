@@ -8,7 +8,55 @@ from tests.support.layered_outfit_support import (
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
     sample_local_torso_depth,
+    sample_surface_cross_section,
 )
+
+
+def test_surface_cross_section_interpolates_triangles_and_clips_to_torso_window() -> None:
+    """Measure an exact mesh slice without mixing vertices from adjacent heights."""
+    vertices = (
+        (-2.0, -3.0, 0.0),
+        (2.0, -3.0, 0.0),
+        (2.0, 3.0, 0.0),
+        (-2.0, 3.0, 0.0),
+        (-2.0, -3.0, 1.0),
+        (2.0, -3.0, 1.0),
+        (2.0, 3.0, 1.0),
+        (-2.0, 3.0, 1.0),
+    )
+    triangles = (
+        (0, 5, 1), (0, 4, 5),
+        (3, 2, 6), (3, 6, 7),
+        (0, 3, 7), (0, 7, 4),
+        (1, 5, 6), (1, 6, 2),
+    )
+
+    section = sample_surface_cross_section(
+        vertices,
+        triangles,
+        center_x_mm=0.0,
+        center_z_mm=0.5,
+        half_width_mm=1.5,
+    )
+
+    assert section
+    assert {point[2] for point in section} == {0.5}
+    assert all(-1.5 <= point[0] <= 1.5 for point in section)
+    assert max(abs(point[0]) for point in section) == pytest.approx(1.5)
+    assert min(point[1] for point in section) == pytest.approx(-3.0)
+    assert max(point[1] for point in section) == pytest.approx(3.0)
+
+
+def test_surface_cross_section_rejects_invalid_triangles() -> None:
+    """Malformed mesh indices must not produce silently incomplete anatomy."""
+    with pytest.raises(ValueError, match="invalid vertex index"):
+        sample_surface_cross_section(
+            ((0.0, 0.0, 0.0), (1.0, 0.0, 1.0)),
+            ((0, 1, 2),),
+            center_x_mm=0.0,
+            center_z_mm=0.5,
+            half_width_mm=2.0,
+        )
 
 
 def test_local_torso_depth_uses_only_the_requested_height_band() -> None:
