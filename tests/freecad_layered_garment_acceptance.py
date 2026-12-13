@@ -83,7 +83,7 @@ WAISTBAND_HEIGHT_MM = 100.0
 SHIRT_NECKLINE_RATIO = 0.60
 SHIRT_NECKLINE_DROP = 0.03
 SHIRT_ARMHOLE_EDGE_RATIO = 0.76
-SHIRT_ARMHOLE_HEIGHT_RATIO = 0.84
+SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM = 20.0
 SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO = 0.82
 SKIRT_HEM_FLARE_MM = 65.0
 
@@ -208,8 +208,14 @@ def _make_tunic_piece(
 
     neck_z = (1.0 - neck_drop) * garment_height
     x_offset = 0.5 * (hem_width - panel_width)
-    armhole_z = SHIRT_ARMHOLE_HEIGHT_RATIO * garment_height
     shoulder_z = 0.94 * garment_height
+    armhole_z = (
+        shoulder_z
+        - SHIRT_SHOULDER_HEADROOM_MM
+        - SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM
+    )
+    if not 0.0 < armhole_z < shoulder_z:
+        raise ValueError("shirt armhole endpoint must remain below its pattern shoulder line")
     scoop_depth = SHIRT_NECKLINE_SCOOP_RATIO * garment_height
     scoop_z = neck_z - scoop_depth
     armhole_mid_z = armhole_z + 0.5 * (shoulder_z - armhole_z)
