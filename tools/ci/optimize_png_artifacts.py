@@ -26,6 +26,7 @@ def optimize_png(path: Path) -> int:
     try:
         with Image.open(path) as original:
             original.load()
+            original_size_pixels = original.size
             original_pixels = original.convert("RGBA").tobytes()
             metadata = {
                 key: original.info[key]
@@ -38,30 +39,31 @@ def optimize_png(path: Path) -> int:
                 suffix=".png",
                 delete=False,
             ) as temporary:
-                temporary_path = Path(temporary.name)
+                optimized_path = Path(temporary.name)
+            temporary_path = optimized_path
 
             original.save(
-                temporary_path,
+                optimized_path,
                 format="PNG",
                 optimize=True,
                 compress_level=9,
                 **metadata,
             )
 
-        with Image.open(temporary_path) as optimized:
+        with Image.open(optimized_path) as optimized:
             optimized.load()
             if (
-                optimized.size != original.size
+                optimized.size != original_size_pixels
                 or optimized.convert("RGBA").tobytes() != original_pixels
             ):
                 msg = f"Lossless PNG optimization changed pixels: {path}"
                 raise RuntimeError(msg)
 
-        optimized_size = temporary_path.stat().st_size
+        optimized_size = optimized_path.stat().st_size
         if optimized_size >= original_size:
             return 0
 
-        os.replace(temporary_path, path)
+        os.replace(optimized_path, path)
         temporary_path = None
         return original_size - optimized_size
     finally:
