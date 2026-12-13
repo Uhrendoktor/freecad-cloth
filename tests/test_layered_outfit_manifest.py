@@ -476,6 +476,8 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert '"shirt-shoulder-world-diagnostics="' in source
     assert '"shirt-shoulder-reference-depth "' in source
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
+    assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
+    assert "scoop_depth = SHIRT_NECKLINE_SCOOP_RATIO * garment_height" in panel
     assert "shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM" in source
     panel = source.split("def _make_tunic_piece(", 1)[1].split("\ndef _make_ring(", 1)[0]
     assert "if index == 2:" in panel
