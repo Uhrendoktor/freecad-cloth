@@ -932,3 +932,16 @@ def test_validator_requires_clearance_deficit_semantics(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="clearance deficit"):
         validate_manifest(manifest_path)
+
+
+def test_layered_outfit_uses_negative_ease_for_pin_free_waistband_retention() -> None:
+    """The waistband must grip the mannequin through fit, never fixed-particle pins."""
+    source = (
+        Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
+    ).read_text(encoding="utf-8")
+    assert "WAISTBAND_NEGATIVE_EASE_MM = 2.0" in source
+    assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source
+    assert "- WAISTBAND_NEGATIVE_EASE_MM" in source
+    assert "waist_half_depth - WAISTBAND_NEGATIVE_EASE_MM" in source
+    assert '"waistband_negative_ease_mm": WAISTBAND_NEGATIVE_EASE_MM' in source
+    assert "MINIMUM_WAISTBAND_BODY_STANDOFF_MM" not in source
