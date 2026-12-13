@@ -132,6 +132,9 @@ def _validated_vertical_layer_interfaces(
         "shirt_hem_z_mm",
         "shirt_hem_front_gap_mm",
         "shirt_hem_back_gap_mm",
+        "shirt_hem_front_initial_y_gap_mm",
+        "shirt_hem_back_initial_y_gap_mm",
+        "requested_inter_garment_clearance_mm",
     )
     values = {key: _number(value, key) for key in keys}
     _require(
@@ -153,10 +156,30 @@ def _validated_vertical_layer_interfaces(
         "%s shirt hem must start at or above the waistband top within the 35 mm drape compensation"
         % source,
     )
+    _require(
+        math.isclose(
+            values["requested_inter_garment_clearance_mm"],
+            clearance_mm,
+            rel_tol=0.0,
+            abs_tol=1e-6,
+        ),
+        "%s persisted inter-garment target differs from the solver clearance" % source,
+    )
     for side in ("front", "back"):
         _require(
-            values["shirt_hem_%s_gap_mm" % side] >= clearance_mm - 1e-6,
-            "%s shirt hem %s gap is below the requested inter-garment clearance" % (source, side),
+            math.isclose(
+                values["shirt_hem_%s_gap_mm" % side],
+                clearance_mm,
+                rel_tol=0.0,
+                abs_tol=1e-6,
+            ),
+            "%s shirt hem %s requested gap differs from the solver clearance" % (source, side),
+        )
+        initial_gap = values["shirt_hem_%s_initial_y_gap_mm" % side]
+        _require(
+            0.0 < initial_gap < clearance_mm,
+            "%s shirt hem %s initial lateral gap must be positive but below the requested clearance"
+            % (source, side),
         )
     return values
 
