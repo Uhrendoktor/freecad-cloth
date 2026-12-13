@@ -6,7 +6,7 @@ This is an offline, artifact-only benchmark seed. It compares three evidence con
 2. `scene_map_only`: the CAD-derived `layered-outfit-manifest.json` from that artifact.
 3. `combined`: the exact same six images plus the exact same manifest.
 
-The dataset currently contains **two matched triplets**: (1) a metric-pass / visual-quality-reject layered outfit, and (2) a technically passing two-panel tunic whose fit heuristic returns `review_required`. The tunic is an uncertain fit-review case, not a confirmed positive garment-fit result. Together these provide useful diagnostic coverage but do not complete the six required case families: five remain `not_seeded`, and the valid-drape/topology/seam/fit-measurement family is only `partial`; see `dataset.json`. The separate shoulder-seam divergence example remains supplementary because its final manifest and FCStd are missing. The benchmark status remains `seeded_partial_not_accepted`.
+The dataset currently contains **three matched triplets**: (1) a metric-pass / visual-quality-reject layered outfit, (2) a technically passing two-panel tunic whose fit heuristic returns `review_required`, and (3) a pin-free two-group contact-correction time series. The tunic remains an uncertain fit-review case, not a confirmed positive garment-fit result. The third case records eight independent-group contact pairs and five corrected particles at step 5, followed by the requested 8 mm hem clearance and zero residual contacts at steps 15/60; its visual fit is not independently adjudicated. Together these cases provide partial diagnostic coverage but do not complete the six required case families: four remain `not_seeded`, while garment-group contact-vs-clearance and valid-drape/topology/seam/fit-measurement remain `partial`; see `dataset.json`. The separate shoulder-seam divergence example remains supplementary because its final manifest and FCStd are missing. The benchmark status remains `seeded_partial_not_accepted`.
 
 ## Provenance
 
@@ -106,6 +106,32 @@ python tools/ci/scene_reasoning_benchmark.py score \
 
 Scoring reports stage/status/verdict accuracy, piece/edge/landmark localization precision/recall/F1, group-relation accuracy and key coverage, coordinate/metric key coverage (including missing and unexpected keys), complete-map coordinate RMSE in mm and metric RMSE, matched-key diagnostic RMSE for incomplete maps, cross-view consistency, unsupported-claim rate, and false-pass/false-fail flags. Incomplete coordinate or metric maps do not receive a complete-map RMSE. It is deterministic and offline.
 
+## Matched contact-correction case
+
+Matched case `layered-outfit-contact-corrected-subclearance` uses the pin-free native artifact from exact source head `473634129b469916c93175c31ffee5929467a45f`:
+
+- Full validation run: [#49107434938](https://github.com/Uhrendoktor/freecad-cloth/actions/runs/49107434938), attempt 1.
+- Artifact ID: `16673961768`, name `layered-outfit-acceptance`.
+- Artifact ZIP SHA-256: `e4e086daaeda0c303032751b3f2c2b5618ea9491a13b47bf016b0e9fab334720`.
+- Manifest: `layered-outfit/layered-outfit-manifest.json`, SHA-256 `3744f660ba1dd8ab8c48418006a6819f5c3d85acbabbb77b04eb548a60ceb8c6`.
+
+The same immutable artifact supplies 15 images spanning initial/step-5/step-15 axonometric views, step-15 isolated group views and the final six orthographic step-60 views, plus the CAD-derived manifest. Its step-5 checkpoint has 8 inter-cloth contact pairs, 5 corrected particles, 2.483 mm maximum penetration before projection, zero residual penetration and zero remaining contacts. The initial front/back hem lateral offsets are 5 mm against an 8 mm requested clearance; by steps 15/60 the measured front/back hem gap is 8 mm and no residual group contacts remain. At step 60, maximum semantic seam gap is 1.334 mm, minimum body clearance is 11.831 mm, and shirt hem drift is 16.634 mm against the unchanged 25 mm gate. Pin mode is `None` with zero selected/native pins, and the saved FCStd preserves both garment groups.
+
+This is a matched three-condition time-series case (images only / scene map only / combined), not a balanced counterfactual where a separate scene begins already at the requested clearance. Visual production fit is not independently adjudicated; ground truth labels the technical contact correction as pass, visual fit as not assessed, and overall verdict uncertain. Consequently, the garment-group family remains `partial`, not `seeded`.
+
+Verify the archive after downloading it from run #49107434938:
+
+```bash
+sha256sum layered-outfit-acceptance.zip
+unzip layered-outfit-acceptance.zip -d /tmp/layered-contact-case
+python tools/ci/scene_reasoning_benchmark.py validate
+python tools/ci/scene_reasoning_benchmark.py verify-assets \
+  --case-id layered-outfit-contact-corrected-subclearance \
+  --artifact-root /tmp/layered-contact-case
+```
+
+Expected archive digest: `e4e086daaeda0c303032751b3f2c2b5618ea9491a13b47bf016b0e9fab334720`.
+
 ## Supplementary collision-ladder observation
 
 A second supplementary artifact is retained: avatar collision-ladder rung 10 from run #48622429824, artifact #16444436786, source commit `ec5497dfd4fd4cbea1f75adc6ced0ffbdd955e9b`. The two-piece case begins with six supplied seam particle pairs spanning 80 mm. On the fixed PBD run, those same correspondences converge to a maximum final gap of 0.024589 mm by step 90, while the result remains finite with zero reported target penetration. The artifact ZIP SHA-256 is `bf11cf4c51ee7d1ad2e68d2e7eb6e8e22ffae71ad0ce08a167314f04363b1c5d`.
@@ -124,8 +150,8 @@ Expected archive digest: `bf11cf4c51ee7d1ad2e68d2e7eb6e8e22ffae71ad0ce08a167314f
 
 ## Current limitations
 
-- Two matched triplets are a seed, not a comparative evaluation sample. No model response has been run; model version is `not_run`.
-- Five required case families are not seeded: valid/invalid Sketcher pairs, wrong/reversed edge counterfactuals, transform/front-back counterfactuals, garment-group contact-vs-clearance pairs, and body-vs-inter-cloth failure pairs. The sixth family is partial: the tunic case has valid topology/seams and a quantified fit-review warning, but not confirmed fit acceptance.
-- Image reordering, unfamiliar viewpoints and changed-world-relation counterfactuals are not yet seeded.
+- Three matched triplets are a seed, not a comparative evaluation sample. No model response has been run; model version is `not_run`.
+- Four required case families are not seeded: valid/invalid Sketcher pairs, wrong/reversed edge counterfactuals, transform/front-back counterfactuals, and body-vs-inter-cloth failure pairs. Two families are partial: the garment-group case captures within-scene contact correction but lacks a balanced start-separated counterfactual; the valid-drape case has valid topology/seams and a quantified fit-review warning but not confirmed fit acceptance.
+- Deterministic canonical/reversed image-order payload variants are seeded and tested, but no model has been evaluated on them. Unfamiliar viewpoints and changed-world-relation counterfactuals are not yet seeded.
 - The supplementary shoulder-seam failure has images/logs but no final CAD manifest/FCStd; it is excluded from matched scoring. The avatar-ladder large-gap seam is also supplementary only: its provided particle correspondences converge, so it is not a wrong/reversed-edge case and it has no independent garment-fit adjudication.
 - No model capability claim or aggregate benchmark result is supported by this seed.
