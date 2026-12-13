@@ -79,7 +79,12 @@ def sample_surface_cross_section(
             if abs(first_delta) <= plane_tolerance_mm:
                 intersections[(round(first[0], 6), round(first[1], 6), round(first[2], 6))] = first
             if abs(second_delta) <= plane_tolerance_mm:
-                intersections[(round(second[0], 6), round(second[1], 6), round(second[2], 6))] = second
+                second_key = (
+                    round(second[0], 6),
+                    round(second[1], 6),
+                    round(second[2], 6),
+                )
+                intersections[second_key] = second
             if (first_delta < 0.0 < second_delta) or (second_delta < 0.0 < first_delta):
                 fraction = first_delta / (first_delta - second_delta)
                 crossing = (
@@ -87,7 +92,12 @@ def sample_surface_cross_section(
                     first[1] + fraction * (second[1] - first[1]),
                     float(center_z_mm),
                 )
-                intersections[(round(crossing[0], 6), round(crossing[1], 6), round(crossing[2], 6))] = crossing
+                crossing_key = (
+                    round(crossing[0], 6),
+                    round(crossing[1], 6),
+                    round(crossing[2], 6),
+                )
+                intersections[crossing_key] = crossing
 
         local_points = tuple(intersections.values())
         for point in local_points:
