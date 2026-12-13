@@ -18,6 +18,7 @@ from pathlib import Path
 SCHEMA = "freecad-cloth.scene-reasoning-benchmark"
 SCHEMA_VERSION = 1
 CONDITIONS = ("images_only", "scene_map_only", "combined")
+IMAGE_ORDER_VARIANTS = ("original", "reversed")
 REQUIRED_CASE_FAMILIES = (
     "invalid_sketcher_boundary_vs_valid_geometry",
     "wrong_or_reversed_semantic_seam",
@@ -478,8 +479,48 @@ def validate_response(
     return tuple(errors)
 
 
+def _ordered_assets(
+    condition: Mapping[str, JsonValue], image_order: str
+) -> list[JsonValue]:
+    """Return a copied evidence list with an optional image-only order permutation.
+
+    Args:
+        condition: Frozen evidence-condition mapping.
+        image_order: Either the canonical order or a complete reversal of image entries.
+
+    Returns:
+        A new asset list with identical asset records and non-image positions.
+
+    Raises:
+        ValueError: If the order variant is unsupported or no image assets exist.
+    """
+    if image_order not in IMAGE_ORDER_VARIANTS:
+        raise ValueError(f"unknown image order variant: {image_order}")
+    raw_assets = condition.get("assets")
+    if not isinstance(raw_assets, list):
+        raise ValueError("condition assets must be a list")
+    assets = list(raw_assets)
+    if image_order == "original":
+        return assets
+    image_positions = [
+        index
+        for index, asset in enumerate(assets)
+        if isinstance(asset, Mapping) and asset.get("kind") == "image"
+    ]
+    if not image_positions:
+        raise ValueError("reversed image order requires image evidence")
+    image_assets = [assets[index] for index in image_positions]
+    for position, asset in zip(image_positions, reversed(image_assets), strict=True):
+        assets[position] = asset
+    return assets
+
+
 def build_condition_payload(
-    dataset: Mapping[str, JsonValue], case_id: str, condition_name: str
+    dataset: Mapping[str, JsonValue],
+    case_id: str,
+    condition_name: str,
+    *,
+    image_order: str = "original",
 ) -> JsonObject:
     """Build a fixed-prompt evaluation payload for one evidence condition.
 
@@ -512,7 +553,8 @@ def build_condition_payload(
         "prompt_sha256": dataset["prompt_sha256"],
         "answer_schema_id": dataset["answer_schema"]["id"],
         "answer_schema": dataset["answer_schema"],
-        "assets": condition["assets"],
+        "assets": _ordered_assets(condition, image_order),
+        "image_order_variant": image_order,
         "model_version": case["provenance"]["model_version"],
         "external_inference_performed": False,
     }
@@ -725,6 +767,7 @@ def _cli() -> int:
     prepare = subparsers.add_parser("prepare", help="emit a fixed-prompt evaluation payload")
     prepare.add_argument("--case-id", required=True)
     prepare.add_argument("--condition", choices=CONDITIONS, required=True)
+    prepare.add_argument("--image-order", choices=IMAGE_ORDER_VARIANTS, default="original")
     prepare.add_argument("--output", type=Path, required=True)
     score = subparsers.add_parser(
         "score", help="score a saved response JSON without live inference"
@@ -757,7 +800,9 @@ def _cli() -> int:
             print(f"artifact-assets=verified case={args.case_id}")
             return 0
         if args.command == "prepare":
-            payload = build_condition_payload(dataset, args.case_id, args.condition)
+            payload = build_condition_payload(
+                dataset, args.case_id, args.condition, image_order=args.image_order
+            )
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(
                 json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
