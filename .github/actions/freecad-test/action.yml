@@ -178,3 +178,5 @@ runs:
           ${{ inputs.observation-files != '' && format('{0}/agent-observation.json', inputs.observation-root) || '' }}
         if-no-files-found: warn
         compression-level: 1
+        # A manual rerun replaces this job's prior same-named evidence artifact.
+        overwrite: true

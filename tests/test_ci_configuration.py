@@ -1374,3 +1374,13 @@ def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
     match = re.search(r"(?m)^    rev: v([^\s]+)$", ruff_hook)
     assert match is not None
     assert match.group(1) == project_version
+
+
+def test_freecad_test_upload_overwrites_the_same_job_artifact_on_rerun() -> None:
+    """Keep exact-head single-job retries from duplicating large evidence ZIPs."""
+    action = (ROOT / ".github" / "actions" / "freecad-test" / "action.yml").read_text(
+        encoding="utf-8"
+    )
+    upload = action.split("- name: Upload test evidence", 1)[1]
+    assert "name: ${{ inputs.artifact-name }}" in upload
+    assert "overwrite: true" in upload
