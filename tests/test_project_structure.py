@@ -247,6 +247,68 @@ def test_canonical_workflow_pr_validation_contract() -> None:
         message="test_canonical_workflow_pr_validation_contract: shared engine has no PR rebase broker",
     )
 
+    documentation_capture = _mapping_value(shared_jobs, "gui-documentation-assets")
+    publisher = _mapping_value(shared_jobs, "publish-readme-turntables")
+    require(
+        condition=(
+            documentation_capture.get("needs")
+            == ["local_runner_readiness", "pbd_validation_image"]
+        ),
+        message="test_canonical_workflow_pr_validation_contract: renders use the pinned image",
+    )
+    require(
+        condition=(
+            publisher.get("needs")
+            == [
+                "agent-quality",
+                "local_runner_readiness",
+                "pbd_validation_image",
+                "simulation-ladder",
+                "python",
+                "gui-simple",
+                "gui-tunic-visual",
+                "gui-turntables",
+                "gui-visual-examples",
+                "benchmark",
+                "gui-documentation-assets",
+            ]
+        ),
+        message="test_canonical_workflow_pr_validation_contract: publication follows all validation",
+    )
+    publisher_steps = publisher.get("steps")
+    if not isinstance(publisher_steps, list):
+        raise AssertionError("README publication steps must be a YAML sequence")
+    checkout_indices = [
+        index
+        for index, step in enumerate(publisher_steps)
+        if isinstance(step, Mapping)
+        and step.get("uses")
+        == "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+    ]
+    publish_indices = [
+        index
+        for index, step in enumerate(publisher_steps)
+        if isinstance(step, Mapping)
+        and step.get("uses") == "./.github/actions/publish-visual-evidence"
+    ]
+    require(
+        condition=(len(checkout_indices) == 1 and len(publish_indices) == 1 and checkout_indices[0] < publish_indices[0]),
+        message="test_canonical_workflow_pr_validation_contract: checkout precedes local publisher",
+    )
+    checkout_step = _mapping_value(publisher_steps[checkout_indices[0]], "with")
+    require(
+        condition=(
+            checkout_step.get("ref") == "${{ github.sha }}"
+            and checkout_step.get("persist-credentials") == "false"
+        ),
+        message="test_canonical_workflow_pr_validation_contract: publication checkout is pinned and credential-free",
+    )
+    publish_step = _mapping_value(publisher_steps[publish_indices[0]], "with")
+    require(
+        condition=(publish_step.get("artifact-run-id") == "${{ github.run_id }}"),
+        message="test_canonical_workflow_pr_validation_contract: publication consumes same-run artifacts",
+    )
+
     require(
         condition=("workflow_call" in shared_triggers),
         message="test_canonical_workflow_pr_validation_contract: shared engine must be reusable",
