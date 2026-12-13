@@ -62,7 +62,10 @@ def _validated_friction_coefficient(value: object) -> float:
     Raises:
         ValueError: If the value is non-finite or outside the supported range.
     """
-    coefficient = validate_finite_number(value)
+    try:
+        coefficient = validate_finite_number(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("fabric friction coefficient must be finite and between 0 and 1") from exc
     if not 0.0 <= coefficient <= 1.0:
         raise ValueError("fabric friction coefficient must be between 0 and 1")
     return coefficient
