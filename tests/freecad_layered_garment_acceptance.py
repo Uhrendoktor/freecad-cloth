@@ -1175,9 +1175,7 @@ def run_acceptance() -> None:
             150.0,
             float(top_section["x_radius_mm"]) - WAISTBAND_NEGATIVE_EASE_MM,
         )
-        center_y = 0.5 * (
-            float(bottom_section["y_center_mm"]) + float(top_section["y_center_mm"])
-        )
+        center_y = 0.5 * (float(bottom_section["y_center_mm"]) + float(top_section["y_center_mm"]))
 
         # The unpinned shirt hem starts 25 mm above the waistband so gravity
         # can settle it toward the band without letting it slide into the skirt.

@@ -6,7 +6,6 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-import numpy as np
 
 from freecad_cloth.avatar.AnnyAvatarBackend import (
     build_avatar_rig_vertices,
