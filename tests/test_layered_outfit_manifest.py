@@ -506,7 +506,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert '"shirt-hem-panel-checkpoint=%d' in source
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
-    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 35.0" in source
+    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0" in source
     assert "shirt_bottom_z = waistband_top_z + SHIRT_HEM_START_ABOVE_WAISTBAND_MM" in source
     assert "shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM" in source
     assert "waistband_top_z - hem_bounds_min[2]" in source
