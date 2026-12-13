@@ -136,6 +136,7 @@ GROUPS = {
         "tests/test_geometry_library_properties.py",
         "tests/test_boundary_validation_expansion.py",
         "tests/test_artifact_budget.py",
+        "tests/test_png_artifact_optimizer.py",
         "tests/test_agent_observation_bundle.py",
         "tests/test_ci_configuration.py",
         "tests/test_no_source_rewriting.py",
