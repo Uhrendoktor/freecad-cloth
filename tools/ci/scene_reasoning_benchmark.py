@@ -479,9 +479,7 @@ def validate_response(
     return tuple(errors)
 
 
-def _ordered_assets(
-    condition: Mapping[str, JsonValue], image_order: str
-) -> list[JsonValue]:
+def _ordered_assets(condition: Mapping[str, JsonValue], image_order: str) -> list[JsonValue]:
     """Return a copied evidence list with an optional image-only order permutation.
 
     Args:
