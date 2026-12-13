@@ -952,14 +952,8 @@ def test_layered_outfit_uses_fitted_waistband_ease_at_native_contact_clearance()
     assert "sample_surface_cross_section(" in source
     assert "body_surface.triangles" in source
     assert "MINIMUM_WAISTBAND_SECTION_SAMPLES = 20" in source
-    assert (
-        "int(bottom_section.get(\"sample_count\", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES"
-        in source
-    )
-    assert (
-        "int(top_section.get(\"sample_count\", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES"
-        in source
-    )
+    assert 'int(bottom_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES' in source
+    assert 'int(top_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES' in source
     assert '"sampling_method": "triangle-plane-intersection"' in source
     assert "section_measurements[int(round(section_z_mm))] = section_metrics" in source
     assert "waistband_top_radius_x_mm = max(" in source

@@ -25,10 +25,14 @@ def test_surface_cross_section_interpolates_triangles_and_clips_to_torso_window(
         (-2.0, 3.0, 1.0),
     )
     triangles = (
-        (0, 5, 1), (0, 4, 5),
-        (3, 2, 6), (3, 6, 7),
-        (0, 3, 7), (0, 7, 4),
-        (1, 5, 6), (1, 6, 2),
+        (0, 5, 1),
+        (0, 4, 5),
+        (3, 2, 6),
+        (3, 6, 7),
+        (0, 3, 7),
+        (0, 7, 4),
+        (1, 5, 6),
+        (1, 6, 2),
     )
 
     section = sample_surface_cross_section(
