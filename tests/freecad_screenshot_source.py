@@ -2841,9 +2841,10 @@ def simulation() -> None:
         if TUNIC_PRODUCTION_AUDIT
         else max(450.0, panel_width + 100.0)
     )
-    # Add 10% horizontal ease at the underarms and shoulders without changing fit height.
-    # Add 15% horizontal wearing ease so the upper body and shoulder straps do not fit skin-tight.
-    panel_width *= 1.15
+    # Keep the proven 10% horizontal ease; the 15% experiment self-intersected the
+    # authored inward armhole arcs before simulation. Shoulder headroom and fit depth
+    # are handled independently below.
+    panel_width *= 1.10
     hem_width *= 1.10
     shoulder_headroom_mm = 20.0
     garment_height = (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94
