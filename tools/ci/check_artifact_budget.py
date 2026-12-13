@@ -19,6 +19,13 @@ type JSONValue = str | int | float | bool | list[JSONValue] | dict[str, JSONValu
 API_VERSION = "2022-11-28"
 API_USER_AGENT = "freecad-cloth-artifact-budget/1.0"
 MAX_ARTIFACT_BYTES = 10_000_000
+DOCUMENTATION_PUBLICATION_ARTIFACTS = frozenset(
+    {
+        "avatar-documentation-assets",
+        "avatar-turntable-documentation-frames",
+        "simulation-turntable-documentation-frames",
+    }
+)
 PAGE_SIZE = 100
 API_ERROR_BODY_BYTES = 2048
 API_ERROR_MESSAGE_CHAR_LIMIT = 256
@@ -91,6 +98,28 @@ def latest_artifacts_by_name(
         if (current_created, current_id) > (previous_created, previous_id):
             latest[name] = artifact
     return [latest[name] for name in sorted(latest)]
+
+
+def artifacts_in_validation_budget(
+    artifacts: Iterable[Mapping[str, object]],
+) -> list[Mapping[str, object]]:
+    """Exclude documentation-only capture uploads from the acceptance evidence budget.
+
+    The main-branch publisher needs still images and animation frames as temporary inputs.
+    Those assets are reported separately because they are publication inputs, not validation
+    evidence. All other artifacts remain subject to the unchanged 10 MB limit.
+
+    Args:
+        artifacts: Latest upload for each logical artifact name.
+
+    Returns:
+        Artifacts counted against the validation evidence budget.
+    """
+    return [
+        artifact
+        for artifact in artifacts
+        if artifact.get("name") not in DOCUMENTATION_PUBLICATION_ARTIFACTS
+    ]
 
 
 def accumulated_size(artifacts: Iterable[Mapping[str, object]]) -> int:
@@ -321,14 +350,28 @@ def main() -> int:
 
     uploads = fetch_run_artifacts(repository, run_id, token)
     artifacts = latest_artifacts_by_name(uploads)
-    total = accumulated_size(artifacts)
+    documentation = [
+        artifact
+        for artifact in artifacts
+        if artifact.get("name") in DOCUMENTATION_PUBLICATION_ARTIFACTS
+    ]
+    validation_artifacts = artifacts_in_validation_budget(artifacts)
+    total = accumulated_size(validation_artifacts)
+    documentation_total = accumulated_size(documentation)
     sys.stdout.write(
         f"artifact-budget={total}/{MAX_ARTIFACT_BYTES} bytes "
-        f"artifacts={len(artifacts)} uploads={len(uploads)}\n"
+        f"validation_artifacts={len(validation_artifacts)} "
+        f"documentation_artifacts={len(documentation)} "
+        f"documentation_bytes={documentation_total} uploads={len(uploads)}\n"
     )
-    for artifact in sorted(artifacts, key=lambda item: str(item.get("name", ""))):
+    for artifact in sorted(validation_artifacts, key=lambda item: str(item.get("name", ""))):
         sys.stdout.write(
             f"artifact={artifact.get('name', '<unnamed>')} size={artifact['size_in_bytes']} bytes\n"
+        )
+    for artifact in sorted(documentation, key=lambda item: str(item.get("name", ""))):
+        sys.stdout.write(
+            f"documentation-artifact={artifact.get('name', '<unnamed>')} "
+            f"size={artifact['size_in_bytes']} bytes (excluded from validation budget)\n"
         )
 
     if total > MAX_ARTIFACT_BYTES:
