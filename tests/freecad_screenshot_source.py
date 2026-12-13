@@ -2944,7 +2944,13 @@ def simulation() -> None:
                 msg = "canonical tunic panel outline does not overlap DrapeTarget projections"
                 raise RuntimeError(msg)
             projected_target_xs = [point[0] for point in projected_target_points]
-            torso_half_width_mm = max(80.0, 0.30 * shoulder_width)
+            projected_x_min_mm = min(projected_target_xs)
+            projected_x_max_mm = max(projected_target_xs)
+            projected_half_width_mm = max(
+                abs(projected_x_min_mm - x_mid),
+                abs(projected_x_max_mm - x_mid),
+            )
+            torso_half_width_mm = max(80.0, projected_half_width_mm + clearance)
             hem_front_y, hem_back_y, hem_sample_count = sample_local_torso_depth(
                 target_surface.vertices,
                 center_x_mm=x_mid,
@@ -2997,7 +3003,8 @@ def simulation() -> None:
             log(
                 "tunic-placement-depth-profile side=%s hem-y=[%.2f, %.2f] "
                 "shoulder-y=[%.2f, %.2f] samples=%d/%d panel-y=%.2f "
-                "depth-slope=%.6f outline-x=[%.2f, %.2f] projected-vertices=%d"
+                "depth-slope=%.6f sample-half-width=%.2f outline-x=[%.2f, %.2f] "
+                "projected-vertices=%d"
                 % (
                     side,
                     hem_front_y,
@@ -3008,8 +3015,9 @@ def simulation() -> None:
                     shoulder_sample_count,
                     y,
                     depth_slope,
-                    min(projected_target_xs),
-                    max(projected_target_xs),
+                    torso_half_width_mm,
+                    projected_x_min_mm,
+                    projected_x_max_mm,
                     len(projected_target_points),
                 )
             )

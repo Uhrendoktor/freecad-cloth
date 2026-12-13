@@ -1176,9 +1176,23 @@ def run_acceptance() -> None:
             or int(top_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES
         ):
             raise RuntimeError("waistband anatomical edge sections have too few body samples")
+        waistband_bottom_radius_x_mm = max(
+            150.0,
+            float(bottom_section["x_radius_mm"]) - WAISTBAND_NEGATIVE_EASE_MM,
+        )
+        waistband_bottom_radius_y_mm = max(
+            1.0,
+            0.5 * (float(bottom_section["y_back_mm"]) - float(bottom_section["y_front_mm"]))
+            - WAISTBAND_NEGATIVE_EASE_MM,
+        )
         waistband_top_radius_x_mm = max(
             150.0,
             float(top_section["x_radius_mm"]) - WAISTBAND_NEGATIVE_EASE_MM,
+        )
+        waistband_top_radius_y_mm = max(
+            1.0,
+            0.5 * (float(top_section["y_back_mm"]) - float(top_section["y_front_mm"]))
+            - WAISTBAND_NEGATIVE_EASE_MM,
         )
         center_y = 0.5 * (float(bottom_section["y_center_mm"]) + float(top_section["y_center_mm"]))
 
@@ -1306,8 +1320,11 @@ def run_acceptance() -> None:
                     "front_torso_reference_y_mm": shirt_front_y,
                     "back_torso_reference_y_mm": shirt_back_y,
                     "waistband_center_y_mm": center_y,
-                    "waistband_radius_y_mm": radius_y,
+                    "waistband_radius_y_mm": waistband_bottom_radius_y_mm,
+                    "waistband_bottom_radius_x_mm": waistband_bottom_radius_x_mm,
+                    "waistband_bottom_radius_y_mm": waistband_bottom_radius_y_mm,
                     "waistband_top_radius_x_mm": waistband_top_radius_x_mm,
+                    "waistband_top_radius_y_mm": waistband_top_radius_y_mm,
                     "waistband_bottom_section_mm": bottom_section,
                     "waistband_top_section_mm": top_section,
                     "front_initial_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
@@ -1437,6 +1454,8 @@ def run_acceptance() -> None:
             center_x,
             center_y,
             hem_flare_mm=SKIRT_HEM_FLARE_MM,
+            top_radius_x_mm=waistband_bottom_radius_x_mm,
+            top_radius_y_mm=waistband_bottom_radius_y_mm,
         )
         skirt_seams = _sew_ring(doc, "Skirt", skirt)
 
@@ -1445,14 +1464,15 @@ def run_acceptance() -> None:
         waistband = _make_ring(
             doc,
             "Waistband",
-            radius_x,
-            radius_y,
+            waistband_bottom_radius_x_mm,
+            waistband_bottom_radius_y_mm,
             waistband_bottom_z,
             waistband_height,
             *rotations,
             center_x,
             center_y,
             top_radius_x_mm=waistband_top_radius_x_mm,
+            top_radius_y_mm=waistband_top_radius_y_mm,
         )
         waistband_seams = _sew_ring(doc, "Waistband", waistband)
         waistband_join_seams = [

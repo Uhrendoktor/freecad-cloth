@@ -865,7 +865,15 @@ def test_tunic_shoulder_diagnostics_compare_mesh_and_pattern_in_world_space() ->
     assert expected_import_block in source
     assert "sample_local_torso_depth(" in source
     assert "panel_depth_profile_placement_y(" in source
-    assert "center_z_mm=hem_z" in source
+    placement = source.split("def target_relative_piece_placement(", 1)[1].split(
+        "    def make_piece(", 1
+    )[0]
+    assert "projected_x_min_mm = min(projected_target_xs)" in placement
+    assert "projected_x_max_mm = max(projected_target_xs)" in placement
+    assert "projected_half_width_mm = max(" in placement
+    assert "projected_half_width_mm + clearance" in placement
+    assert "0.30 * shoulder_width" not in placement
+    assert "center_z_mm=hem_z" in placement
     assert "center_z_mm=shoulder_z + 10.0" in source
     assert "front_depth_slope" in source
     assert "back_depth_slope" in source
