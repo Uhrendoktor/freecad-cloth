@@ -70,7 +70,7 @@ MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0
 SHIRT_SHOULDER_HEADROOM_MM = 100.0
 SHIRT_NECKLINE_SCOOP_RATIO = 0.10
-SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 35.0
+SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0
 SHIRT_SHOULDER_EDGE_RATIO = 0.88
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
@@ -1117,7 +1117,7 @@ def run_acceptance() -> None:
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
-        # The unpinned shirt hem starts 35 mm above the waistband so gravity
+        # The unpinned shirt hem starts 25 mm above the waistband so gravity
         # can settle it toward the band without letting it slide into the skirt.
         # The garment-height formula preserves the upper shoulder plane while
         # shortening the free panel by the same measured compensation.
