@@ -1192,6 +1192,8 @@ def test_main_publication_runs_full_validation_before_publishing_assets() -> Non
     assert "needs: [local_runner_readiness, pbd_validation_image]" in documentation
     assert "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]" in publisher
     assert "artifact-run-id: ${{ github.run_id }}" in publisher
+
+
 def test_main_push_no_longer_selects_a_github_token_rebase_broker() -> None:
     """The main entrypoint has no automated PR-branch force-push path."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
@@ -1200,6 +1202,8 @@ def test_main_push_no_longer_selects_a_github_token_rebase_broker() -> None:
     assert "guarded-rebase-pr:" not in workflow
     assert "git push --force-with-lease" not in workflow
     assert "RUN REBASE: PR #" not in workflow
+
+
 def test_activation_doc_separates_rebase_validation_from_performance_acceptance() -> None:
     """Full validation must not be misrepresented as accepted performance evidence."""
     activation = (ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md").read_text(
@@ -1222,6 +1226,8 @@ def test_pr_validation_activation_document_uses_explicit_validation_without_toke
     assert "GITHUB_TOKEN" in activation
     assert "workflow files" in activation
     assert "force-with-lease" not in activation
+
+
 def test_blanket_artifact_preserves_example_directory_for_gif_publisher() -> None:
     """The publisher rebuilds the blanket GIF from frames under blanket-example/."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
