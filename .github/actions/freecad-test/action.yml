@@ -155,7 +155,7 @@ runs:
         PATH="$validator_bin:$PATH" bash -c "$VALIDATE_COMMAND"
 
     - name: Losslessly optimize blanket documentation PNGs
-      if: ${{ always() && inputs.artifact-name == 'blanket-visual-example' && hashFiles('docs/images/generated/blanket-example/*.png') != '' }}
+      if: ${{ success() && inputs.artifact-name == 'blanket-visual-example' && hashFiles('docs/images/generated/blanket-example/*.png') != '' }}
       shell: bash
       run: |
         validator_python="${RUNNER_TOOL_CACHE:-$HOME/.cache}/freecad-cloth/venvs/evidence-validator/bin/python"
