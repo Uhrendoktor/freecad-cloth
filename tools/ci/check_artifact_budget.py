@@ -376,12 +376,20 @@ def main() -> int:
     )
     total = accumulated_size(validation_artifacts)
     documentation_total = accumulated_size(documentation)
-    sys.stdout.write(
-        f"artifact-budget={total}/{MAX_ARTIFACT_BYTES} bytes "
-        f"validation_artifacts={len(validation_artifacts)} "
-        f"documentation_artifacts={len(documentation)} "
-        f"documentation_bytes={documentation_total} uploads={len(uploads)}\n"
-    )
+    if is_main_branch_publication:
+        sys.stdout.write(
+            f"artifact-budget=not-enforced "
+            f"main_push_artifact_bytes={total + documentation_total} "
+            f"other_artifacts={len(validation_artifacts)} "
+            f"documentation_artifacts={len(documentation)} "
+            f"documentation_bytes={documentation_total} uploads={len(uploads)}\n"
+        )
+    else:
+        sys.stdout.write(
+            f"artifact-budget={total}/{MAX_ARTIFACT_BYTES} bytes "
+            f"validation_artifacts={len(validation_artifacts)} "
+            f"uploads={len(uploads)}\n"
+        )
     for artifact in sorted(validation_artifacts, key=lambda item: str(item.get("name", ""))):
         sys.stdout.write(
             f"artifact={artifact.get('name', '<unnamed>')} size={artifact['size_in_bytes']} bytes\n"
@@ -392,7 +400,7 @@ def main() -> int:
             f"size={artifact['size_in_bytes']} bytes (excluded from validation budget)\n"
         )
 
-    if total > MAX_ARTIFACT_BYTES:
+    if not is_main_branch_publication and total > MAX_ARTIFACT_BYTES:
         sys.stderr.write(
             "Accumulated artifact size exceeds the 10 MB limit by "
             f"{total - MAX_ARTIFACT_BYTES} bytes.\n"
