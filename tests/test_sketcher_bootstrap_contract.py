@@ -78,6 +78,7 @@ def test_sketcher_stage_writer_creates_missing_parent_directories() -> None:
 def test_sketcher_top_level_acceptance_errors_exit_nonzero() -> None:
     """A top-level GUI acceptance exception must not be reported as a successful FreeCAD exit."""
     source = (ROOT / "tests" / "freecad_sketcher_acceptance.py").read_text(encoding="utf-8")
-    handler = source.split("except BaseException:", maxsplit=1)[-1]
+    handler = source.rsplit("except BaseException:", maxsplit=1)[-1]
     assert "_quit_application()" in handler
     assert "os._exit(1)" in handler
+    assert "raise" not in handler
