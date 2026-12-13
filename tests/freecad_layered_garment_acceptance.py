@@ -70,11 +70,12 @@ MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0
 SHIRT_SHOULDER_HEADROOM_MM = 100.0
 SHIRT_NECKLINE_SCOOP_RATIO = 0.10
-SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0
+SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 4.0
 SHIRT_SHOULDER_EDGE_RATIO = 0.88
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
 INTER_GARMENT_CLEARANCE_MM = 8.0
+SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
 SKIRT_BODY_CLEARANCE_MM = 6.0
 MINIMUM_WAISTBAND_BODY_STANDOFF_MM = 6.0
@@ -1002,17 +1003,21 @@ def _vertical_layer_interface_record(
     waistband_bottom_z: float,
     waistband_top_z: float,
     shirt_hem_z: float,
-    shirt_hem_front_gap: float,
-    shirt_hem_back_gap: float,
+    requested_clearance_mm: float,
+    initial_front_y_gap_mm: float,
+    initial_back_y_gap_mm: float,
 ) -> JsonObject:
-    """Build the shared persisted vertical interface record for both manifest views."""
+    """Persist requested and deliberately smaller initial shirt/waistband gaps."""
     return {
         "skirt_top_z_mm": float(skirt_top_z),
         "waistband_bottom_z_mm": float(waistband_bottom_z),
         "waistband_top_z_mm": float(waistband_top_z),
         "shirt_hem_z_mm": float(shirt_hem_z),
-        "shirt_hem_front_gap_mm": float(shirt_hem_front_gap),
-        "shirt_hem_back_gap_mm": float(shirt_hem_back_gap),
+        "shirt_hem_front_gap_mm": float(requested_clearance_mm),
+        "shirt_hem_back_gap_mm": float(requested_clearance_mm),
+        "shirt_hem_front_initial_y_gap_mm": float(initial_front_y_gap_mm),
+        "shirt_hem_back_initial_y_gap_mm": float(initial_back_y_gap_mm),
+        "requested_inter_garment_clearance_mm": float(requested_clearance_mm),
     }
 
 
@@ -1169,26 +1174,28 @@ def run_acceptance() -> None:
         shirt_hem_front_y, shirt_hem_back_y = outer_shell_front_back_targets(
             waistband_surface_front_y,
             waistband_surface_back_y,
-            INTER_GARMENT_CLEARANCE_MM,
+            SHIRT_WAISTBAND_INITIAL_Y_GAP_MM,
         )
-        shirt_waistband_front_gap_mm = waistband_surface_front_y - shirt_hem_front_y
-        shirt_waistband_back_gap_mm = shirt_hem_back_y - waistband_surface_back_y
+        shirt_waistband_front_initial_y_gap_mm = waistband_surface_front_y - shirt_hem_front_y
+        shirt_waistband_back_initial_y_gap_mm = shirt_hem_back_y - waistband_surface_back_y
         if not (
             math.isclose(
-                shirt_waistband_front_gap_mm,
-                INTER_GARMENT_CLEARANCE_MM,
+                shirt_waistband_front_initial_y_gap_mm,
+                SHIRT_WAISTBAND_INITIAL_Y_GAP_MM,
                 abs_tol=1e-6,
             )
             and math.isclose(
-                shirt_waistband_back_gap_mm,
-                INTER_GARMENT_CLEARANCE_MM,
+                shirt_waistband_back_initial_y_gap_mm,
+                SHIRT_WAISTBAND_INITIAL_Y_GAP_MM,
                 abs_tol=1e-6,
             )
+            and 0.0 < SHIRT_WAISTBAND_INITIAL_Y_GAP_MM < INTER_GARMENT_CLEARANCE_MM
         ):
             raise RuntimeError(
-                "nested mannequin shells do not provide the requested inter-garment "
-                "clearance: front=%.3f mm back=%.3f mm"
-                % (shirt_waistband_front_gap_mm, shirt_waistband_back_gap_mm)
+                "shirt hem must start with a positive lateral gap below the requested "
+                "inter-garment clearance so PBD projects the independent groups: "
+                "front=%.3f mm back=%.3f mm"
+                % (shirt_waistband_front_initial_y_gap_mm, shirt_waistband_back_initial_y_gap_mm)
             )
 
         shirt_front_panel_base_y, shirt_front_depth_slope = panel_depth_profile_placement_y(
@@ -1240,8 +1247,8 @@ def run_acceptance() -> None:
                     "back_torso_reference_y_mm": shirt_back_y,
                     "waistband_center_y_mm": center_y,
                     "waistband_radius_y_mm": radius_y,
-                    "front_layer_gap_mm": shirt_waistband_front_gap_mm,
-                    "back_layer_gap_mm": shirt_waistband_back_gap_mm,
+                    "front_initial_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
+                    "back_initial_y_gap_mm": shirt_waistband_back_initial_y_gap_mm,
                 },
                 sort_keys=True,
             )
@@ -1257,10 +1264,12 @@ def run_acceptance() -> None:
                     "shirt_hem_z_mm": shirt_bottom_z,
                     "waistband_top_z_mm": waistband_top_z,
                     "waistband_radius_y_mm": radius_y,
-                    "front_gap_mm": shirt_waistband_front_gap_mm,
-                    "back_gap_mm": shirt_waistband_back_gap_mm,
+                    "front_initial_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
+                    "back_initial_y_gap_mm": shirt_waistband_back_initial_y_gap_mm,
                     "minimum_body_standoff_mm": MINIMUM_WAISTBAND_BODY_STANDOFF_MM,
                     "requested_inter_garment_clearance_mm": INTER_GARMENT_CLEARANCE_MM,
+                    "initial_front_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
+                    "initial_back_y_gap_mm": shirt_waistband_back_initial_y_gap_mm,
                 },
                 sort_keys=True,
             )
@@ -2376,8 +2385,9 @@ def run_acceptance() -> None:
                     waistband_bottom_z,
                     waistband_top_z,
                     shirt_bottom_z,
-                    shirt_waistband_front_gap_mm,
-                    shirt_waistband_back_gap_mm,
+                    INTER_GARMENT_CLEARANCE_MM,
+                    shirt_waistband_front_initial_y_gap_mm,
+                    shirt_waistband_back_initial_y_gap_mm,
                 ),
                 "particle_distance_mm": float(scene.ParticleDistance),
                 "pin_constraints": {"mode": str(scene.PinMode), "count": 0},
@@ -2406,8 +2416,9 @@ def run_acceptance() -> None:
                     waistband_bottom_z,
                     waistband_top_z,
                     shirt_bottom_z,
-                    shirt_waistband_front_gap_mm,
-                    shirt_waistband_back_gap_mm,
+                    INTER_GARMENT_CLEARANCE_MM,
+                    shirt_waistband_front_initial_y_gap_mm,
+                    shirt_waistband_back_initial_y_gap_mm,
                 ),
                 "pieces": piece_scene_map,
                 "seams": checkpoints[-1]["seams"],
