@@ -422,9 +422,7 @@ def test_validator_rejects_skirt_panel_that_falls_away_from_the_mannequin(
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     panel = next(
-        record
-        for record in manifest["checkpoints"][-1]["panel_motion"]
-        if record["role"] == role
+        record for record in manifest["checkpoints"][-1]["panel_motion"] if record["role"] == role
     )
     panel["mean_displacement_mm"] = MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM + 1.0
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
