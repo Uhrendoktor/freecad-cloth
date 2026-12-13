@@ -67,6 +67,8 @@ def test_main_push_never_force_pushes_pull_request_workflow_changes() -> None:
     assert "guarded-rebase-pr:" not in source
     assert "git push --force-with-lease" not in source
     assert "RUN REBASE: PR #" not in source
+
+
 def test_pull_requests_and_merge_queue_share_full_validation() -> None:
     """Run the same fail-closed full validation for trusted PR heads and merge candidates."""
     workflow_dir = ROOT / ".github" / "workflows"
