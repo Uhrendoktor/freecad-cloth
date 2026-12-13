@@ -40,7 +40,8 @@ def sample_surface_cross_section(
     for vertex in vertices:
         if len(vertex) != 3:
             raise ValueError("mannequin surface vertices must contain XYZ coordinates")
-        point = tuple(float(value) for value in vertex)
+        x, y, z = (float(value) for value in vertex)
+        point = (x, y, z)
         if not all(isfinite(value) for value in point):
             raise ValueError("mannequin surface vertices must be finite")
         checked_vertices.append(point)
@@ -53,7 +54,7 @@ def sample_surface_cross_section(
     def add_sample(point: tuple[float, float, float]) -> None:
         if left_x - plane_tolerance_mm <= point[0] <= right_x + plane_tolerance_mm:
             normalized = (float(point[0]), float(point[1]), float(center_z_mm))
-            key = tuple(round(value, 6) for value in normalized)
+            key = (round(normalized[0], 6), round(normalized[1], 6), round(normalized[2], 6))
             samples[key] = normalized
 
     for triangle in triangles:
@@ -76,9 +77,9 @@ def sample_surface_cross_section(
             second_delta = second[2] - float(center_z_mm)
 
             if abs(first_delta) <= plane_tolerance_mm:
-                intersections[tuple(round(value, 6) for value in first)] = first
+                intersections[(round(first[0], 6), round(first[1], 6), round(first[2], 6))] = first
             if abs(second_delta) <= plane_tolerance_mm:
-                intersections[tuple(round(value, 6) for value in second)] = second
+                intersections[(round(second[0], 6), round(second[1], 6), round(second[2], 6))] = second
             if (first_delta < 0.0 < second_delta) or (second_delta < 0.0 < first_delta):
                 fraction = first_delta / (first_delta - second_delta)
                 crossing = (
@@ -86,7 +87,7 @@ def sample_surface_cross_section(
                     first[1] + fraction * (second[1] - first[1]),
                     float(center_z_mm),
                 )
-                intersections[tuple(round(value, 6) for value in crossing)] = crossing
+                intersections[(round(crossing[0], 6), round(crossing[1], 6), round(crossing[2], 6))] = crossing
 
         local_points = tuple(intersections.values())
         for point in local_points:
