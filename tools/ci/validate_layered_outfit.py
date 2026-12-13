@@ -147,9 +147,7 @@ def _validated_vertical_layer_interfaces(
         values["waistband_top_z_mm"] > values["waistband_bottom_z_mm"],
         "%s waistband must have positive vertical height" % source,
     )
-    hem_start_above_waistband_mm = (
-        values["shirt_hem_z_mm"] - values["waistband_top_z_mm"]
-    )
+    hem_start_above_waistband_mm = values["shirt_hem_z_mm"] - values["waistband_top_z_mm"]
     _require(
         -1e-6
         <= hem_start_above_waistband_mm
