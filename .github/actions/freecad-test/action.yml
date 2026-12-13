@@ -177,4 +177,4 @@ runs:
           ${{ inputs.artifact-path }}
           ${{ inputs.observation-files != '' && format('{0}/agent-observation.json', inputs.observation-root) || '' }}
         if-no-files-found: warn
-        compression-level: 1
+        compression-level: 9
