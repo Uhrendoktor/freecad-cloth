@@ -205,14 +205,21 @@ def _exercise_constraint_families(doc, reference_sketch):
     return audit, audit_span, audit_scaled
 
 
+def _append_stage_text(message: str) -> None:
+    stage_file = os.environ.get("SKETCHER_STAGE_FILE")
+    if not stage_file:
+        return
+    path = Path(stage_file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(message + "\n")
+        handle.flush()
+
+
 def _stage(name):
     message = f"stage={name}"
     print(message, flush=True)
-    stage_file = os.environ.get("SKETCHER_STAGE_FILE")
-    if stage_file:
-        with Path(stage_file).open("a", encoding="utf-8") as handle:
-            handle.write(message + "\n")
-            handle.flush()
+    _append_stage_text(message)
 
 
 def _bootstrap_workbenches():
@@ -228,11 +235,7 @@ def _bootstrap_workbenches():
 def _record(message):
     line = f"sketcher-acceptance={message}"
     print(line, flush=True)
-    stage_file = os.environ.get("SKETCHER_STAGE_FILE")
-    if stage_file:
-        with Path(stage_file).open("a", encoding="utf-8") as handle:
-            handle.write(line + "\n")
-            handle.flush()
+    _append_stage_text(line)
 
 
 def run_acceptance():
@@ -487,15 +490,9 @@ def run_acceptance():
             except BaseException:
                 callback_traceback = traceback.format_exc()
                 print(callback_traceback, flush=True)
-                stage_file = os.environ.get("SKETCHER_STAGE_FILE")
-                if stage_file:
-                    with Path(stage_file).open("a", encoding="utf-8") as handle:
-                        handle.write("callback-traceback-begin\\n")
-                        handle.write(callback_traceback)
-                        if not callback_traceback.endswith("\\n"):
-                            handle.write("\\n")
-                        handle.write("callback-traceback-end\\n")
-                        handle.flush()
+                _append_stage_text("callback-traceback-begin")
+                _append_stage_text(callback_traceback.rstrip("\n"))
+                _append_stage_text("callback-traceback-end")
                 with contextlib.suppress(BaseException):
                     _close_task()
                 if doc is not None:
@@ -542,4 +539,4 @@ try:
 except BaseException:
     print(traceback.format_exc(), flush=True)
     _quit_application()
-    raise
+    os._exit(1)
