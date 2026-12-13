@@ -302,11 +302,13 @@ def run():
     panel_width = max(420.0, shoulder_width + 105.0)
     hem_width = max(500.0, panel_width + 100.0)
     # Match the canonical 10% horizontal ease used by the production visual fixture.
-    panel_width *= 1.10
+    panel_width *= 1.15
     hem_width *= 1.10
     # Match the canonical 20 mm vertical shoulder headroom while keeping the hem at the hip.
     shoulder_headroom_mm = 20.0
-    garment_height = max(560.0, (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94)
+    garment_height = (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94
+    if garment_height <= 0.0:
+        raise RuntimeError("canonical tunic garment height must remain positive")
     body_depth = max(120.0, min(260.0, y_span))
     clearance = max(20.0, 0.08 * body_depth)
     front_y = box.YMax + clearance
