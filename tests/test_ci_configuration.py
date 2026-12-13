@@ -251,11 +251,7 @@ def test_one_shot_retention_run_uses_the_configured_hosted_runner() -> None:
         "github.event_name == 'push' && github.ref == 'refs/heads/main' && "
         "startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP')"
     )
-    rebase_activation = "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #')"
-    reserved_activation = (
-        "github.event_name == 'push' && github.ref == 'refs/heads/main' && "
-        f"(startsWith(github.event.head_commit.message, 'RUN MAINTENANCE CLEANUP') || {rebase_activation})"
-    )
+    reserved_activation = cleanup_activation
     readiness = workflow.split("  local_runner_readiness:", 1)[1].split(
         "  pbd_validation_image:", 1
     )[0]
@@ -1172,42 +1168,38 @@ def test_main_publication_checks_out_source_before_local_publisher_action() -> N
     )
 
 
-def test_main_publication_routes_rebase_activations_through_the_shared_engine() -> None:
-    """Every main push calls the engine; its event context selects publication or rebase."""
+def test_main_publication_runs_full_validation_before_publishing_assets() -> None:
+    """Every main push runs full checks before the same run publishes README evidence."""
     publication = (ROOT / ".github" / "workflows" / "main-publication.yml").read_text(
         encoding="utf-8"
     )
-    assert "branches: [main]" in publication
-    assert "uses: ./.github/workflows/canonical-execution.yml" in publication
-    assert "execution_mode: publication" in publication
-    assert "RUN REBASE: PR #" not in publication
-
-
-def test_rebase_activation_selects_only_the_guarded_broker_path() -> None:
-    """A RUN REBASE push runs the broker but skips image and documentation-publication work."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
         encoding="utf-8"
     )
-    marker = "startsWith(github.event.head_commit.message, 'RUN REBASE: PR #')"
 
-    def job(name: str, next_name: str) -> str:
-        return workflow.split(f"  {name}:\n", maxsplit=1)[1].split(
-            f"\n  {next_name}:\n", maxsplit=1
-        )[0]
-
-    broker = job("guarded-rebase-pr", "agent-quality")
-    assert "github.event_name == 'push'" in broker
-    assert marker in broker
-    readiness = job("local_runner_readiness", "pbd_validation_image")
-    image = job("pbd_validation_image", "diagnostic-pbd-contact")
-    artifact_lookup = job("find-validation-artifacts", "gui-documentation-assets")
-    documentation_assets = job("gui-documentation-assets", "publish-readme-turntables")
-    readme_publish = job("publish-readme-turntables", "maintenance-cleanup")
-    for block in (readiness, image, artifact_lookup, documentation_assets, readme_publish):
-        assert marker in block
-        assert 'if: "${{' in block
-
-
+    assert "branches: [main]" in publication
+    assert "uses: ./.github/workflows/canonical-execution.yml" in publication
+    assert "execution_mode: full" in publication
+    assert "guarded-rebase-pr:" not in workflow
+    assert "RUN REBASE: PR #" not in workflow
+    documentation = workflow.split("  gui-documentation-assets:", 1)[1].split(
+        "  publish-readme-turntables:", 1
+    )[0]
+    publisher = workflow.split("  publish-readme-turntables:", 1)[1].split(
+        "  maintenance-cleanup:", 1
+    )[0]
+    assert "inputs.execution_mode == 'full' && github.event_name == 'push'" in documentation
+    assert "needs: [local_runner_readiness, pbd_validation_image]" in documentation
+    assert "needs: [agent-quality, local_runner_readiness, pbd_validation_image, simulation-ladder, python, gui-simple, gui-tunic-visual, gui-turntables, gui-visual-examples, benchmark, gui-documentation-assets]" in publisher
+    assert "artifact-run-id: ${{ github.run_id }}" in publisher
+def test_main_push_no_longer_selects_a_github_token_rebase_broker() -> None:
+    """The main entrypoint has no automated PR-branch force-push path."""
+    workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "guarded-rebase-pr:" not in workflow
+    assert "git push --force-with-lease" not in workflow
+    assert "RUN REBASE: PR #" not in workflow
 def test_activation_doc_separates_rebase_validation_from_performance_acceptance() -> None:
     """Full validation must not be misrepresented as accepted performance evidence."""
     activation = (ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md").read_text(
@@ -1221,17 +1213,15 @@ def test_activation_doc_separates_rebase_validation_from_performance_acceptance(
     assert "explicit performance thresholds" in activation
 
 
-def test_rebase_activation_document_describes_fail_closed_conflict_resolution() -> None:
-    """Only resolver-fingerprinted conflicts may be transplanted automatically."""
+def test_pr_validation_activation_document_uses_explicit_validation_without_token_pushes() -> None:
+    """The documented PR path does not rely on an Actions token to rewrite workflow files."""
     activation = (ROOT / "docs" / "developers" / "EXPLICIT_PR_VALIDATION_ACTIVATION.md").read_text(
         encoding="utf-8"
     )
-    assert "allowlisted conflict resolutions" in activation
-    assert "exact replay-commit SHA" in activation
-    assert "abort without updating the target branch" in activation
-    assert "`--force-with-lease`" in activation
-
-
+    assert "workflow_dispatch" in activation
+    assert "GITHUB_TOKEN" in activation
+    assert "workflow files" in activation
+    assert "force-with-lease" not in activation
 def test_blanket_artifact_preserves_example_directory_for_gif_publisher() -> None:
     """The publisher rebuilds the blanket GIF from frames under blanket-example/."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
