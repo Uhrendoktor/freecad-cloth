@@ -100,6 +100,11 @@ def latest_artifacts_by_name(
     return [latest[name] for name in sorted(latest)]
 
 
+def is_main_branch_publication_run(event_name: str, ref: str) -> bool:
+    """Return whether an Actions run is a push to the main branch."""
+    return event_name == "push" and ref == "refs/heads/main"
+
+
 def artifacts_in_validation_budget(
     artifacts: Iterable[Mapping[str, JSONValue]],
     *,
@@ -355,9 +360,9 @@ def main() -> int:
 
     uploads = fetch_run_artifacts(repository, run_id, token)
     artifacts = latest_artifacts_by_name(uploads)
-    is_main_branch_publication = (
-        os.environ.get("GITHUB_EVENT_NAME", "").strip() == "push"
-        and os.environ.get("GITHUB_REF", "").strip() == "refs/heads/main"
+    is_main_branch_publication = is_main_branch_publication_run(
+        os.environ.get("GITHUB_EVENT_NAME", "").strip(),
+        os.environ.get("GITHUB_REF", "").strip(),
     )
     documentation = [
         artifact
