@@ -4,12 +4,11 @@
 import ast
 import re
 import tomllib
-from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
 import yaml
-
+from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 from support.assertions import require
 
 from freecad_cloth.shared.Collision import CollisionSurface
@@ -213,35 +212,34 @@ def test_human_documentation_contract() -> None:
     )
 
 
-def _load_workflow_mapping(path: Path) -> Mapping[str, object]:
+def _load_workflow_mapping(path: Path) -> JsonObject:
     """Parse a GitHub Actions workflow as YAML configuration rather than source text."""
-    loaded: object = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    if not isinstance(loaded, Mapping):
+    loaded = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    if not isinstance(loaded, dict):
         raise AssertionError(f"Expected a workflow mapping in {path}")
-    return cast(Mapping[str, object], loaded)
+    return cast(JsonObject, loaded)
 
 
-def _mapping_value(parent: Mapping[str, object], key: str) -> Mapping[str, object]:
+def _mapping_value(parent: JsonObject, key: str) -> JsonObject:
     """Read a nested mapping from parsed workflow configuration."""
     value = parent.get(key)
-    if not isinstance(value, Mapping):
+    if not isinstance(value, dict):
         raise AssertionError(f"Expected workflow configuration mapping at {key!r}")
-    return cast(Mapping[str, object], value)
+    return cast(JsonObject, value)
 
 
-def _workflow_step(steps: object, uses: str) -> tuple[int, Mapping[str, object]]:
+def _workflow_step(steps: JsonValue, uses: str) -> tuple[int, JsonObject]:
     """Resolve exactly one workflow step by its action reference."""
     if not isinstance(steps, list):
         raise AssertionError("README publication steps must be a YAML sequence")
     matches = [
-        (index, step)
+        (index, cast(JsonObject, step))
         for index, step in enumerate(steps)
-        if isinstance(step, Mapping) and step.get("uses") == uses
+        if isinstance(step, dict) and step.get("uses") == uses
     ]
     if len(matches) != 1:
         raise AssertionError(f"Expected exactly one workflow step using {uses!r}")
-    index, step = matches[0]
-    return index, cast(Mapping[str, object], step)
+    return matches[0]
 
 
 def test_canonical_workflow_pr_validation_contract() -> None:
@@ -266,8 +264,7 @@ def test_canonical_workflow_pr_validation_contract() -> None:
     publisher = _mapping_value(shared_jobs, "publish-readme-turntables")
     require(
         condition=(
-            documentation_capture.get("needs")
-            == ["local_runner_readiness", "pbd_validation_image"]
+            documentation_capture.get("needs") == ["local_runner_readiness", "pbd_validation_image"]
         ),
         message="test_canonical_workflow_pr_validation_contract: renders use the pinned image",
     )
