@@ -51,6 +51,39 @@ def test_condition_payload_uses_same_prompt_and_answer_schema(dataset: JsonObjec
     assert [payload["condition"] for payload in payloads] == list(CONDITIONS)
 
 
+def test_reversed_image_order_preserves_assets_and_scene_map(dataset: JsonObject) -> None:
+    case_id = "layered-outfit-metric-pass-visual-reject"
+    canonical = build_condition_payload(dataset, case_id, "combined")
+    reversed_payload = build_condition_payload(
+        dataset, case_id, "combined", image_order="reversed"
+    )
+    canonical_assets = canonical["assets"]
+    reversed_assets = reversed_payload["assets"]
+    canonical_images = [asset for asset in canonical_assets if asset["kind"] == "image"]
+    reversed_images = [asset for asset in reversed_assets if asset["kind"] == "image"]
+    canonical_maps = [asset for asset in canonical_assets if asset["kind"] != "image"]
+    reversed_maps = [asset for asset in reversed_assets if asset["kind"] != "image"]
+    assert reversed_images == list(reversed(canonical_images))
+    assert reversed_maps == canonical_maps
+    assert {asset["sha256"] for asset in canonical_images} == {
+        asset["sha256"] for asset in reversed_images
+    }
+    for field in ("scene_id", "prompt_id", "prompt", "prompt_sha256", "answer_schema_id"):
+        assert reversed_payload[field] == canonical[field]
+    assert reversed_payload["image_order_variant"] == "reversed"
+    with pytest.raises(ValueError, match="requires image evidence"):
+        build_condition_payload(dataset, case_id, "scene_map_only", image_order="reversed")
+
+
+def test_dataset_declares_image_order_variants_without_claiming_model_evaluation(
+    dataset: JsonObject,
+) -> None:
+    protocol = dataset["evaluation_protocol"]
+    assert protocol["image_reordering_check"] == "seeded_payload_order_variants_not_evaluated"
+    assert protocol["image_order_variants"] == ["original", "reversed"]
+    assert protocol["live_model_inference_performed"] is False
+
+
 def test_combined_condition_reuses_exact_isolated_assets(dataset: JsonObject) -> None:
     case = dataset["matched_cases"][0]
     images = {
