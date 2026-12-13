@@ -357,10 +357,6 @@ def main() -> int:
 
     uploads = fetch_run_artifacts(repository, run_id, token)
     artifacts = latest_artifacts_by_name(uploads)
-    is_main_branch_publication = is_main_branch_publication_run(
-        os.environ.get("GITHUB_EVENT_NAME", "").strip(),
-        os.environ.get("GITHUB_REF", "").strip(),
-    )
     documentation = [
         artifact
         for artifact in artifacts
@@ -382,7 +378,7 @@ def main() -> int:
     for artifact in sorted(documentation, key=lambda item: str(item.get("name", ""))):
         sys.stdout.write(
             f"documentation-artifact={artifact.get('name', '<unnamed>')} "
-            f"size={artifact['size_in_bytes']} bytes (excluded from main-push evidence budget)\n"
+            f"size={artifact['size_in_bytes']} bytes (excluded from validation-evidence budget)\n"
         )
 
     if total > MAX_ARTIFACT_BYTES:
