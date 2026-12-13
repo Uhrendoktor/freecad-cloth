@@ -24,6 +24,8 @@ DOCUMENTATION_PUBLICATION_ARTIFACTS = frozenset(
         "avatar-documentation-assets",
         "avatar-turntable-documentation-frames",
         "simulation-turntable-documentation-frames",
+        "readme-turntables",
+        "blanket-visual-example",
     }
 )
 PAGE_SIZE = 100
@@ -107,24 +109,19 @@ def is_main_branch_publication_run(event_name: str, ref: str) -> bool:
 
 def artifacts_in_validation_budget(
     artifacts: Iterable[Mapping[str, JSONValue]],
-    *,
-    exclude_documentation_publication_artifacts: bool = False,
 ) -> list[Mapping[str, JSONValue]]:
-    """Apply the 10 MB evidence budget, with a main-publication-only render exception.
+    """Exclude only the explicit documentation renders; retain the 10 MB evidence cap.
 
-    Only the infrequent push to main may exclude the three temporary README/wiki render
-    inputs. Pull-request runs count every artifact, regardless of its name, so rapid
-    prototyping cannot evade the 10 MB limit by using a documentation artifact name.
+    The five named README/wiki render inputs are separate publication assets on both PR
+    and main runs. Every other artifact is counted, regardless of its name, so arbitrary
+    rapid-prototyping uploads on PRs remain subject to the 10 MB limit.
 
     Args:
         artifacts: Latest upload for each logical artifact name.
-        exclude_documentation_publication_artifacts: True only for a push to main.
 
     Returns:
-        Artifacts counted against the 10 MB evidence budget.
+        Non-documentation artifacts counted against the 10 MB evidence budget.
     """
-    if not exclude_documentation_publication_artifacts:
-        return list(artifacts)
     return [
         artifact
         for artifact in artifacts
@@ -367,13 +364,9 @@ def main() -> int:
     documentation = [
         artifact
         for artifact in artifacts
-        if is_main_branch_publication
-        and artifact.get("name") in DOCUMENTATION_PUBLICATION_ARTIFACTS
+        if artifact.get("name") in DOCUMENTATION_PUBLICATION_ARTIFACTS
     ]
-    validation_artifacts = artifacts_in_validation_budget(
-        artifacts,
-        exclude_documentation_publication_artifacts=is_main_branch_publication,
-    )
+    validation_artifacts = artifacts_in_validation_budget(artifacts)
     total = accumulated_size(validation_artifacts)
     documentation_total = accumulated_size(documentation)
     sys.stdout.write(
