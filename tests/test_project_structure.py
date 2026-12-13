@@ -242,6 +242,10 @@ def test_canonical_workflow_pr_validation_contract() -> None:
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
     require(
+        condition=("execution_mode: full" in publication),
+        message="test_canonical_workflow_pr_valida...: required condition failed",
+    )
+    require(
         condition=("merge_group:" in commit),
         message="test_canonical_workflow_pr_valida...: required condition failed",
     )
