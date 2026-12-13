@@ -617,6 +617,11 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         clearance,
         "manifest outfit",
     )
+    mannequin_friction = _number(outfit, "mannequin_contact_friction_coefficient")
+    _require(
+        0.0 <= mannequin_friction <= 1.0,
+        "mannequin contact friction must be in the supported zero-to-one range",
+    )
     vertical_layer_interfaces = _validated_vertical_layer_interfaces(
         outfit.get("vertical_layer_interfaces"),
         clearance,
@@ -629,6 +634,14 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     )
     scene_map_evidence = manifest.get("scene_map")
     _require(isinstance(scene_map_evidence, dict), "scene map is missing")
+    scene_map_friction = _number(
+        scene_map_evidence,
+        "mannequin_contact_friction_coefficient",
+    )
+    _require(
+        abs(scene_map_friction - mannequin_friction) <= 1e-9,
+        "scene map mannequin contact friction disagrees with the outfit solver material",
+    )
     avatar_evidence = scene_map_evidence.get("avatar")
     _require(isinstance(avatar_evidence, dict), "scene map avatar landmarks are missing")
     landmark_records = avatar_evidence.get("landmarks")
@@ -1043,6 +1056,10 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(
         persistence.get("body_clearance_by_group_preserved") is True,
         "per-garment mannequin body standoffs were not verified after reload",
+    )
+    _require(
+        persistence.get("mannequin_contact_friction_preserved") is True,
+        "mannequin contact friction was not verified after save/reload",
     )
     _require(
         persistence.get("contact_rebuilt_after_reload") is True,
