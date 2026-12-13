@@ -284,3 +284,23 @@ def test_valid_drape_case_family_is_partial_not_complete(dataset: JsonObject) ->
     coverage = dataset["case_family_coverage"]["valid_drape_topology_seams_and_fit_measurements"]
     assert coverage["status"] == "partial"
     assert "review_required" in coverage["note"]
+
+
+def test_avatar_large_initial_seam_gap_is_retained_as_unmatched_evidence(
+    dataset: JsonObject,
+) -> None:
+    """Preserve the valid large-gap seam case without mislabelling it as a wrong edge."""
+    supplementary = {item["case_id"]: item for item in dataset["supplementary_cases"]}
+    case = supplementary["avatar-ladder-two-piece-large-seam-converged"]
+    truth = case["ground_truth"]
+    assert case["matched_case"] is False
+    assert case["scene_map_status"] == "partial"
+    assert case["provenance"]["workflow_run_id"] == 48622429824
+    assert case["provenance"]["source_sha"] == "ec5497dfd4fd4cbea1f75adc6ced0ffbdd955e9b"
+    assert truth["pre_step_max_seam_gap_mm"] == 80.0
+    assert truth["final_max_seam_gap_mm"] == 0.024589
+    assert truth["maximum_target_penetration_mm"] == 0.0
+    assert truth["visual_quality_status"] == "not_assessed"
+    assert truth["verdict"] == "uncertain"
+    assert "valid supplied correspondence" in truth["note"]
+    assert "wrong/reversed" in case["exclusion_reason"]
