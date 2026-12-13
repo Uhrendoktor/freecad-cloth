@@ -241,6 +241,12 @@ def test_canonical_workflow_pr_validation_contract() -> None:
     commit_triggers = _mapping_value(commit, "on")
     publication_triggers = _mapping_value(publication, "on")
 
+    shared_jobs = _mapping_value(shared, "jobs")
+    require(
+        condition=("guarded-rebase-pr" not in shared_jobs),
+        message="test_canonical_workflow_pr_validation_contract: shared engine has no PR rebase broker",
+    )
+
     require(
         condition=("workflow_call" in shared_triggers),
         message="test_canonical_workflow_pr_validation_contract: shared engine must be reusable",
