@@ -79,7 +79,7 @@ INTER_GARMENT_CLEARANCE_MM = 8.0
 SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
 SKIRT_BODY_CLEARANCE_MM = 5.0
-WAISTBAND_NEGATIVE_EASE_MM = 8.0
+WAISTBAND_NEGATIVE_EASE_MM = 2.0
 WAISTBAND_HEIGHT_MM = 100.0
 SHIRT_NECKLINE_RATIO = 0.60
 SHIRT_NECKLINE_DROP = 0.03
@@ -1110,9 +1110,9 @@ def run_acceptance() -> None:
         # Waist dimensions must come from the hip slice itself. Using half
         # the shoulder width here turns the waistband into a broad rectangular
         # cage and places its side supports far outside the actual waist.
-        # Fit the unpinned waistband with 8 mm radial negative ease. The 5 mm skirt
-        # standoff matches the native mannequin collision shell, so the stretched band
-        # remains at the solver's contact/friction boundary instead of floating outside it.
+        # Retain the already-tested 2 mm waistband negative ease. This experiment
+        # changes only the skirt standoff to the 5 mm native contact threshold, isolating
+        # whether mannequin friction was inactive at the previous 6 mm clearance.
         radius_x = max(
             150.0,
             max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)
