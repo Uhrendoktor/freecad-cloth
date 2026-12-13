@@ -201,6 +201,24 @@ def test_garment_body_clearance_is_part_of_simulation_rebuild_signature() -> Non
     assert _simulation_signature()(inner_outer, []) != _simulation_signature()(changed_outer, [])
 
 
+def test_fabric_friction_is_part_of_simulation_rebuild_signature() -> None:
+    """Changing mannequin contact friction must rebuild the native collision material."""
+    target = _signature_target()
+    base = {
+        "DrapeTarget": target,
+        "PinSelection": [],
+        "PinMode": "None",
+        "StitchSamples": 8,
+        "Document": SimpleNamespace(Objects=[]),
+    }
+    default_friction = SimpleNamespace(**base, FabricFriction=0.55)
+    stronger_friction = SimpleNamespace(**base, FabricFriction=0.85)
+
+    assert _simulation_signature()(default_friction, []) != _simulation_signature()(
+        stronger_friction, []
+    ), "Changing the persisted body-contact friction must invalidate the backend build."
+
+
 def test_seam_pair_records_preserve_exact_solver_stitch_provenance() -> None:
     """Verify solver stitch pairs preserve authored seam direction and identity."""
     pattern = PatternIR(
