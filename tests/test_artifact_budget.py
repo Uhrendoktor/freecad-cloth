@@ -13,7 +13,6 @@ from tools.ci.check_artifact_budget import (
     API_USER_AGENT,
     MAX_ARTIFACT_BYTES,
     accumulated_size,
-    artifacts_in_validation_budget,
     is_main_branch_publication_run,
     latest_artifacts_by_name,
     main,
@@ -109,75 +108,44 @@ def test_main_push_exempts_documentation_renders_but_caps_validation_artifacts(
     assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
 
 
-def test_main_push_still_caps_non_documentation_artifacts(
+@pytest.mark.parametrize(
+    ("event_name", "ref", "artifacts", "expected_budget"),
+    [
+        (
+            "push",
+            "refs/heads/main",
+            [
+                {"name": "acceptance-evidence", "size_in_bytes": 9_000_000},
+                {"name": "diagnostic-evidence", "size_in_bytes": 1_000_001},
+                {"name": "avatar-documentation-assets", "size_in_bytes": 5_000_000},
+            ],
+            "artifact-budget=10000001/10000000 bytes",
+        ),
+        (
+            "pull_request",
+            "refs/pull/3036/merge",
+            _documentation_artifacts(),
+            "artifact-budget=10575855/10000000 bytes",
+        ),
+    ],
+)
+def test_non_exempt_artifacts_stay_within_ten_mb_budget(
     monkeypatch: pytest.MonkeyPatch,
+    event_name: str,
+    ref: str,
+    artifacts: list[dict[str, int | str]],
+    expected_budget: str,
 ) -> None:
-    """Reject oversized acceptance evidence on main even when render inputs are exempt."""
-    artifacts = [
-        {"name": "acceptance-evidence", "size_in_bytes": 9_000_000},
-        {"name": "diagnostic-evidence", "size_in_bytes": 1_000_001},
-        {"name": "avatar-documentation-assets", "size_in_bytes": 5_000_000},
-    ]
-
+    """Keep the cap for non-render evidence on main and every upload on PRs."""
     status, output = _run_artifact_budget(
         monkeypatch,
-        event_name="push",
-        ref="refs/heads/main",
+        event_name=event_name,
+        ref=ref,
         artifacts=artifacts,
     )
 
     assert status == 1
-    assert "artifact-budget=10000001/10000000 bytes" in output
-
-
-def test_pr_push_enforces_ten_mb_for_every_artifact_name(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject PR prototypes above 10 MB, including documentation-named uploads."""
-    artifacts = _documentation_artifacts()
-
-    status, output = _run_artifact_budget(
-        monkeypatch,
-        event_name="pull_request",
-        ref="refs/pull/3036/merge",
-        artifacts=artifacts,
-    )
-
-    assert status == 1
-    assert "artifact-budget=10575855/10000000 bytes" in output
-
-
-def test_main_push_documentation_captures_are_reported_separately() -> None:
-    """Separate temporary README publication frames in the main-push size report."""
-    artifacts = _documentation_artifacts()
-
-    validation = artifacts_in_validation_budget(
-        artifacts,
-        exclude_documentation_publication_artifacts=True,
-    )
-
-    assert [item["name"] for item in validation] == [
-        "avatar-pose-ui",
-        "layered-outfit-acceptance",
-    ]
-    assert accumulated_size(validation) == 6_000_000
-    assert accumulated_size(artifacts) > MAX_ARTIFACT_BYTES
-
-
-def test_pr_budget_counts_every_artifact_even_documentation_named_uploads() -> None:
-    """Do not let PR prototypes evade the 10 MB cap through documentation artifact names."""
-    artifacts = _documentation_artifacts()
-
-    validation = artifacts_in_validation_budget(artifacts)
-
-    assert [item["name"] for item in validation] == [
-        "avatar-pose-ui",
-        "layered-outfit-acceptance",
-        "avatar-documentation-assets",
-        "avatar-turntable-documentation-frames",
-        "simulation-turntable-documentation-frames",
-    ]
-    assert accumulated_size(validation) > MAX_ARTIFACT_BYTES
+    assert expected_budget in output
 
 
 def test_ten_mb_budget_boundary_is_allowed() -> None:
