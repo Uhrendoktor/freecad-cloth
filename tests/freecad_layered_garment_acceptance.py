@@ -2345,7 +2345,9 @@ def run_acceptance() -> None:
             scene, "save/reload", log=_log, backend=reloaded_backend, example="layered outfit"
         )
         if abs(float(reloaded_backend.friction_coefficient) - saved_fabric_friction) > 1e-9:
-            raise RuntimeError("reloaded PBD backend did not use the saved mannequin contact friction")
+            raise RuntimeError(
+                "reloaded PBD backend did not use the saved mannequin contact friction"
+            )
         _log(
             "save-reload=passed pieces=%d groups=%d contacts=%d"
             % (
