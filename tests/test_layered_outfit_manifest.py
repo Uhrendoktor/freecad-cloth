@@ -525,7 +525,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "if index == 4:" in panel
     assert "if index == 6:" in panel
     assert "SHIRT_ARMHOLE_EDGE_RATIO = 0.76" in source
-    assert "SHIRT_ARMHOLE_HEIGHT_RATIO = 0.84" in source
+    assert "SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM = 20.0" in source
     assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO = 0.82" in source
     assert "SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO * panel_width" in panel
     assert "(1.0 - SHIRT_ARMHOLE_ARC_MIDPOINT_RATIO) * panel_width" in panel
@@ -535,7 +535,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "panel.ViewObject.PointColor" not in source
     assert "0.741 * panel_width" not in panel
     assert "0.259 * panel_width" not in panel
-    assert "armhole_z = SHIRT_ARMHOLE_HEIGHT_RATIO * garment_height" in panel
+    assert "shoulder_z - SHIRT_SHOULDER_HEADROOM_MM - SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM" in panel
     assert "armhole_z = 0.62 * garment_height" not in panel
     assert "SHIRT_NECKLINE_RATIO = 0.60" in source
     assert "SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0" in source
@@ -578,7 +578,7 @@ def test_validator_rejects_vertical_layer_scene_map_mismatch(tmp_path: Path) -> 
     """Persisted outfit profile and the independent scene map must agree."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["scene_map"]["vertical_layer_interfaces"]["shirt_hem_front_gap_mm"] = 9.0
+    manifest["scene_map"]["vertical_layer_interfaces"]["shirt_hem_z_mm"] += 1.0
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(ValueError, match="vertical layer interfaces disagree"):
