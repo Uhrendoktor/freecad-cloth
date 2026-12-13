@@ -535,7 +535,8 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "panel.ViewObject.PointColor" not in source
     assert "0.741 * panel_width" not in panel
     assert "0.259 * panel_width" not in panel
-    assert "shoulder_z - SHIRT_SHOULDER_HEADROOM_MM - SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM" in panel
+    assert "armhole_z = shoulder_z - SHIRT_SHOULDER_HEADROOM_MM" in panel
+    assert "armhole_z -= SHIRT_ARMHOLE_DROP_BELOW_SHOULDER_MM" in panel
     assert "armhole_z = 0.62 * garment_height" not in panel
     assert "SHIRT_NECKLINE_RATIO = 0.60" in source
     assert "SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0" in source
