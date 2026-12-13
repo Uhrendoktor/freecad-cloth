@@ -1135,3 +1135,16 @@ def test_realtime_benchmark_reports_cpu_and_device_fallback_metrics() -> None:
     )
     missing = tuple(fragment for fragment in required if fragment not in benchmark)
     assert not missing, f"Realtime CPU/CUDA fallback measurements are missing: {missing!r}"
+
+
+def test_tunic_production_validator_requires_neutral_front_and_both_shoulder_regions() -> None:
+    """Production tunic evidence must include an overlay-free image and regional clearances."""
+    validator = (ROOT / "tools" / "ci" / "validate_manifests.py").read_text(encoding="utf-8")
+    production = validator.split("def validate_tunic_production", 1)[1].split(
+        "\ndef validate_blanket", 1
+    )[0]
+    assert "cloth-simulation-draped-front-neutral.png" in production
+    assert "tunic-neutral-front-capture=passed" in production
+    assert "shoulder_region_clearance" in production
+    assert 'for side in ("left", "right")' in production
+    assert "minimum surface clearance" in production
