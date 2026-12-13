@@ -245,9 +245,7 @@ def _workflow_step(steps: JsonValue, uses: str) -> tuple[int, JsonObject]:
 def test_freecad_evidence_upload_uses_maximum_zip_compression() -> None:
     """Keep every validation artifact while minimizing its stored ZIP size."""
     root = Path(__file__).resolve().parents[1]
-    action = _load_workflow_mapping(
-        root / ".github" / "actions" / "freecad-test" / "action.yml"
-    )
+    action = _load_workflow_mapping(root / ".github" / "actions" / "freecad-test" / "action.yml")
     runs = _mapping_value(action, "runs")
     upload_index, upload_step = _workflow_step(
         runs.get("steps"),
