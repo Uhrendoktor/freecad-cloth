@@ -146,6 +146,7 @@ def test_body_projection_applies_coulomb_limited_tangential_friction() -> None:
     assert native_positions[0] == pytest.approx((0.0, 0.01, 0.0))
     assert velocities[0] == pytest.approx((0.95, 0.0, 0.0))
 
+
 def test_surface_distance_fallback_uses_spatial_index() -> None:
     """Missing exact point-to-triangle queries must not fall back to a quadratic Python loop."""
 
