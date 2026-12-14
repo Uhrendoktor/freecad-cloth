@@ -3,8 +3,12 @@
 
 from __future__ import annotations
 
-from check_artifact_budget import main as artifact_budget_main
-from check_visual_asset_contract import main as visual_asset_contract_main
+if __package__:
+    from tools.ci.check_artifact_budget import main as artifact_budget_main
+    from tools.ci.check_visual_asset_contract import main as visual_asset_contract_main
+else:
+    from check_artifact_budget import main as artifact_budget_main
+    from check_visual_asset_contract import main as visual_asset_contract_main
 
 
 def main() -> int:
