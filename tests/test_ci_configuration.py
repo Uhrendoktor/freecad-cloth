@@ -476,6 +476,51 @@ def test_package_cleanup_uses_configured_authenticated_user_package_endpoint() -
     assert deleted_arguments == [], "Expected deleted_arguments == []."
 
 
+def test_package_cleanup_keeps_pinned_benchmark_image_tags_separate_from_commit_shas() -> None:
+    """Preserve digest-prefix tags without passing them to the Git commit resolver."""
+    pinned_image_tag = "e80b50e5511e1afce9ea9ef1a58682e3"
+    resolver_inputs: list[set[str]] = []
+    deleted: list[str] = []
+    versions: list[JsonObject] = [
+        {
+            "id": 41,
+            "created_at": "2026-07-01T00:00:00Z",
+            "updated_at": "2026-07-01T00:00:00Z",
+            "metadata": {"container": {"tags": [pinned_image_tag]}},
+        },
+        {
+            "id": 42,
+            "created_at": "2026-07-01T00:00:00Z",
+            "updated_at": "2026-07-01T00:00:00Z",
+            "metadata": {"container": {"tags": ["unreferenced-old-tag"]}},
+        },
+    ]
+
+    def resolve_tags(_repo: str, commit_shas: set[str]) -> set[str]:
+        """Resolve only Git commit identifiers to their matching PBD image tags."""
+        resolver_inputs.append(set(commit_shas))
+        return {"commit-derived-tag"}
+
+    result = maintenance_cleanup.cleanup_pbd_package_versions(
+        "owner/repo",
+        {"1" * 40},
+        maintenance_cleanup.epoch("2026-09-15T00:00:00Z"),
+        callbacks=maintenance_cleanup.PackageCleanupCallbacks(
+            dockerfile_tags_resolver=resolve_tags,
+            api_items_loader=lambda _endpoint: iter(versions),
+            delete_resource=lambda *_args: deleted.append(str(_args[-1])),
+        ),
+        pinned_image_tags={pinned_image_tag},
+    )
+
+    assert resolver_inputs == [{"1" * 40}]
+    assert result["status"] == "passed"
+    assert result["protected_tags"] == 2
+    assert deleted == [
+        "user/packages/container/freecad-cloth%2Fpbd-validation/versions/42"
+    ]
+
+
 def test_stale_package_versions_keep_protected_recent_and_unverifiable_versions() -> None:
     """Keep protected, recent and unverifiable package versions out of deletion candidates."""
     versions = [
@@ -1191,10 +1236,10 @@ def test_scheduled_run_retention_fails_closed_when_benchmark_source_is_missing(
     assert deleted == []
 
 
-def test_pinned_benchmark_runs_protect_their_container_image_commits(
+def test_pinned_benchmark_runs_protect_their_commit_heads(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Keep package tags for immutable benchmark runs beyond the normal age window."""
+    """Keep source workflow commit heads beyond the normal age window."""
     monkeypatch.setattr(
         maintenance_cleanup,
         "gh_json",
@@ -1224,12 +1269,10 @@ def test_pinned_benchmark_runs_protect_their_container_image_commits(
         completed_runs,
         maintenance_cleanup.epoch("2026-09-01T00:00:00Z"),
         pinned_run_ids={2},
-        pinned_container_image_tags={"pinned-container-sha"},
     )
 
     assert "main-sha" in protected
     assert "pinned-benchmark-sha" in protected
-    assert "pinned-container-sha" in protected
     assert "unreferenced-old-sha" not in protected
 
 
