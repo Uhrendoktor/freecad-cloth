@@ -373,9 +373,7 @@ class MeshCollisionProjector:
             for offset in outside_offsets:
                 candidate = candidates[start + int(offset)]
                 candidate_surface_point, _candidate_normal = self._nearest_surface_point(candidate)
-                candidate_clearance = float(
-                    np.linalg.norm(candidate - candidate_surface_point)
-                )
+                candidate_clearance = float(np.linalg.norm(candidate - candidate_surface_point))
                 if candidate_clearance + 1e-6 < float(clearance_mm):
                     continue
                 travel_distance = float(distances_mm[int(offset)])
