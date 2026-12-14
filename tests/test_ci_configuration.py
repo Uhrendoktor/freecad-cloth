@@ -225,6 +225,12 @@ def test_timeout_contract_is_documented() -> None:
     assert "freecad_application_timeout_seconds" in configuration, (
         'Expected "freecad_application_timeout_seconds" in configuration.'
     )
+    assert "per-invocation overrides" in configuration, (
+        "CI timeout documentation must describe scoped application overrides."
+    )
+    assert "600-second maximum" in configuration, (
+        "CI timeout documentation must match the validated runner limit."
+    )
 
 
 def test_maintenance_cleanup_receives_github_cli_token() -> None:
