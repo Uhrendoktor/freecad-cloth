@@ -12,7 +12,10 @@ from freecad_cloth.pattern.PatternIR import BoundaryIR, PatternIR, PieceIR, Seam
 from freecad_cloth.shared.Collision import CollisionSurface
 from freecad_cloth.shared.SourceSignature import _SignatureValue
 from freecad_cloth.simulation import SimulationObjects
-from freecad_cloth.simulation.SimulationObjects import resolve_pin_indices
+from freecad_cloth.simulation.SimulationObjects import (
+    _resolve_rest_shape_positions_by_piece,
+    resolve_pin_indices,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -192,6 +195,7 @@ def test_garment_body_clearance_is_part_of_simulation_rebuild_signature() -> Non
     inner_outer = SimpleNamespace(
         **base,
         GarmentBodyClearanceByGroup=["shirt|14.0", "skirt|6.0"],
+        GarmentRestShapeEaseByPiece=["waist-front|8.0", "waist-back|8.0"],
     )
     changed_outer = SimpleNamespace(
         **base,
@@ -199,6 +203,81 @@ def test_garment_body_clearance_is_part_of_simulation_rebuild_signature() -> Non
     )
 
     assert _simulation_signature()(inner_outer, []) != _simulation_signature()(changed_outer, [])
+
+
+def test_rest_shape_ease_is_part_of_simulation_rebuild_signature() -> None:
+    """Changing waistband rest-shape ease invalidates the native constraint build."""
+    target = _signature_target()
+    base = {
+        "DrapeTarget": target,
+        "PinSelection": [],
+        "PinMode": "None",
+        "StitchSamples": 8,
+        "Document": SimpleNamespace(Objects=[]),
+    }
+    default_ease = SimpleNamespace(**base, GarmentRestShapeEaseByPiece=["waist-front|8.0"])
+    changed_ease = SimpleNamespace(**base, GarmentRestShapeEaseByPiece=["waist-front|10.0"])
+
+    assert _simulation_signature()(default_ease, []) != _simulation_signature()(changed_ease, [])
+
+
+def test_rest_shape_ease_contracts_reference_positions_without_moving_current_mesh() -> None:
+    """Radial ease changes only rest coordinates and leaves the collision-safe mesh intact."""
+    feature = SimpleNamespace(
+        GarmentRestShapeEaseByPiece=["waist-front|8.0", "waist-back|8.0"]
+    )
+    panel_data = {
+        "waist-front": {"offset": 0, "vertex_count": 2},
+        "waist-back": {"offset": 2, "vertex_count": 2},
+    }
+    positions = (
+        (100.0, 0.0, 900.0),
+        (0.0, 100.0, 900.0),
+        (-100.0, 0.0, 900.0),
+        (0.0, -100.0, 900.0),
+    )
+
+    rest_positions = _resolve_rest_shape_positions_by_piece(feature, panel_data, positions)
+
+    assert rest_positions == {
+        0: (92.0, 0.0, 900.0),
+        1: (0.0, 92.0, 900.0),
+        2: (-92.0, 0.0, 900.0),
+        3: (0.0, -92.0, 900.0),
+    }
+    assert positions == (
+        (100.0, 0.0, 900.0),
+        (0.0, 100.0, 900.0),
+        (-100.0, 0.0, 900.0),
+        (0.0, -100.0, 900.0),
+    )
+
+
+@pytest.mark.parametrize(
+    ("entries", "message"),
+    (
+        (["missing-piece|8.0"], "references missing pattern piece"),
+        (["waist-front|-1.0"], "must be positive and finite"),
+        (["waist-front|nan"], "must be positive and finite"),
+        (["waist-front|8.0", "waist-front|9.0"], "duplicate rest-shape ease"),
+        (["waist-front|8.0|extra"], "rest-shape pieces overlap"),
+    ),
+)
+def test_rest_shape_ease_rejects_invalid_piece_settings(entries: list[str], message: str) -> None:
+    """Malformed or ambiguous rest-shape settings fail before native solver construction."""
+    feature = SimpleNamespace(GarmentRestShapeEaseByPiece=entries)
+    panel_data = {
+        "waist-front": {"offset": 0, "vertex_count": 2},
+        "waist-back": {"offset": 2, "vertex_count": 2},
+    }
+    positions = (
+        (100.0, 0.0, 900.0),
+        (0.0, 100.0, 900.0),
+        (-100.0, 0.0, 900.0),
+        (0.0, -100.0, 900.0),
+    )
+    with pytest.raises(ValueError, match=message):
+        _resolve_rest_shape_positions_by_piece(feature, panel_data, positions)
 
 
 def test_fabric_friction_is_part_of_simulation_rebuild_signature() -> None:
