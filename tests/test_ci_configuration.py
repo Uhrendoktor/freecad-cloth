@@ -1055,11 +1055,7 @@ def test_benchmark_dataset_rejects_invalid_container_image_tags(
         json.dumps(
             {
                 "matched_cases": [
-                    {
-                        "provenance": {
-                            "container_image": f"ghcr.io/example/pbd-validation:{bad_tag}"
-                        }
-                    }
+                    {"provenance": {"container_image": f"ghcr.io/example/pbd-validation:{bad_tag}"}}
                 ]
             }
         ),
