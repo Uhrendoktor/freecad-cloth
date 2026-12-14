@@ -232,7 +232,8 @@ def test_timeout_contract_is_documented() -> None:
     assert "per-invocation overrides" in configuration, (
         "CI timeout documentation must describe scoped application overrides."
     )
-    assert "600-second maximum" in configuration, (
+    normalized_configuration = " ".join(configuration.split())
+    assert "600-second maximum" in normalized_configuration, (
         "CI timeout documentation must match the validated runner limit."
     )
 
