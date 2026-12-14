@@ -920,20 +920,46 @@ def test_stale_unprotected_branches_cover_all_namespaces_and_preserve_live_refs(
     )
 
 
+def _run_workflow_run_cap_fixture(
+    runs: list[JsonObject],
+    *,
+    keep: int,
+    total_count: int,
+    deleted_paths: list[str],
+) -> dict[str, int]:
+    """Run the workflow cap with deterministic, isolated GitHub API adapters.
+
+    Args:
+        runs: Completed-run inventory supplied to the cleanup function.
+        keep: Number of ordinary, non-pinned completed runs to preserve.
+        total_count: Total completed workflow-run count from the API.
+        deleted_paths: Mutable record of resource paths selected for deletion.
+
+    Returns:
+        Cleanup counters returned by the workflow-run retention policy.
+    """
+    return maintenance_cleanup.cleanup_workflow_runs_to_cap(
+        "owner/repo",
+        keep=keep,
+        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
+        total_count_loader=lambda *_args: {"total_count": total_count},
+        completed_runs_loader=lambda _repo, _cutoff: runs,
+        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids=set(),
+    )
+
+
 def test_workflow_run_cap_deletes_oldest_completed_runs_and_keeps_newest_ten() -> None:
     """Prune only the oldest completed runs until ten remain."""
     runs = [
         {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 13)
     ]
     deleted_paths: list[str] = []
-    result = maintenance_cleanup.cleanup_workflow_runs_to_cap(
-        "owner/repo",
+    result = _run_workflow_run_cap_fixture(
+        runs,
         keep=10,
-        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
-        total_count_loader=lambda *_args: {"total_count": 12},
-        completed_runs_loader=lambda _repo, _cutoff: runs,
-        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
-        pinned_run_ids=set(),
+        total_count=12,
+        deleted_paths=deleted_paths,
     )
     deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
     assert deleted_ids == [1, 2]
@@ -952,14 +978,11 @@ def test_workflow_run_cap_reserves_slot_for_current_cleanup_run() -> None:
         {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 13)
     ]
     deleted_paths: list[str] = []
-    result = maintenance_cleanup.cleanup_workflow_runs_to_cap(
-        "owner/repo",
+    result = _run_workflow_run_cap_fixture(
+        runs,
         keep=9,
-        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
-        total_count_loader=lambda *_args: {"total_count": 12},
-        completed_runs_loader=lambda _repo, _cutoff: runs,
-        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
-        pinned_run_ids=set(),
+        total_count=12,
+        deleted_paths=deleted_paths,
     )
     deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
     assert deleted_ids == [1, 2, 3]
