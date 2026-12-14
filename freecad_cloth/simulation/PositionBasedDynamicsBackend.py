@@ -1185,7 +1185,10 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
                 and timestep_s > 0.0
                 and self._friction_coefficient > 0.0
             ):
-                body_normal = np.asarray(body_projection_normals[index], dtype=np.float64)
+                body_normal = np.asarray(
+                    body_projection_normals[index],
+                    dtype=np.float64,
+                ).copy()
                 body_normal_length = float(np.linalg.norm(body_normal))
                 if body_normal_length > 1e-10:
                     body_normal /= body_normal_length
