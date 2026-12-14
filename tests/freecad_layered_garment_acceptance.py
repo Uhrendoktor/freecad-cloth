@@ -1195,7 +1195,9 @@ def run_acceptance() -> None:
         band_center_half_range_mm = 0.5 * (max(band_center_values) - min(band_center_values))
         waistband_x_clearance_mm = SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM
         waistband_y_clearance_mm = (
-            SKIRT_BODY_CLEARANCE_MM + band_center_half_range_mm + WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM
+            SKIRT_BODY_CLEARANCE_MM
+            + band_center_half_range_mm
+            + WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM
         )
         waistband_bottom_radius_x_mm = (
             float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm
