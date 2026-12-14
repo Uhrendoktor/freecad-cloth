@@ -2506,10 +2506,11 @@ def _run_production_tunic_drape(
         backend: "PositionBasedDynamicsBackend",
         *,
         stage: str = "unspecified",
+        timestep_s: float = 1.0 / 60.0,
     ) -> None:
         stage_started = perf_counter()
         try:
-            original_collision_projection(backend, stage=stage)
+            original_collision_projection(backend, stage=stage, timestep_s=timestep_s)
         finally:
             record_profile_sample("collision_projection_total", stage_started)
 
