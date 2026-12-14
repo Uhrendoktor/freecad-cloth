@@ -775,6 +775,7 @@ def _perform_package_cleanup(
     cutoff_epoch: float,
     adapters: PackageCleanupCallbacks,
     progress: PackageCleanupProgress,
+    pinned_image_tags: set[str] | None = None,
 ) -> ApiJsonObject:
     """Resolve protected tags and delete verified stale package versions.
 
@@ -784,6 +785,7 @@ def _perform_package_cleanup(
         cutoff_epoch: Unix timestamp marking the image retention boundary.
         adapters: Optional callbacks used for deterministic package-retention tests.
         progress: Mutable state used to preserve safe partial-progress reporting.
+        pinned_image_tags: Exact immutable package tags referenced by frozen benchmark evidence.
 
     Returns:
         Cleanup counts and a status describing the package-retention outcome.
@@ -791,7 +793,10 @@ def _perform_package_cleanup(
     Raises:
         TypeError: If a package version has no integer identifier.
     """
-    if not protected_shas:
+    pinned_tags = set(pinned_image_tags or ())
+    if any(not isinstance(tag, str) or not tag for tag in pinned_tags):
+        raise RuntimeError("pinned benchmark image tags must be non-empty strings")
+    if not protected_shas and not pinned_tags:
         progress.result["status"] = "skipped_no_protected_refs"
         return progress.result
 
@@ -806,7 +811,8 @@ def _perform_package_cleanup(
     delete_api_resource = (
         gh_delete if adapters.delete_resource is None else adapters.delete_resource
     )
-    protected_tags = resolve_tags(repo, protected_shas)
+    protected_tags = resolve_tags(repo, protected_shas) if protected_shas else set()
+    protected_tags.update(pinned_tags)
     progress.result["protected_tags"] = len(protected_tags)
 
     # The target is fixed by this repository. Encode the slash in the package-name path.
@@ -844,6 +850,8 @@ def cleanup_pbd_package_versions(
     protected_shas: set[str],
     cutoff_epoch: float,
     callbacks: PackageCleanupCallbacks | None = None,
+    *,
+    pinned_image_tags: set[str] | None = None,
 ) -> ApiJsonObject:
     """Prune old PBD image versions unused by main, open PRs, or retained/active runs.
 
@@ -852,6 +860,7 @@ def cleanup_pbd_package_versions(
         protected_shas: Commit identifiers that keep corresponding image tags in use.
         cutoff_epoch: Unix timestamp marking the image retention boundary.
         callbacks: Optional API adapters for deterministic package-retention testing.
+        pinned_image_tags: Exact immutable package tags referenced by frozen benchmark evidence.
 
     Returns:
         Cleanup counts and a status describing the package-retention outcome.
@@ -867,7 +876,14 @@ def cleanup_pbd_package_versions(
     )
     adapters = callbacks if callbacks is not None else PackageCleanupCallbacks()
     try:
-        return _perform_package_cleanup(repo, protected_shas, cutoff_epoch, adapters, progress)
+        return _perform_package_cleanup(
+            repo,
+            protected_shas,
+            cutoff_epoch,
+            adapters,
+            progress,
+            pinned_image_tags,
+        )
     except GitHubApiError as exc:
         detail = str(exc).strip().replace("\n", " ")[:HTTP_DETAIL_LENGTH]
         progress.result["deleted"] = progress.deleted
@@ -1354,7 +1370,6 @@ def _protected_package_shas(
     completed_runs: list[ApiJsonObject],
     run_cutoff: float,
     pinned_run_ids: set[int] | None = None,
-    pinned_container_image_tags: set[str] | None = None,
 ) -> set[str]:
     """Collect image tags' protected commits from main and active or retained runs.
 
@@ -1363,9 +1378,7 @@ def _protected_package_shas(
         protected_shas: Commit SHAs already protected by open pull requests.
         completed_runs: Completed workflow run records used for retention.
         run_cutoff: Unix timestamp for the active completed-run retention window.
-        pinned_run_ids: Benchmark source IDs whose image tags must remain available.
-        pinned_container_image_tags: Exact immutable PBD image digest tags recorded
-            by the benchmark dataset.
+        pinned_run_ids: Benchmark source IDs whose commit heads remain protected.
 
     Returns:
         Protected commit SHAs, including main and active or retained run heads.
@@ -1378,7 +1391,6 @@ def _protected_package_shas(
         if isinstance(main_sha, str):
             protected.add(main_sha)
     pinned = set() if pinned_run_ids is None else set(pinned_run_ids)
-    protected.update(pinned_container_image_tags or set())
     for run in completed_runs:
         created_at, sha, run_id = (
             run.get("created_at"),
@@ -1465,9 +1477,13 @@ def main() -> int:
         completed_runs,
         run_cutoff,
         pinned_run_ids=pinned_run_ids,
-        pinned_container_image_tags=pinned_container_image_tags,
     )
-    package_result = cleanup_pbd_package_versions(repo, protected_shas, run_cutoff)
+    package_result = cleanup_pbd_package_versions(
+        repo,
+        protected_shas,
+        run_cutoff,
+        pinned_image_tags=pinned_container_image_tags,
+    )
     sys.stdout.write(
         "maintenance-cleanup=passed "
         f"branches_seen={branches_seen} "
