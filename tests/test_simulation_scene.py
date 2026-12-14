@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     )
     from freecad_cloth.simulation.SimulationObjects import (
         _PanelSimulationData,
+        _PatternPieceDocumentObject,
         _SimulationDocument,
     )
 
