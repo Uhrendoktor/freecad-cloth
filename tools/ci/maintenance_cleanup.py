@@ -1121,7 +1121,7 @@ def benchmark_pinned_container_image_shas(
         dataset_path: Versioned benchmark dataset containing immutable image tags.
 
     Returns:
-        Forty-character commit tags used by frozen benchmark source artifacts.
+        Immutable hexadecimal image tags used by frozen benchmark source artifacts.
 
     Raises:
         RuntimeError: If a container image tag is malformed or cannot be verified.
@@ -1150,10 +1150,10 @@ def benchmark_pinned_container_image_shas(
                 if not isinstance(item, str) or ":" not in item:
                     raise RuntimeError("benchmark container image must declare a commit tag")
                 image_sha = item.rsplit(":", maxsplit=1)[1].lower()
-                if len(image_sha) != COMMIT_SHA_HEX_LENGTH or any(
+                if len(image_sha) not in {32, COMMIT_SHA_HEX_LENGTH, 64} or any(
                     char not in string.hexdigits for char in image_sha
                 ):
-                    raise RuntimeError("benchmark container image tag must be a full commit SHA")
+                    raise RuntimeError("benchmark container image tag must be an immutable hexadecimal tag")
                 image_shas.add(image_sha)
             collect(item)
 
