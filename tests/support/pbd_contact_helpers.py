@@ -1467,7 +1467,12 @@ def native_body_contact_snapshot(
             "maximum_absolute_tangent_speed_mm_s": max(tangent_speeds, default=0.0),
             "maximum_absolute_normal_speed_mm_s": max(normal_speeds, default=0.0),
         }
-    records.sort(key=lambda item: (-abs(float(item["tangent_speed_mm_s"])), int(item["contact_index"])))
+    records.sort(
+        key=lambda item: (
+            -abs(float(item["tangent_speed_mm_s"])),
+            int(item["contact_index"]),
+        )
+    )
     return {
         "available": True,
         "contact_count": len(records),
