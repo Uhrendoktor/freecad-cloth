@@ -1015,8 +1015,7 @@ def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> Non
                         "provenance": {
                             "workflow_run_id": 47140833728,
                             "container_image": (
-                                "ghcr.io/example/pbd-validation:"
-                                "e80b50e5511e1afce9ea9ef1a58682e3"
+                                "ghcr.io/example/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3"
                             ),
                         }
                     },
@@ -1045,7 +1044,7 @@ def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> Non
 @pytest.mark.parametrize("bad_run_id", (True, 0, -1, "not-a-run-id"))
 def test_benchmark_dataset_rejects_invalid_pinned_run_ids(
     tmp_path: Path,
-    bad_run_id: object,
+    bad_run_id: JsonValue,
 ) -> None:
     """Fail closed instead of silently dropping a malformed benchmark provenance pin."""
     dataset_path = tmp_path / "dataset.json"
@@ -1061,8 +1060,7 @@ def test_benchmark_dataset_rejects_invalid_pinned_run_ids(
 def test_workflow_run_cap_preserves_pinned_benchmark_sources() -> None:
     """Retain every benchmark source plus ten ordinary completed workflow runs."""
     runs = [
-        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"}
-        for run_id in range(1, 14)
+        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 14)
     ]
     deleted_paths: list[str] = []
     result = maintenance_cleanup.cleanup_workflow_runs_to_cap(
