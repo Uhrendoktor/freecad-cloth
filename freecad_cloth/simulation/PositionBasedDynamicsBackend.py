@@ -63,6 +63,40 @@ def _collision_projector_candidate_count(
     return 4 if has_per_particle_body_clearance or int(substeps) > 1 else 2
 
 
+def _validated_rest_positions(
+    values: Mapping[int, Sequence[float]] | None,
+    particle_count: int,
+) -> dict[int, tuple[float, float, float]]:
+    """Validate sparse native rest-position overrides expressed in FreeCAD millimetres.
+
+    Args:
+        values: Optional global particle index to XYZ rest-position mapping.
+        particle_count: Number of particles in the immutable scene topology.
+
+    Returns:
+        Validated rest positions keyed by global cloth particle index.
+
+    Raises:
+        ValueError: If an index, coordinate, or vector shape is invalid.
+    """
+    result: dict[int, tuple[float, float, float]] = {}
+    for raw_index, raw_position in (values or {}).items():
+        if isinstance(raw_index, bool) or not isinstance(raw_index, int):
+            raise ValueError("rest-position particle indices must be integers")
+        if not 0 <= raw_index < int(particle_count):
+            raise ValueError("rest-position particle index is outside the cloth system")
+        if raw_index in result:
+            raise ValueError("rest-position particle indices must be unique")
+        try:
+            coordinates = tuple(validate_finite_number(value) for value in raw_position)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("rest positions must contain three finite coordinates") from exc
+        if len(coordinates) != 3:
+            raise ValueError("rest positions must contain three finite coordinates")
+        result[raw_index] = (coordinates[0], coordinates[1], coordinates[2])
+    return result
+
+
 def _validated_friction_coefficient(value: float) -> float:
     """Validate a normalized cloth-to-target friction coefficient.
 
@@ -144,6 +178,15 @@ class _NativePBDParticles(Protocol):
         Args:
             index: The zero-based particle index to update.
             position: The three-dimensional position assigned to the particle.
+        """
+        ...
+
+    def setPosition0(self, index: int, position: FloatArray) -> None:
+        """Set a particle's strain-constraint rest position in native coordinates.
+
+        Args:
+            index: The zero-based particle index to update.
+            position: The three-dimensional rest position assigned to the particle.
         """
         ...
 
@@ -649,6 +692,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         inter_cloth_clearance_mm: float = 1.0,
         body_clearance_by_particle_mm: Sequence[float] | None = None,
         friction_coefficient: float = 0.5,
+        rest_positions_by_particle_mm: Mapping[int, Sequence[float]] | None = None,
     ) -> None:
         """Initialize the native PBD model, constraints, and optional collision surface.
 
@@ -663,6 +707,8 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             inter_cloth_clearance_mm: Minimum requested separation between garment groups.
             body_clearance_by_particle_mm: Optional mannequin standoff for each cloth particle.
             friction_coefficient: Tangential fabric-to-mannequin friction in the zero-to-one range.
+            rest_positions_by_particle_mm: Optional rest-shape coordinates that differ from
+                the collision-safe current particle positions, in FreeCAD millimetres.
 
         Raises:
             RuntimeError: Raised when the native pyPBD binding is unavailable.
@@ -748,6 +794,10 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             msg = "inter-cloth clearance must be positive and finite"
             raise ValueError(msg)
         self._particle_count = len(self._initial.particles)
+        self._rest_positions_by_particle_mm = _validated_rest_positions(
+            rest_positions_by_particle_mm,
+            self._particle_count,
+        )
         self._body_clearance_by_particle_mm: FloatArray | None = None
         if body_clearance_by_particle_mm is not None:
             body_clearance = np.asarray(body_clearance_by_particle_mm, dtype=np.float64)
@@ -928,6 +978,41 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         collision_detection = sim.getTimeStep().getCollisionDetection()
         collision_detection.setTolerance(effective_tolerance_mm / _MM)
 
+    def _apply_rest_shape_positions(self, particles: _NativePBDParticles) -> None:
+        """Assign rest-shape positions before PBD initializes strain constraints.
+
+        Current particle positions remain at the authored, collision-safe placement.
+        Only the reference positions used to initialize cloth stretch/shear/bending
+        constraints are changed, allowing a garment to begin under controlled tension.
+
+        Args:
+            particles: Native pyPBD particle collection receiving rest positions.
+        """
+        if not self._rest_positions_by_particle_mm:
+            return
+        set_position0 = getattr(particles, "setPosition0", None)
+        if not callable(set_position0):
+            raise RuntimeError("native pyPBD binding does not expose ParticleData.setPosition0")
+        for index, position_mm in sorted(self._rest_positions_by_particle_mm.items()):
+            set_position0(
+                index,
+                np.asarray(_to_pbd_position(position_mm), dtype=np.float64),
+            )
+        maximum_offset_mm = max(
+            float(
+                np.linalg.norm(
+                    np.asarray(position_mm, dtype=np.float64)
+                    - np.asarray(self._initial.particles[index].position(), dtype=np.float64)
+                )
+            )
+            for index, position_mm in self._rest_positions_by_particle_mm.items()
+        )
+        _emit_diagnostic(
+            "cloth-pbd-rest-shape-overrides "
+            f"particles={len(self._rest_positions_by_particle_mm)} "
+            f"maximum_offset_mm={maximum_offset_mm:.3f}"
+        )
+
     def _build(self) -> None:
         """Rebuild the saved native particle, constraint, pin, and collision state.
 
@@ -950,6 +1035,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         if particles.getNumberOfParticles() != self._particle_count:
             msg = "PositionBasedDynamics did not preserve cloth particle ordering"
             raise RuntimeError(msg)
+        self._apply_rest_shape_positions(particles)
         pin_indices = set(self._pin_indices)
         invalid_pins = [
             index for index in pin_indices if index < 0 or index >= self._particle_count
