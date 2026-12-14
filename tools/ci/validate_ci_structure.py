@@ -96,7 +96,6 @@ PYRIGHT_EXPECTED_EXCLUDE = (
     "freecad_cloth/avatar/_lazy_imports.py",
     "freecad_cloth/avatar/avatar_commands.py",
     "freecad_cloth/bootstrap.py",
-    "freecad_cloth/simulation/_cloth_backend_compat.py",
 )
 PYRIGHT_EXPECTED_STRICT = (
     "freecad_cloth/simulation/DrapeFailureClassifier.py",
