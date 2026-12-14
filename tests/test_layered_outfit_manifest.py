@@ -990,7 +990,8 @@ def test_validator_rejects_rest_shape_ease_mismatched_in_scene_map(tmp_path: Pat
     """The machine-readable scene map must agree with the saved garment fit controls."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["scene_map"]["rest_shape_ease_by_piece_mm"][0] = "piece-06|10.0"
+    piece_id, _ = manifest["scene_map"]["rest_shape_ease_by_piece_mm"][0].split("|", 1)
+    manifest["scene_map"]["rest_shape_ease_by_piece_mm"][0] = "%s|10.0" % piece_id
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(ValueError, match="scene map rest-shape ease disagrees"):
