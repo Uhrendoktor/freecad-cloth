@@ -11,6 +11,7 @@ from freecad_cloth.sewing.SewingGui import (
     validate_seam_for_accept,
 )
 
+
 class SewingGuiContractTests(unittest.TestCase):
     def test_valid_seam_can_be_accepted(self):
         seam = SimpleNamespace(SeamId="s1", Status="Valid")
@@ -91,4 +92,3 @@ class SewingGuiContractTests(unittest.TestCase):
             updates[-1],
             (panel.action_feedback, "Focus seam in the 3D view.", "info"),
         )
-
