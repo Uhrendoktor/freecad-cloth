@@ -260,7 +260,7 @@ def test_rest_shape_ease_contracts_reference_positions_without_moving_current_me
         (["waist-front|-1.0"], "must be positive and finite"),
         (["waist-front|nan"], "must be positive and finite"),
         (["waist-front|8.0", "waist-front|9.0"], "duplicate rest-shape ease"),
-        (["waist-front|8.0|extra"], "rest-shape pieces overlap"),
+        (["waist-front|8.0|extra"], "invalid rest-shape ease"),
     ),
 )
 def test_rest_shape_ease_rejects_invalid_piece_settings(entries: list[str], message: str) -> None:
