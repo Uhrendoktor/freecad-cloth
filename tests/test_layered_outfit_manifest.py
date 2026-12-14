@@ -554,7 +554,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "SKIRT_REST_SHAPE_EASE_MM = 8.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
     assert "skirt_assembly_pieces =" in source
-    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 4.0" in source
+    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 20.0" in source
     assert "rest-shape ease did not survive save/reload" in source
     assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0" in source
@@ -1002,8 +1002,9 @@ def test_validator_rejects_non_positive_rest_shape_ease(tmp_path: Path) -> None:
     """A rest-shape preload must not collapse to zero or negative radial ease."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["outfit"]["rest_shape_ease_by_piece_mm"][0] = "piece-06|0.0"
-    manifest["scene_map"]["rest_shape_ease_by_piece_mm"][0] = "piece-06|0.0"
+    piece_id, _ = manifest["outfit"]["rest_shape_ease_by_piece_mm"][0].split("|", 1)
+    manifest["outfit"]["rest_shape_ease_by_piece_mm"][0] = "%s|0.0" % piece_id
+    manifest["scene_map"]["rest_shape_ease_by_piece_mm"][0] = "%s|0.0" % piece_id
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(ValueError, match="ease must be positive and finite"):
