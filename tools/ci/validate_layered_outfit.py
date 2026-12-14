@@ -134,27 +134,29 @@ def _validated_rest_shape_ease_by_piece(
     Returns:
         PatternPiece IDs mapped to positive radial rest-shape ease in millimetres.
     """
-    _require(
-        isinstance(value, list) and len(value) == 4,
-        "%s must record exactly four waistband rest-shape ease entries" % source,
-    )
+    if not isinstance(value, list) or len(value) != 4:
+        raise ValueError(
+            "%s must record exactly four waistband rest-shape ease entries" % source
+        )
     result: dict[str, float] = {}
     for entry in value:
-        _require(
-            isinstance(entry, str) and "|" in entry,
-            "%s entries must use piece-id|millimetres" % source,
-        )
+        if not isinstance(entry, str) or "|" not in entry:
+            raise ValueError("%s entries must use piece-id|millimetres" % source)
         piece_id, ease_text = entry.split("|", 1)
         piece_id = piece_id.strip()
-        _require(bool(piece_id) and piece_id in piece_ids, "%s references an unknown piece" % source)
-        _require(piece_id not in result, "%s contains a duplicate pattern piece" % source)
+        if not piece_id or piece_id not in piece_ids:
+            raise ValueError("%s references an unknown piece" % source)
+        if piece_id in result:
+            raise ValueError("%s contains a duplicate pattern piece" % source)
         try:
             ease_mm = float(ease_text)
         except ValueError as exc:
             raise ValueError("%s contains a non-numeric ease" % source) from exc
-        _require(math.isfinite(ease_mm) and ease_mm > 0.0, "%s ease must be positive and finite" % source)
+        if not math.isfinite(ease_mm) or ease_mm <= 0.0:
+            raise ValueError("%s ease must be positive and finite" % source)
         result[piece_id] = ease_mm
-    _require(len(result) == 4, "%s must cover four unique waistband panels" % source)
+    if len(result) != 4:
+        raise ValueError("%s must cover four unique waistband panels" % source)
     return result
 
 
