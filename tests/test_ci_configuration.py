@@ -933,6 +933,8 @@ def test_workflow_run_cap_deletes_oldest_completed_runs_and_keeps_newest_ten() -
         total_count_loader=lambda *_args: {"total_count": 12},
         completed_runs_loader=lambda _repo, _cutoff: runs,
         delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids=set(),
+        pinned_run_ids=set(),
     )
     deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
     assert deleted_ids == [1, 2]
@@ -972,9 +974,101 @@ def test_workflow_run_cap_does_not_delete_when_completed_inventory_is_within_ten
         total_count_loader=lambda *_args: {"total_count": 10},
         completed_runs_loader=lambda _repo, _cutoff: [],
         delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids=set(),
     )
     assert result["deleted"] == 0
     assert result["remaining_estimate"] == 10
+    assert deleted_paths == []
+
+
+def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> None:
+    """Retain source workflows referenced by matched and supplementary benchmark cases."""
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(
+        json.dumps(
+            {
+                "matched_cases": [
+                    {"provenance": {"workflow_run_id": 47140833728}},
+                    {"evidence": {"source": {"workflow_run_id": "49107434938"}}},
+                ],
+                "supplementary_cases": [
+                    {"provenance": {"workflow_run_id": 48622429824}},
+                    {"provenance": {"workflow_run_id": 46917880782}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert maintenance_cleanup.benchmark_pinned_workflow_run_ids(dataset_path) == {
+        47140833728,
+        49107434938,
+        48622429824,
+        46917880782,
+    }
+
+
+@pytest.mark.parametrize("bad_run_id", (True, 0, -1, "not-a-run-id"))
+def test_benchmark_dataset_rejects_invalid_pinned_run_ids(
+    tmp_path: Path,
+    bad_run_id: object,
+) -> None:
+    """Fail closed instead of silently dropping a malformed benchmark provenance pin."""
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(
+        json.dumps({"matched_cases": [{"provenance": {"workflow_run_id": bad_run_id}}]}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="workflow run IDs must be positive integers"):
+        maintenance_cleanup.benchmark_pinned_workflow_run_ids(dataset_path)
+
+
+def test_workflow_run_cap_preserves_pinned_benchmark_sources() -> None:
+    """Retain every benchmark source plus ten ordinary completed workflow runs."""
+    runs = [
+        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"}
+        for run_id in range(1, 14)
+    ]
+    deleted_paths: list[str] = []
+    result = maintenance_cleanup.cleanup_workflow_runs_to_cap(
+        "owner/repo",
+        keep=10,
+        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
+        total_count_loader=lambda *_args: {"total_count": 13},
+        completed_runs_loader=lambda _repo, _cutoff: runs,
+        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids={2, 4},
+    )
+    deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
+    assert deleted_ids == [1]
+    assert 2 not in deleted_ids and 4 not in deleted_ids
+    assert result == {
+        "total_before": 13,
+        "keep": 10,
+        "deleted": 1,
+        "remaining_estimate": 12,
+        "pending": 0,
+    }
+
+
+def test_workflow_run_cap_fails_closed_when_benchmark_source_is_missing() -> None:
+    """Do not delete history if a dataset pin cannot be verified in completed-run inventory."""
+    runs = [
+        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"}
+        for run_id in range(1, 13)
+    ]
+    deleted_paths: list[str] = []
+    with pytest.raises(RuntimeError, match="benchmark dataset references completed workflow runs"):
+        maintenance_cleanup.cleanup_workflow_runs_to_cap(
+            "owner/repo",
+            keep=10,
+            now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
+            total_count_loader=lambda *_args: {"total_count": 12},
+            completed_runs_loader=lambda _repo, _cutoff: runs,
+            delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+            pinned_run_ids={999},
+        )
     assert deleted_paths == []
 
 
