@@ -218,7 +218,7 @@ def _valid_artifact(root: Path) -> Path:
         for panel, y in (("front", -90.0), ("back", 90.0))
         for side, x in (("left", -170.0), ("right", 170.0))
     ]
-    rest_shape_ease_by_piece = ["%s|8.0" % piece_ids[index] for index in range(6, 10)]
+    rest_shape_ease_by_piece = ["%s|8.0" % piece_ids[index] for index in range(2, 10)]
     shared_outfit_scene_fields = {
         "body_clearance_by_group_mm": {"shirt": 14.0, "skirt": 6.0},
         "rest_shape_ease_by_piece_mm": rest_shape_ease_by_piece,
@@ -302,7 +302,7 @@ def _valid_artifact(root: Path) -> Path:
     }
     manifest = {
         "schema": "freecad-cloth.layered-outfit",
-        "schema_version": 7,
+        "schema_version": 8,
         "provenance": {
             "commit_sha": "a" * 40,
             "document": "layered-outfit.FCStd",
@@ -552,8 +552,10 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
     assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0" in source
     assert "SKIRT_HEM_EASE_MM = 24.0" in source
-    assert "WAISTBAND_REST_SHAPE_EASE_MM = 8.0" in source
+    assert "SKIRT_REST_SHAPE_EASE_MM = 8.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
+    assert "skirt_assembly_pieces =" in source
+    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 4.0" in source
     assert "rest-shape ease did not survive save/reload" in source
     assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0" in source
