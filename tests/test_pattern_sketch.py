@@ -8,6 +8,7 @@ from freecad_cloth.pattern.PatternSketch import (
     create_sketch_for_piece,
 )
 
+
 def test_pattern_sketch_module_is_headless_safe():
     piece = PatternPiece(
         "Front", [(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)], id="front"
@@ -20,6 +21,7 @@ def test_pattern_sketch_module_is_headless_safe():
         "front:edge:3",
     ]
 
+
 def test_pattern_sketch_requires_freecad_when_called():
     piece = PatternPiece("Front", [(0.0, 0.0), (100.0, 0.0), (100.0, 60.0)], id="front")
     if "FreeCAD" in sys.modules:
@@ -31,6 +33,7 @@ def test_pattern_sketch_requires_freecad_when_called():
     else:
         msg = "headless environment should not create a native Sketcher object"
         raise AssertionError(msg)
+
 
 def test_one_step_pattern_piece_command_is_registered_and_creates_native_sketch():
     class Document:
@@ -76,6 +79,7 @@ def test_one_step_pattern_piece_command_is_registered_and_creates_native_sketch(
     assert doc is document
     assert document.recompute_calls == 1
 
+
 def test_create_pattern_piece_with_sketch_does_not_duplicate_existing_native_sketch():
     class Document:
         def __init__(self):
@@ -111,9 +115,11 @@ def test_create_pattern_piece_with_sketch_does_not_duplicate_existing_native_ske
     assert calls == []
     assert document.recompute_calls == 1
 
+
 def test_native_sketch_adoption_command_is_public():
     assert "ClothPattern_CreateFromSketch" in PatternCommands.COMMANDS
     assert callable(PatternCommands.create_pattern_piece_from_selected_sketch)
+
 
 def test_edit_sketch_enters_native_editor_for_selected_piece():
     class SketchObject:
@@ -136,6 +142,7 @@ def test_edit_sketch_enters_native_editor_for_selected_piece():
     assert edits == ["PatternSketch_front"]
     assert "ClothPattern_EditSketch" in PatternCommands.COMMANDS
 
+
 def test_parameterized_outline_provides_native_sketch_seed_metadata():
     from freecad_cloth.pattern.SketchAuthority import _piece_model
 
@@ -156,7 +163,7 @@ def test_parameterized_outline_provides_native_sketch_seed_metadata():
     assert piece.outline == [(0.0, 0.0), (120.0, 0.0), (120.0, 70.0), (0.0, 70.0)]
     assert piece.id == "front"
 
+
 def test_only_actual_axis_aligned_rectangles_receive_inferred_rectangle_constraints() -> None:
     assert _is_axis_aligned_rectangle(((0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)))
     assert not _is_axis_aligned_rectangle(((0.0, 0.0), (100.0, 0.0), (80.0, 60.0), (0.0, 60.0)))
-
