@@ -225,10 +225,25 @@ def test_rest_shape_ease_is_part_of_simulation_rebuild_signature() -> None:
     assert _simulation_signature()(default_ease, []) != _simulation_signature()(changed_ease, [])
 
 
-def test_rest_shape_ease_contracts_reference_positions_without_moving_current_mesh() -> None:
-    """Radial ease changes only rest coordinates and leaves the collision-safe mesh intact."""
+def _rest_shape_ease_fixture(
+    entries: list[str] | None = None,
+) -> tuple[
+    SimpleNamespace,
+    dict[str, _PanelSimulationData],
+    tuple[tuple[float, float, float], ...],
+]:
+    """Build the same two-piece waist geometry for rest-shape contract tests.
+
+    Args:
+        entries: Optional malformed or valid per-piece ease settings.
+
+    Returns:
+        Feature, typed panel ranges, and unmodified world-space particle positions.
+    """
     feature = SimpleNamespace(
-        GarmentRestShapeEaseByPiece=["waist-front|8.0", "waist-back|8.0"]
+        GarmentRestShapeEaseByPiece=(
+            ["waist-front|8.0", "waist-back|8.0"] if entries is None else entries
+        )
     )
     panel_data = cast(
         "dict[str, _PanelSimulationData]",
@@ -257,6 +272,12 @@ def test_rest_shape_ease_contracts_reference_positions_without_moving_current_me
         (-100.0, 0.0, 900.0),
         (0.0, -100.0, 900.0),
     )
+    return feature, panel_data, positions
+
+
+def test_rest_shape_ease_contracts_reference_positions_without_moving_current_mesh() -> None:
+    """Radial ease changes only rest coordinates and leaves the collision-safe mesh intact."""
+    feature, panel_data, positions = _rest_shape_ease_fixture()
 
     rest_positions = _resolve_rest_shape_positions_by_piece(feature, panel_data, positions)
 
@@ -286,34 +307,7 @@ def test_rest_shape_ease_contracts_reference_positions_without_moving_current_me
 )
 def test_rest_shape_ease_rejects_invalid_piece_settings(entries: list[str], message: str) -> None:
     """Malformed or ambiguous rest-shape settings fail before native solver construction."""
-    feature = SimpleNamespace(GarmentRestShapeEaseByPiece=entries)
-    panel_data = cast(
-        "dict[str, _PanelSimulationData]",
-        {
-            "waist-front": {
-                "offset": 0,
-                "vertex_count": 2,
-                "boundary_edges": (),
-                "positions": (),
-                "triangles": (),
-                "piece": cast("_PatternPieceDocumentObject", object()),
-            },
-            "waist-back": {
-                "offset": 2,
-                "vertex_count": 2,
-                "boundary_edges": (),
-                "positions": (),
-                "triangles": (),
-                "piece": cast("_PatternPieceDocumentObject", object()),
-            },
-        },
-    )
-    positions = (
-        (100.0, 0.0, 900.0),
-        (0.0, 100.0, 900.0),
-        (-100.0, 0.0, 900.0),
-        (0.0, -100.0, 900.0),
-    )
+    feature, panel_data, positions = _rest_shape_ease_fixture(entries)
     with pytest.raises(ValueError, match=message):
         _resolve_rest_shape_positions_by_piece(feature, panel_data, positions)
 
