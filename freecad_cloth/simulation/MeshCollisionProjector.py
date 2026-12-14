@@ -372,9 +372,7 @@ class MeshCollisionProjector:
             outside_offsets = np.flatnonzero(~candidate_inside[start:stop])
             for offset in outside_offsets:
                 candidate = candidates[start + int(offset)]
-                candidate_surface_point, _candidate_normal = self._nearest_surface_point(
-                    candidate
-                )
+                candidate_surface_point, _candidate_normal = self._nearest_surface_point(candidate)
                 candidate_clearance = float(
                     np.linalg.norm(candidate - candidate_surface_point)
                 )
