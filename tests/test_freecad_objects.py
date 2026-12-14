@@ -4,6 +4,7 @@
 import math
 import os
 import tempfile
+import contextlib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,7 +15,6 @@ except ImportError:
     App = None
     Part = None
 
-import contextlib
 
 from support.assertions import require
 
@@ -28,19 +28,24 @@ from freecad_cloth.pattern.PatternObjects import (
 from freecad_cloth.pattern.PatternSketch import create_sketch_for_piece
 from freecad_cloth.sewing.SewingNetwork import SewingMember, add_sewing_network, build_mn_seams
 
+
 class Vector:
     def __init__(self, x, y, z=0.0):
         self.x, self.y, self.z = x, y, z
+
 
 class Wire:
     def __init__(self, points):
         self.points = points
 
+
 def make_polygon(points):
     return Wire(points)
 
+
 def make_face(wire):
     return SimpleNamespace(points=wire.points)
+
 
 def test_pattern_piece_proxy_recomputes_deterministically():
     fake_freecad = SimpleNamespace(Vector=Vector)
@@ -57,6 +62,7 @@ def test_pattern_piece_proxy_recomputes_deterministically():
     assert second == [(-5.0, -5.0), (125.0, -5.0), (125.0, 65.0), (-5.0, 65.0), (-5.0, -5.0)]
     assert obj.SewingBoundary == "bottom,right,top,left"
 
+
 def test_pattern_piece_proxy_rejects_invalid_dimensions():
     obj = SimpleNamespace(Width=0.0, Height=60.0, SeamAllowance=0.0)
     try:
@@ -69,6 +75,7 @@ def test_pattern_piece_proxy_rejects_invalid_dimensions():
         return
     msg = "non-positive dimensions should fail"
     raise AssertionError(msg)
+
 
 def _set_native_boundary(sketch, arc):
     sketch.clear()
@@ -88,6 +95,7 @@ def _set_native_boundary(sketch, arc):
         "native-a:edge:3",
     ]
     sketch.GeometryAuthority = "Sketcher"
+
 
 def test_drape_target_is_the_only_persistent_collision_authority() -> None:
     """Ensure fitting and simulation share DrapeTarget without a proxy object."""
@@ -174,6 +182,7 @@ def test_drape_target_is_the_only_persistent_collision_authority() -> None:
     finally:
         if document.Name in App.listDocuments():
             App.closeDocument(document.Name)
+
 
 def test_native_seam_reference_save_reload_curve_edit_and_missing():
     if App is None or Part is None:
@@ -271,6 +280,7 @@ def test_native_seam_reference_save_reload_curve_edit_and_missing():
     finally:
         if document is not None and document.Name in App.listDocuments():
             App.closeDocument(document.Name)
+
 
 def test_native_mn_network_save_reload_curve_edit_invalidates_and_repairs():
     if App is None or Part is None:
@@ -406,4 +416,3 @@ def test_native_mn_network_save_reload_curve_edit_invalidates_and_repairs():
             pass
         if document is not None and document.Name in App.listDocuments():
             App.closeDocument(document.Name)
-
