@@ -12,9 +12,12 @@ from typing import TYPE_CHECKING, Protocol, cast
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+if __package__:
+    from tools.ci.repository_paths import add_repository_root
+else:
+    from repository_paths import add_repository_root
+
+ROOT = add_repository_root(__file__)
 
 CASES = {
     "avatar-pose": Path("artifacts/avatar-pose-mode.png"),
