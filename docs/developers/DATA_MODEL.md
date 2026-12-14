@@ -69,7 +69,7 @@ Persistent data should round-trip through the FreeCAD document. GUI-only preview
 
 ### Can another solver be substituted later?
 
-The solver sits behind <code>ClothBackend</code>. A future backend must consume the same semantic inputs and preserve reference behavior.
+The solver sits behind <code>ClothSimulationBackend</code>. A future backend must consume the same semantic inputs and preserve reference behavior.
 
 ## Avatar architecture
 
