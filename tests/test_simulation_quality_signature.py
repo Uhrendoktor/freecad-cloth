@@ -26,7 +26,6 @@ def _scene() -> SimpleNamespace:
         SolverSubsteps=1,
         PinMode="Automatic",
         **inter_cloth_quality_defaults(),
-        GarmentRestShapeEaseByPiece=[],
         FabricDensity=150.0,
         FabricThickness=0.5,
         FabricStretch=0.02,
