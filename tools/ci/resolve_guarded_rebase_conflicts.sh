@@ -357,7 +357,6 @@ path.write_text(source, encoding="utf-8")
 PY
     elif [[ "$rebase_commit" == "d94c75f1fe15f978a3c5be15d3068ac46e59e96a" ]]; then
       if ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d()' ||
-        ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'sys.stdout.write("simulation GUI tests passed\n")' ||
         git show HEAD:tests/test_simulation_gui.py | grep -Fq 'from pathlib import Path' ||
         git show HEAD:tests/test_simulation_gui.py | grep -Fq 'sys.path.insert(0, str(Path(__file__).resolve().parents[1]))' ||
         ! git show "$rebase_commit:tests/test_simulation_gui.py" | grep -Fq 'from pathlib import Path' ||
@@ -374,32 +373,33 @@ path = Path("tests/test_simulation_gui.py")
 source = path.read_text(encoding="utf-8")
 path_import = "from pathlib import Path\n"
 bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
-if source.count("import sys\n") != 1:
-    raise SystemExit("Expected one sys import before restoring standalone bootstrap.")
 if path_import in source or bootstrap in source:
-    raise SystemExit("Expected already-cleaned test bootstrap state before restoration.")
+    raise SystemExit("Expected the current mainline source to be free of path bootstrap state.")
 if "from types import SimpleNamespace" not in source or "from unittest.mock import patch" not in source:
     raise SystemExit("Mainline simulation GUI fixture imports are missing.")
 if "def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d() -> None:" not in source:
     raise SystemExit("Mainline viewport-selection regressions are missing.")
-if 'sys.stdout.write("simulation GUI tests passed\\n")' not in source:
-    raise SystemExit("Standalone test runner entry point is missing.")
-source = source.replace(
-    "import sys\nfrom types import SimpleNamespace",
-    "import sys\nfrom pathlib import Path\nfrom types import SimpleNamespace",
-    1,
-)
-anchor = "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
-replacement = (
-    "from unittest.mock import patch\n\n"
-    "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n\n"
-    "from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
-)
-if source.count(anchor) != 1:
-    raise SystemExit("Expected exactly one package-import insertion anchor.")
-source = source.replace(anchor, replacement, 1)
-if source.count(path_import) != 1 or source.count(bootstrap) != 1:
-    raise SystemExit("Standalone path bootstrap restoration did not produce exact single occurrences.")
+if 'sys.stdout.write("simulation GUI tests passed\\n")' in source:
+    if source.count("import sys\\n") != 1:
+        raise SystemExit("The legacy standalone runner must have exactly one sys import.")
+    source = source.replace(
+        "import sys\\nfrom types import SimpleNamespace",
+        "import sys\\nfrom pathlib import Path\\nfrom types import SimpleNamespace",
+        1,
+    )
+    anchor = "from unittest.mock import patch\\n\\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
+    replacement = (
+        "from unittest.mock import patch\\n\\n"
+        "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\\n\\n"
+        "from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
+    )
+    if source.count(anchor) != 1:
+        raise SystemExit("Expected exactly one package-import insertion anchor.")
+    source = source.replace(anchor, replacement, 1)
+    if source.count(path_import) != 1 or source.count(bootstrap) != 1:
+        raise SystemExit("Standalone path bootstrap restoration did not produce exact single occurrences.")
+elif "import sys\\n" in source:
+    raise SystemExit("Clean pytest-only mainline must not retain an unused sys import.")
 path.write_text(source, encoding="utf-8")
 PY
     else
