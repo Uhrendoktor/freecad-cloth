@@ -1202,9 +1202,9 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
                         (body_normal[0], body_normal[2], body_normal[1]),
                         dtype=np.float64,
                     )
-                    tangent_velocity = velocity - float(
-                        np.dot(velocity, body_normal_pbd)
-                    ) * body_normal_pbd
+                    tangent_velocity = (
+                        velocity - float(np.dot(velocity, body_normal_pbd)) * body_normal_pbd
+                    )
                     tangent_speed = float(np.linalg.norm(tangent_velocity))
                     friction_speed = self._friction_coefficient * normal_correction_speed
                     if tangent_speed > 1e-10 and friction_speed > 0.0:
