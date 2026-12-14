@@ -1028,13 +1028,22 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             _PBD_ITERATIONS_DEFAULT,
         )
 
-    def _project_collision_positions(self, *, stage: str = "unspecified") -> None:
+    def _project_collision_positions(
+        self,
+        *,
+        stage: str = "unspecified",
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
         """Resolve residual position-level mesh contacts after the native PBD pass.
 
         When layered-outfit diagnostics are enabled, record the largest body and
         stitch-reconciliation moves with their global particle IDs and garment
         ownership. This makes coupled body/cloth regressions traceable to exact
         mesh vertices without changing the projection itself.
+
+        Args:
+            stage: Diagnostic stage identifying this body projection pass.
+            timestep_s: Physical duration represented by the native step, in seconds.
         """
         projector = self._collision_projector
         if projector is None:
@@ -1115,6 +1124,9 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             positions_mm,
             corrected_mm,
             outward_normals,
+            body_projection_displacement_mm=body_corrected_mm - positions_mm,
+            body_projection_normals=body_normals,
+            timestep_s=timestep_s,
         )
 
     def _apply_position_corrections(
@@ -1125,8 +1137,11 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         correction_directions: FloatArray,
         *,
         skip_zero_directions: bool = False,
+        body_projection_displacement_mm: FloatArray | None = None,
+        body_projection_normals: FloatArray | None = None,
+        timestep_s: float | None = None,
     ) -> None:
-        """Apply projected positions and remove velocity into contact normals.
+        """Apply projected positions, normal response, and projection friction.
 
         Args:
             particles: Native PBD particle collection receiving corrected values.
@@ -1134,6 +1149,9 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             corrected_mm: Projected particle positions in FreeCAD millimetres.
             correction_directions: Per-particle outward or separation directions.
             skip_zero_directions: Preserve velocity when a contact direction is zero.
+            body_projection_displacement_mm: Body-only projected displacement in millimetres.
+            body_projection_normals: Outward normals associated with body projection.
+            timestep_s: Duration represented by the projection pass, in seconds.
         """
         moved_indices = np.flatnonzero(np.linalg.norm(corrected_mm - positions_mm, axis=1) > 1e-7)
         pinned = set(self._pin_indices)
@@ -1154,9 +1172,45 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
                 continue
             normal_pbd = np.asarray((normal[0], normal[2], normal[1]), dtype=np.float64)
             velocity = np.asarray(particles.getVelocity(index), dtype=np.float64)
+            velocity_changed = False
             inward_speed = float(np.dot(velocity, normal_pbd))
             if inward_speed < 0.0:
-                particles.setVelocity(index, velocity - inward_speed * normal_pbd)
+                velocity -= inward_speed * normal_pbd
+                velocity_changed = True
+
+            if (
+                body_projection_displacement_mm is not None
+                and body_projection_normals is not None
+                and timestep_s is not None
+                and timestep_s > 0.0
+                and self._friction_coefficient > 0.0
+            ):
+                body_normal = np.asarray(body_projection_normals[index], dtype=np.float64)
+                body_normal_length = float(np.linalg.norm(body_normal))
+                if body_normal_length > 1e-10:
+                    body_normal /= body_normal_length
+                    correction_mm = np.asarray(
+                        body_projection_displacement_mm[index],
+                        dtype=np.float64,
+                    )
+                    normal_correction_mm = max(0.0, float(np.dot(correction_mm, body_normal)))
+                    normal_correction_speed = normal_correction_mm / (_MM * timestep_s)
+                    body_normal_pbd = np.asarray(
+                        (body_normal[0], body_normal[2], body_normal[1]),
+                        dtype=np.float64,
+                    )
+                    tangent_velocity = velocity - float(
+                        np.dot(velocity, body_normal_pbd)
+                    ) * body_normal_pbd
+                    tangent_speed = float(np.linalg.norm(tangent_velocity))
+                    friction_speed = self._friction_coefficient * normal_correction_speed
+                    if tangent_speed > 1e-10 and friction_speed > 0.0:
+                        friction_reduction = min(tangent_speed, friction_speed)
+                        velocity -= tangent_velocity * (friction_reduction / tangent_speed)
+                        velocity_changed = True
+
+            if velocity_changed:
+                particles.setVelocity(index, velocity)
 
     def _emit_stitch_gap_diagnostic(self, stage: str) -> None:
         """Report exact native stitch-pair gaps without changing simulation state."""
@@ -1393,7 +1447,11 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         )
         return metrics
 
-    def _resolve_inter_cloth_body_contacts(self) -> None:
+    def _resolve_inter_cloth_body_contacts(
+        self,
+        *,
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
         """Reconcile bounded cloth/body contact corrections until both remain clear.
 
         The final mannequin projection can move one garment into another. Apply a
@@ -1436,7 +1494,10 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
                     )[:, (0, 2, 1)]
                     * _MM
                 )
-            self._project_collision_positions(stage=f"reconcile-{pass_index + 1}")
+            self._project_collision_positions(
+                stage=f"reconcile-{pass_index + 1}",
+                timestep_s=timestep_s,
+            )
             self._emit_stitch_gap_diagnostic(f"reconcile-{pass_index + 1}-after-body")
             if before_body_positions is not None and particles is not None:
                 after_body_positions = (
@@ -1582,10 +1643,14 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             timestep.step(self._model)
             if collision_substeps > 1:
                 self._project_collision_positions(
-                    stage=f"pre-inter-cloth-substep-{substep_index + 1}"
+                    stage=f"pre-inter-cloth-substep-{substep_index + 1}",
+                    timestep_s=solver_dt,
                 )
         if collision_substeps == 1:
-            self._project_collision_positions(stage="pre-inter-cloth")
+            self._project_collision_positions(
+                stage="pre-inter-cloth",
+                timestep_s=solver_dt,
+            )
         if diagnostics:
             _emit_diagnostic(
                 f"cloth-pbd-native-step-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
@@ -1612,14 +1677,17 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             stage_started = time.perf_counter()
             if diagnostics:
                 _emit_diagnostic("cloth-pbd-final-body-projection-start")
-            self._project_collision_positions(stage="post-inter-cloth")
+            self._project_collision_positions(
+                stage="post-inter-cloth",
+                timestep_s=solver_dt,
+            )
             if diagnostics:
                 _emit_diagnostic(
                     f"cloth-pbd-final-body-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
                 )
                 self._emit_stitch_gap_diagnostic("after-final-body")
             stage_started = time.perf_counter()
-            self._resolve_inter_cloth_body_contacts()
+            self._resolve_inter_cloth_body_contacts(timestep_s=solver_dt)
             if diagnostics:
                 _emit_diagnostic(
                     f"cloth-pbd-residual-measure-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
