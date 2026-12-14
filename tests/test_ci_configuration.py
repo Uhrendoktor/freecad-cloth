@@ -1044,7 +1044,7 @@ def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> Non
 @pytest.mark.parametrize("bad_run_id", (True, 0, -1, "not-a-run-id"))
 def test_benchmark_dataset_rejects_invalid_pinned_run_ids(
     tmp_path: Path,
-    bad_run_id: JsonValue,
+    bad_run_id: bool | int | str,
 ) -> None:
     """Fail closed instead of silently dropping a malformed benchmark provenance pin."""
     dataset_path = tmp_path / "dataset.json"
