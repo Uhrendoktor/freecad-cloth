@@ -72,7 +72,7 @@ MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
 SHIRT_TORSO_REFERENCE_BELOW_SHOULDER_MM = 30.0
 SHIRT_SHOULDER_HEADROOM_MM = 100.0
 SHIRT_NECKLINE_SCOOP_RATIO = 0.10
-SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0
+SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 4.0
 SHIRT_SHOULDER_EDGE_RATIO = 0.88
 LAYERED_OUTFIT_FABRIC_FRICTION = 0.85
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12
@@ -85,7 +85,7 @@ SKIRT_HEM_EASE_MM = 24.0
 WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0
 WAISTBAND_HEIGHT_MM = 100.0
-WAISTBAND_REST_SHAPE_EASE_MM = 8.0
+SKIRT_REST_SHAPE_EASE_MM = 8.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
 MINIMUM_WAISTBAND_SECTION_SAMPLES = 20
 SHIRT_NECKLINE_RATIO = 0.60
@@ -1816,15 +1816,19 @@ def run_acceptance() -> None:
             "shirt|%.1f" % SHIRT_BODY_CLEARANCE_MM,
             "skirt|%.1f" % SKIRT_BODY_CLEARANCE_MM,
         ]
-        # Keep the authored waistband at its measured, collision-safe world placement.
-        # Contract only its native strain-constraint rest shape so the band starts under
-        # hoop tension instead of relying on a world-space pose inside the mannequin.
+        # Keep all skirt/waistband current vertices at the measured, collision-safe
+        # world placement while prestraining the complete eight-panel skirt assembly.
+        # The same bounded 8 mm rest ease now reaches the flared skirt body as well
+        # as the waistband, rather than concentrating prestrain in the narrow band.
+        skirt_assembly_pieces = [
+            skirt[side] for side in ("front", "right", "back", "left")
+        ] + [waistband[side] for side in ("front", "right", "back", "left")]
         scene.GarmentRestShapeEaseByPiece = [
-            "%s|%.1f" % (waistband[side].PieceId, WAISTBAND_REST_SHAPE_EASE_MM)
-            for side in ("front", "right", "back", "left")
+            "%s|%.1f" % (piece.PieceId, SKIRT_REST_SHAPE_EASE_MM)
+            for piece in skirt_assembly_pieces
         ]
         _log(
-            "waistband-rest-shape-ease-mm="
+            "skirt-assembly-rest-shape-ease-mm="
             + json.dumps(scene.GarmentRestShapeEaseByPiece, sort_keys=True)
         )
         scene.QualityPreset = "Fast"
