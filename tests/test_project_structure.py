@@ -58,6 +58,29 @@ def test_anny_avatar_runtime_is_a_required_project_dependency() -> None:
     )
 
 
+
+def test_pillow_is_development_only_and_present_in_ci() -> None:
+    """Keep screenshot tooling out of runtime installs but available to CI."""
+    root = Path(__file__).resolve().parents[1]
+    metadata = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    project = metadata["project"]
+    pillow = "pillow>=11,<14"
+    require(
+        condition=(pillow not in project["dependencies"]),
+        message="Pillow must not be a required workbench runtime dependency.",
+    )
+    require(
+        condition=(pillow in project["optional-dependencies"]["dev"]),
+        message="Pillow must remain available in the development extra.",
+    )
+    dockerfile = (root / "docker" / "freecad-ci" / "Dockerfile").read_text(encoding="utf-8")
+    require(
+        condition=(f'"{pillow}"' in dockerfile),
+        message="The pinned CI image must retain Pillow for screenshot/evidence validation.",
+    )
+
+
+
 def test_workbench_package_boundaries_exist() -> None:
     """Verify first-party packages and workbench modules are present."""
     root = Path(__file__).resolve().parents[1]
