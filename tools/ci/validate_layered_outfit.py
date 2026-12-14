@@ -120,7 +120,7 @@ def _validated_body_clearance_by_group(
 
 
 def _validated_rest_shape_ease_by_piece(
-    value: object,
+    value: JsonValue,
     piece_ids: set[str],
     source: str,
 ) -> dict[str, float]:
