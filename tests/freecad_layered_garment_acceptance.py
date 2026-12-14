@@ -1295,8 +1295,8 @@ def run_acceptance() -> None:
         shirt_back_y = shirt_torso_back_y + shirt_clearance
         shirt_midplane_y = 0.5 * (shirt_front_y + shirt_back_y)
 
-        waistband_surface_front_y = center_y - radius_y
-        waistband_surface_back_y = center_y + radius_y
+        waistband_surface_front_y = center_y - waistband_top_radius_y_mm
+        waistband_surface_back_y = center_y + waistband_top_radius_y_mm
         shirt_hem_front_y, shirt_hem_back_y = outer_shell_front_back_targets(
             waistband_surface_front_y,
             waistband_surface_back_y,
