@@ -1,14 +1,8 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Regression tests for sewing-network GUI validation and transaction behavior."""
 
-import sys
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Protocol
-
-if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 
 class _TaskPanelLabel:
     """Capture the label API used by sewing task panels without a GUI."""
@@ -52,7 +46,6 @@ class _TaskPanelLabel:
     def update(self) -> None:
         """Accept a repaint request without opening a graphical interface."""
 
-
 class _ReferenceSeam:
     """Model the identity and validation status of one network seam."""
 
@@ -66,12 +59,10 @@ class _ReferenceSeam:
         self.SeamId = seam_id
         self.Status = status
 
-
 class _NetworkFixture(Protocol):
     """Seam collection consumed by a headless network document fixture."""
 
     Seams: Sequence[_ReferenceSeam]
-
 
 class _ReferenceNetwork:
     """Provide the seam collection consumed by sewing-network validators."""
@@ -84,14 +75,12 @@ class _ReferenceNetwork:
         """
         self.Seams = seams
 
-
 def test_sewing_network_gui_contract_is_headless_importable() -> None:
     """Verify the sewing-network GUI imports without a graphical session."""
     from freecad_cloth.sewing import SewingNetworkGui
 
     assert hasattr(SewingNetworkGui, "SewingNetworkTaskPanel")
     assert hasattr(SewingNetworkGui, "show_sewing_network_task")
-
 
 def test_network_task_panel_uses_transactional_editor_contract() -> None:
     """Verify the task panel exposes its transactional edit lifecycle."""
@@ -102,7 +91,6 @@ def test_network_task_panel_uses_transactional_editor_contract() -> None:
     assert hasattr(SewingNetworkTaskPanel, "_commit_transaction")
     assert hasattr(SewingNetworkTaskPanel, "_abort_transaction")
     assert hasattr(SewingNetworkTaskPanel, "_restore_original")
-
 
 def test_network_task_panel_restores_all_persisted_member_settings() -> None:
     """Verify restoration returns saved seam ranges and correspondence settings."""
@@ -132,7 +120,6 @@ def test_network_task_panel_restores_all_persisted_member_settings() -> None:
     assert (seam.StartA, seam.EndA, seam.StartB, seam.EndB) == (0.0, 1.0, 0.0, 1.0)
     assert seam.Alignment == "endpoints"
     assert seam.ReversedB is False
-
 
 def test_network_task_panel_commit_is_one_document_transaction() -> None:
     """Verify acceptance commits editor changes in one document transaction."""
@@ -172,7 +159,6 @@ def test_network_task_panel_commit_is_one_document_transaction() -> None:
     panel._begin_transaction()
     panel._commit_transaction()
     assert App.ActiveDocument.calls == [("open", "Edit Sewing Network"), ("commit",)]
-
 
 def test_network_task_panel_cancel_aborts_transaction_and_refreshes_warning() -> None:
     """Verify cancel aborts edits and refreshes warning state."""
@@ -217,7 +203,6 @@ def test_network_task_panel_cancel_aborts_transaction_and_refreshes_warning() ->
     assert App.ActiveDocument.calls == [("abort",), ("recompute",)]
     assert panel._transaction_active is False
     assert panel.warning.text == ""
-
 
 def test_network_task_panel_invalid_recompute_restores_and_aborts() -> None:
     """Verify invalid recomputation restores values and aborts the transaction.
@@ -363,7 +348,6 @@ def test_network_task_panel_invalid_recompute_restores_and_aborts() -> None:
     assert App.ActiveDocument.calls == ["recompute", "recompute", "abort"]
     assert panel._transaction_active is False
 
-
 def test_network_task_panel_update_refreshes_invalid_reference_warning() -> None:
     """Verify refresh reports invalid seam references in the task panel."""
     from freecad_cloth.sewing.SewingNetworkGui import SewingNetworkTaskPanel
@@ -390,7 +374,6 @@ def test_network_task_panel_update_refreshes_invalid_reference_warning() -> None
     panel.update()
     assert "s2 (Missing reference)" in panel.warning.text
 
-
 def test_sewing_network_no_filter_results_use_warning_status() -> None:
     """Make an empty filtered list explicit and disable the detail editor."""
     from freecad_cloth.sewing.SewingNetworkGui import SewingNetworkTaskPanel
@@ -413,7 +396,6 @@ def test_sewing_network_no_filter_results_use_warning_status() -> None:
     assert panel.selected_seam_label.properties["clothState"] == "warning"
     assert enabled == [False]
 
-
 def test_sewing_network_commands_expose_free_sewing_and_editor() -> None:
     """Verify public commands expose free sewing and network editing."""
     from freecad_cloth.sewing import SewingNetworkCommands
@@ -421,7 +403,6 @@ def test_sewing_network_commands_expose_free_sewing_and_editor() -> None:
     assert "ClothSewing_FreeSewing" in SewingNetworkCommands.COMMANDS
     assert "ClothSewing_EditNetwork" in SewingNetworkCommands.COMMANDS
     assert "ClothSewing_CreateNetwork" in SewingNetworkCommands.COMMANDS
-
 
 def test_valid_network_has_no_reference_errors() -> None:
     """Verify a fully referenced sewing network passes validation."""
@@ -433,7 +414,6 @@ def test_valid_network_has_no_reference_errors() -> None:
     network = _ReferenceNetwork([_ReferenceSeam("s1"), _ReferenceSeam("s2")])
     assert network_reference_errors(network) == ()
     assert validate_network_for_edit(network) is True
-
 
 def test_invalid_reference_is_reported_with_seam_identity() -> None:
     """Verify validation identifies seams with invalid references.
@@ -460,7 +440,6 @@ def test_invalid_reference_is_reported_with_seam_identity() -> None:
     else:
         msg = "invalid reference was silently accepted"
         raise AssertionError(msg)
-
 
 def test_missing_reference_is_reported_without_silent_edit() -> None:
     """Verify a missing seam reference fails validation without silent editing.
@@ -490,7 +469,6 @@ def test_missing_reference_is_reported_without_silent_edit() -> None:
         msg = "missing reference was silently accepted"
         raise AssertionError(msg)
 
-
 def test_curved_correspondence_reports_reversal_and_mismatch() -> None:
     """Verify curved correspondence reports reversed direction and length mismatch."""
     from freecad_cloth.sewing.SewingGui import correspondence_report
@@ -513,7 +491,6 @@ def test_curved_correspondence_reports_reversal_and_mismatch() -> None:
     assert mismatch.status == "length_mismatch"
     assert not mismatch.valid
 
-
 def test_curved_correspondence_rejects_invalid_range() -> None:
     """Verify correspondence validation rejects inverted parameter ranges."""
     from freecad_cloth.sewing.SewingGui import correspondence_report
@@ -530,7 +507,6 @@ def test_curved_correspondence_rejects_invalid_range() -> None:
     report = correspondence_report(Seam(), 100.0, 100.0, 0.05)
     assert report.status == "invalid_range"
     assert not report.valid
-
 
 def test_sewing_task_panel_accept_cannot_broaden_mismatch_with_legacy_tolerance() -> None:
     """Verify legacy tolerance cannot override relative-length mismatch.
@@ -610,7 +586,6 @@ def test_sewing_task_panel_accept_cannot_broaden_mismatch_with_legacy_tolerance(
         msg = "accept() broadened mismatch validation using legacy Tolerance"
         raise AssertionError(msg)
 
-
 def test_sewing_task_panel_reject_preserves_persisted_relative_tolerance() -> None:
     """Verify rejecting an edit preserves the stored relative tolerance."""
     from types import SimpleNamespace
@@ -666,7 +641,6 @@ def test_sewing_task_panel_reject_preserves_persisted_relative_tolerance() -> No
     assert obj.Tolerance == 0.5
     assert obj.Stitches == 8
     assert obj.RelativeTolerance == 0.05
-
 
 def test_sewing_task_panel_accept_persists_relative_tolerance() -> None:
     """Verify accepting an edit persists the relative tolerance and seam settings."""
@@ -800,7 +774,6 @@ def test_sewing_task_panel_accept_persists_relative_tolerance() -> None:
     assert obj.Stitches == 12
     assert app_doc.calls == ["recompute", "commit"]
 
-
 def test_network_editor_can_focus_the_selected_seam_and_both_pieces_in_3d() -> None:
     """Frame the active master/detail seam using the existing native focus command."""
     from types import SimpleNamespace
@@ -832,13 +805,6 @@ def test_network_editor_can_focus_the_selected_seam_and_both_pieces_in_3d() -> N
     assert "seam-2" in panel.status.text
     assert panel.status.properties["clothState"] == "info"
 
-
-if __name__ == "__main__":
-    test_sewing_task_panel_accept_cannot_broaden_mismatch_with_legacy_tolerance()
-    test_sewing_task_panel_reject_preserves_persisted_relative_tolerance()
-    print("sewing GUI relative-tolerance regression passed")
-
-
 def test_network_editor_search_covers_both_sides_and_status() -> None:
     """Keep seam identity, both edge references, and validation searchable."""
     from freecad_cloth.sewing.SewingNetworkGui import SewingNetworkTaskPanel
@@ -867,7 +833,6 @@ def test_network_editor_search_covers_both_sides_and_status() -> None:
     assert "valid" in searchable
     assert "FrontPanel" in caption
     assert "SleeveLeft" in caption
-
 
 def test_network_editor_stores_selected_detail_values_before_acceptance() -> None:
     """Preserve focused seam edits when the user changes selection or accepts."""
