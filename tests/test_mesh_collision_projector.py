@@ -14,6 +14,9 @@ from freecad_cloth.simulation.MeshCollisionProjector import (
     MeshCollisionProjector,
     project_stitched_pairs,
 )
+from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
+    _collision_projector_candidate_count,
+)
 from tests.support.closed_mesh_fixtures import CUBE_TRIANGLES
 
 
@@ -50,6 +53,13 @@ def _concave_l_prism_surface() -> CollisionSurface:
             )
         )
     return CollisionSurface(vertices, tuple(triangles), thickness=0.0).validate()
+
+
+def test_production_garment_clearance_uses_full_collision_candidate_set() -> None:
+    """Production per-garment standoffs use four faces even at one solver substep."""
+    assert _collision_projector_candidate_count(1, has_per_particle_body_clearance=True) == 4
+    assert _collision_projector_candidate_count(2, has_per_particle_body_clearance=False) == 4
+    assert _collision_projector_candidate_count(1, has_per_particle_body_clearance=False) == 2
 
 
 def test_exact_nearest_surface_search_uses_bounded_triangle_candidates() -> None:

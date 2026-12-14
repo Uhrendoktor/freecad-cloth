@@ -50,6 +50,19 @@ def _emit_diagnostic(message: str) -> None:
     emit_diagnostic(message)
 
 
+def _collision_projector_candidate_count(
+    substeps: int,
+    has_per_particle_body_clearance: bool,
+) -> int:
+    """Choose positional-contact search breadth for preview versus production drapes.
+
+    A garment-specific mannequin clearance map identifies a production drape. These
+    scenes use the full four-triangle local search even when their physical timestep is
+    already fine enough to run one solver substep.
+    """
+    return 4 if has_per_particle_body_clearance or int(substeps) > 1 else 2
+
+
 def _validated_friction_coefficient(value: float) -> float:
     """Validate a normalized cloth-to-target friction coefficient.
 
@@ -847,7 +860,10 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             try:
                 from freecad_cloth.simulation.MeshCollisionProjector import MeshCollisionProjector
 
-                projector_candidate_count = 2 if self._substeps <= 1 else 4
+                projector_candidate_count = _collision_projector_candidate_count(
+                    self._substeps,
+                    self._body_clearance_by_particle_mm is not None,
+                )
                 self._collision_projector = MeshCollisionProjector(
                     collision_surface,
                     clearance_mm=effective_tolerance_mm,
