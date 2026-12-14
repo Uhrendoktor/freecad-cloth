@@ -364,7 +364,7 @@ PY
         echo "::error::Refusing bootstrap-restoration conflict outside the exact standalone-runner commit and expected cleaned mainline state."
         exit 1
       fi
-      echo "::warning::Preserving mainline viewport regressions and restoring the exact standalone-script root bootstrap."
+      echo "::warning::Preserving the current pytest/standalone execution mode while validating the legacy bootstrap commit."
       git checkout --ours -- tests/test_simulation_gui.py
       python3 - <<'PY'
 from pathlib import Path
@@ -379,18 +379,18 @@ if "from types import SimpleNamespace" not in source or "from unittest.mock impo
     raise SystemExit("Mainline simulation GUI fixture imports are missing.")
 if "def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d() -> None:" not in source:
     raise SystemExit("Mainline viewport-selection regressions are missing.")
-if 'sys.stdout.write("simulation GUI tests passed\\n")' in source:
-    if source.count("import sys\\n") != 1:
+if 'sys.stdout.write("simulation GUI tests passed\n")' in source:
+    if source.count("import sys\n") != 1:
         raise SystemExit("The legacy standalone runner must have exactly one sys import.")
     source = source.replace(
-        "import sys\\nfrom types import SimpleNamespace",
-        "import sys\\nfrom pathlib import Path\\nfrom types import SimpleNamespace",
+        "import sys\nfrom types import SimpleNamespace",
+        "import sys\nfrom pathlib import Path\nfrom types import SimpleNamespace",
         1,
     )
-    anchor = "from unittest.mock import patch\\n\\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
+    anchor = "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
     replacement = (
-        "from unittest.mock import patch\\n\\n"
-        "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\\n\\n"
+        "from unittest.mock import patch\n\n"
+        "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n\n"
         "from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
     )
     if source.count(anchor) != 1:
@@ -398,7 +398,7 @@ if 'sys.stdout.write("simulation GUI tests passed\\n")' in source:
     source = source.replace(anchor, replacement, 1)
     if source.count(path_import) != 1 or source.count(bootstrap) != 1:
         raise SystemExit("Standalone path bootstrap restoration did not produce exact single occurrences.")
-elif "import sys\\n" in source:
+elif "import sys\n" in source:
     raise SystemExit("Clean pytest-only mainline must not retain an unused sys import.")
 path.write_text(source, encoding="utf-8")
 PY
