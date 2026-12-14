@@ -135,9 +135,7 @@ def _validated_rest_shape_ease_by_piece(
         PatternPiece IDs mapped to positive radial rest-shape ease in millimetres.
     """
     if not isinstance(value, list) or len(value) != 4:
-        raise ValueError(
-            "%s must record exactly four waistband rest-shape ease entries" % source
-        )
+        raise ValueError("%s must record exactly four waistband rest-shape ease entries" % source)
     result: dict[str, float] = {}
     for entry in value:
         if not isinstance(entry, str) or "|" not in entry:
