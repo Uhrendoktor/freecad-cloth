@@ -80,7 +80,7 @@ def _png_capture_validator() -> Callable[..., dict[str, int]]:
     """
     module = cast(
         "_VisualCaptureValidationModule",
-        import_module("freecad_cloth.common.VisualCaptureValidation"),
+        import_module("tests.support.visual_capture_validation"),
     )
     return module.validate_png_capture
 
