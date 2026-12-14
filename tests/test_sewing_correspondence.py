@@ -1,7 +1,6 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 import pytest
 
-
 from freecad_cloth.sewing.SewingCorrespondence import (
     STATUS_INVALID_RANGE,
     STATUS_LENGTH_MISMATCH,
