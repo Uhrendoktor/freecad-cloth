@@ -14,10 +14,15 @@ The repository-wide completed-run cap preserves every workflow run referenced by
 `matched_cases` and `supplementary_cases` in this versioned dataset. The
 maintenance cleanup reads all nested `workflow_run_id` values before selecting
 deletions; those runs are retained in addition to the ordinary ten-run history
-cap. If a pinned run is absent from the completed-run inventory or the dataset
-cannot be read, cleanup fails closed and deletes nothing. This keeps the frozen
-artifact hashes and provenance links below usable as the repository continues
-to prune unrelated workflow history.
+cap. It also retains the exact PBD image tag prefixes found in
+`container_image` fields. The canonical workflow derives these as the first 32
+hexadecimal characters of a SHA-256 digest over the FreeCAD CI Dockerfile and
+its pinned pyPBD patch. These image tags are digest prefixes, not Git commit
+SHAs; the pinned workflow-head commits are protected separately. If a pinned
+run is absent from the completed-run inventory, a digest tag is malformed, or
+the dataset cannot be read, cleanup fails closed before deletion. This keeps
+frozen artifact archives and their execution image available as unrelated
+history is pruned.
 
 The retention contract is covered by deterministic tests in
 `tests/test_ci_configuration.py`.
