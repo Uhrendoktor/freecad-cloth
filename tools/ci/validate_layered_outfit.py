@@ -134,7 +134,7 @@ def _validated_rest_shape_ease_by_piece(
     Returns:
         PatternPiece IDs mapped to positive radial rest-shape ease in millimetres.
     """
-    if not isinstance(value, list) or len(value) != 4:
+    if not isinstance(value, list) or len(value) != 8:
         raise ValueError("%s must record exactly eight skirt-assembly rest-shape ease entries" % source)
     result: dict[str, float] = {}
     for entry in value:
@@ -153,7 +153,7 @@ def _validated_rest_shape_ease_by_piece(
         if not math.isfinite(ease_mm) or ease_mm <= 0.0:
             raise ValueError("%s ease must be positive and finite" % source)
         result[piece_id] = ease_mm
-    if len(result) != 4:
+    if len(result) != 8:
         raise ValueError("%s must cover eight unique skirt-assembly panels" % source)
     return result
 
