@@ -2,6 +2,7 @@
 
 from freecad_cloth.pattern.PatternMarks import add_mark
 
+
 class Obj:
     def __init__(self, name):
         self.Name = name
@@ -10,6 +11,7 @@ class Obj:
     def addProperty(self, _type, name, _group):
         setattr(self, name, None)
         return self
+
 
 class Doc:
     def __init__(self):
@@ -20,6 +22,7 @@ class Doc:
         self.Objects.append(obj)
         return obj
 
+
 def test_add_mark_persists_semantic_reference():
     doc = Doc()
     mark = add_mark(doc, "Notch", "pattern-piece-1", "bottom", 0.25)
@@ -29,6 +32,7 @@ def test_add_mark_persists_semantic_reference():
     assert mark.Position == 0.25
     assert mark.Depth == 3.0
 
+
 def test_add_mark_rejects_invalid_position():
     try:
         add_mark(Doc(), "Notch", "piece", "bottom", 1.1)
@@ -37,4 +41,3 @@ def test_add_mark_rejects_invalid_position():
     else:
         msg = "invalid mark position should fail"
         raise AssertionError(msg)
-
