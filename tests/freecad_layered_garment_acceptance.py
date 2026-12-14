@@ -85,6 +85,7 @@ SKIRT_HEM_EASE_MM = 24.0
 WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0
 WAISTBAND_HEIGHT_MM = 100.0
+WAISTBAND_REST_SHAPE_EASE_MM = 8.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
 MINIMUM_WAISTBAND_SECTION_SAMPLES = 20
 SHIRT_NECKLINE_RATIO = 0.60
@@ -1815,6 +1816,17 @@ def run_acceptance() -> None:
             "shirt|%.1f" % SHIRT_BODY_CLEARANCE_MM,
             "skirt|%.1f" % SKIRT_BODY_CLEARANCE_MM,
         ]
+        # Keep the authored waistband at its measured, collision-safe world placement.
+        # Contract only its native strain-constraint rest shape so the band starts under
+        # hoop tension instead of relying on a world-space pose inside the mannequin.
+        scene.GarmentRestShapeEaseByPiece = [
+            "%s|%.1f" % (waistband[side].PieceId, WAISTBAND_REST_SHAPE_EASE_MM)
+            for side in ("front", "right", "back", "left")
+        ]
+        _log(
+            "waistband-rest-shape-ease-mm="
+            + json.dumps(scene.GarmentRestShapeEaseByPiece, sort_keys=True)
+        )
         scene.QualityPreset = "Fast"
         # The ten-panel solver keeps 20 mm interior triangles. The fitted ~165 mm
         # waistband side joins use 13 mm semantic-boundary samples to retain >=12
@@ -2367,6 +2379,9 @@ def run_acceptance() -> None:
         saved_piece_ids = tuple(str(piece.PieceId) for piece in scene.ClothPieces)
         saved_groups = tuple(str(value) for value in scene.GarmentGroups)
         saved_body_clearances = tuple(str(value) for value in scene.GarmentBodyClearanceByGroup)
+        saved_rest_shape_ease_by_piece = tuple(
+            str(value) for value in scene.GarmentRestShapeEaseByPiece
+        )
         saved_fabric_friction = float(scene.FabricFriction)
         saved_boundary_particle_distance = float(scene.BoundaryParticleDistance)
         saved_body_clearance_by_group = {
@@ -2448,6 +2463,11 @@ def run_acceptance() -> None:
             != saved_body_clearances
         ):
             raise RuntimeError("per-garment mannequin standoffs did not survive save/reload")
+        if (
+            tuple(str(value) for value in scene.GarmentRestShapeEaseByPiece)
+            != saved_rest_shape_ease_by_piece
+        ):
+            raise RuntimeError("garment rest-shape ease did not survive save/reload")
         if abs(float(scene.InterClothClearance) - INTER_GARMENT_CLEARANCE_MM) > 1e-9:
             raise RuntimeError("inter-cloth clearance did not survive save/reload")
 
@@ -2563,6 +2583,7 @@ def run_acceptance() -> None:
                 "garment_groups": list(saved_groups),
                 "inter_cloth_clearance_mm": float(scene.InterClothClearance),
                 "body_clearance_by_group_mm": saved_body_clearance_by_group,
+                "rest_shape_ease_by_piece_mm": list(saved_rest_shape_ease_by_piece),
                 "garment_group_colors": {
                     "shirt": [0.10, 0.34, 0.78],
                     "skirt": [0.88, 0.34, 0.08],
@@ -2595,6 +2616,7 @@ def run_acceptance() -> None:
                 "avatar": saved_avatar_record,
                 "garment_groups": saved_garment_group_records,
                 "body_clearance_by_group_mm": saved_body_clearance_by_group,
+                "rest_shape_ease_by_piece_mm": list(saved_rest_shape_ease_by_piece),
                 "mannequin_contact_friction_coefficient": float(scene.FabricFriction),
                 "shirt_armhole_endpoints": underarm_records,
                 "garment_group_colors": {
@@ -2637,6 +2659,7 @@ def run_acceptance() -> None:
                 "piece_links_preserved": True,
                 "garment_groups_preserved": True,
                 "body_clearance_by_group_preserved": True,
+                "rest_shape_ease_by_piece_preserved": True,
                 "mannequin_contact_friction_preserved": True,
                 "boundary_particle_distance_preserved": True,
                 "contact_rebuilt_after_reload": True,
