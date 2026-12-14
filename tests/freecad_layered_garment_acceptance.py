@@ -81,7 +81,7 @@ INTER_GARMENT_CLEARANCE_MM = 8.0
 SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
 SKIRT_BODY_CLEARANCE_MM = 6.0
-SKIRT_HEM_EASE_MM = 24.0
+SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0
 WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0
 WAISTBAND_HEIGHT_MM = 100.0
@@ -1117,27 +1117,23 @@ def run_acceptance() -> None:
         # Waist dimensions must come from the hip slice itself. Using half
         # the shoulder width here turns the waistband into a broad rectangular
         # cage and places its side supports far outside the actual waist.
-        # Negative ease belongs in the pattern rest shape, not in this world-space
-        # placement: subtracting it here starts the entire physical ring inside the
-        # mannequin and makes collision projection eject a deeply intersecting garment.
-        # Place the ring outside the measured body sections instead. The extra margin
-        # accounts for the mannequin's changing front/back centre across the band.
-        # Keep the skirt's 6 mm body clearance unchanged: the layered job uses a 12 mm
-        # collision voxel, so its effective native contact tolerance is also 6 mm.
+        # Keep the authored skirt outside the measured hip section. The positive
+        # standoffs are world-space placement margins; prestrain is applied separately
+        # through native rest positions so it cannot make the initial shell intersect
+        # the mannequin.
         radius_x = max(
             150.0,
-            max(abs(float(vertex[0]) - center_x) for vertex in hip_slice) - SKIRT_HEM_EASE_MM,
+            max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)
+            + SKIRT_HEM_BODY_STANDOFF_X_MM,
         )
         hip_min_y = min(float(vertex[1]) for vertex in hip_slice)
         hip_max_y = max(float(vertex[1]) for vertex in hip_slice)
         waist_half_depth = 0.5 * (hip_max_y - hip_min_y)
-        radius_y = max(
-            100.0,
-            waist_half_depth - SKIRT_HEM_EASE_MM,
-        )
-        # Run the band from the hip to the narrower waist above it. The body
-        # widens below this lower edge, giving the unpinned garment a real hip stop.
-        skirt_top_z = hip_z
+        radius_y = max(100.0, waist_half_depth + SKIRT_BODY_CLEARANCE_MM)
+        # Place the lower band edge 40 mm below the hip reference, matching the
+        # previously validated contact geometry. The band still spans the measured
+        # hip section and reaches 60 mm above it at the upper edge.
+        skirt_top_z = hip_z - 40.0
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
