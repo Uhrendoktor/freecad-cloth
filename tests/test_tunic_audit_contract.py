@@ -580,7 +580,7 @@ def test_pbd_collision_sdf_resolution_and_tolerance_are_explicit() -> None:
         "    def reset(", maxsplit=1
     )[0]
     assert step_body.index("timestep.step(self._model)") < step_body.index(
-        'self._project_collision_positions('
+        "self._project_collision_positions("
     ), "Contract failed: native timestep must precede body projection inside step()."
     assert "timestep_s=solver_dt" in step_body, (
         "Contract failed: body projection must use the native timestep duration."
