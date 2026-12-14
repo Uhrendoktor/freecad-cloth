@@ -1209,10 +1209,7 @@ def cleanup_workflow_runs_to_cap(
     if not isinstance(total_count, int) or total_count < 0:
         raise RuntimeError("GitHub returned an invalid total_count for workflow runs")
     pinned = benchmark_pinned_workflow_run_ids() if pinned_run_ids is None else set(pinned_run_ids)
-    if any(
-        isinstance(run_id, bool) or not isinstance(run_id, int) or run_id <= 0
-        for run_id in pinned
-    ):
+    if any(isinstance(run_id, bool) or not isinstance(run_id, int) or run_id <= 0 for run_id in pinned):
         raise RuntimeError("pinned workflow run IDs must be positive integers")
     needed = max(0, total_count - len(pinned) - keep)
     if needed == 0:
