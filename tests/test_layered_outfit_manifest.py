@@ -218,8 +218,10 @@ def _valid_artifact(root: Path) -> Path:
         for panel, y in (("front", -90.0), ("back", 90.0))
         for side, x in (("left", -170.0), ("right", 170.0))
     ]
+    rest_shape_ease_by_piece = ["%s|8.0" % piece_ids[index] for index in range(6, 10)]
     shared_outfit_scene_fields = {
         "body_clearance_by_group_mm": {"shirt": 14.0, "skirt": 6.0},
+        "rest_shape_ease_by_piece_mm": rest_shape_ease_by_piece,
         "mannequin_contact_friction_coefficient": 0.85,
         "shirt_armhole_endpoints": underarm_endpoints,
         "garment_group_colors": {
@@ -300,7 +302,7 @@ def _valid_artifact(root: Path) -> Path:
     }
     manifest = {
         "schema": "freecad-cloth.layered-outfit",
-        "schema_version": 6,
+        "schema_version": 7,
         "provenance": {
             "commit_sha": "a" * 40,
             "document": "layered-outfit.FCStd",
@@ -332,6 +334,7 @@ def _valid_artifact(root: Path) -> Path:
             "piece_links_preserved": True,
             "garment_groups_preserved": True,
             "body_clearance_by_group_preserved": True,
+            "rest_shape_ease_by_piece_preserved": True,
             "mannequin_contact_friction_preserved": True,
             "boundary_particle_distance_preserved": True,
             "contact_rebuilt_after_reload": True,
