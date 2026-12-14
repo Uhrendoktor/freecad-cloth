@@ -552,6 +552,9 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
     assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0" in source
     assert "SKIRT_HEM_EASE_MM = 24.0" in source
+    assert "WAISTBAND_REST_SHAPE_EASE_MM = 8.0" in source
+    assert "scene.GarmentRestShapeEaseByPiece = [" in source
+    assert "rest-shape ease did not survive save/reload" in source
     assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0" in source
     assert "skirt_top_z = hip_z" in source
@@ -968,6 +971,40 @@ def test_validator_rejects_boundary_spacing_not_persisted(tmp_path: Path) -> Non
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(ValueError, match="boundary particle spacing was not preserved"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_rest_shape_ease_not_preserved_after_reload(tmp_path: Path) -> None:
+    """The saved FreeCAD document must retain the four waistband rest-shape controls."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["persistence"]["rest_shape_ease_by_piece_preserved"] = False
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="rest-shape ease was not verified after save/reload"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_rest_shape_ease_mismatched_in_scene_map(tmp_path: Path) -> None:
+    """The machine-readable scene map must agree with the saved garment fit controls."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["scene_map"]["rest_shape_ease_by_piece_mm"][0] = "piece-06|10.0"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="scene map rest-shape ease disagrees"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_non_positive_rest_shape_ease(tmp_path: Path) -> None:
+    """A rest-shape preload must not collapse to zero or negative radial ease."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["outfit"]["rest_shape_ease_by_piece_mm"][0] = "piece-06|0.0"
+    manifest["scene_map"]["rest_shape_ease_by_piece_mm"][0] = "piece-06|0.0"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="ease must be positive and finite"):
         validate_manifest(manifest_path)
 
 
