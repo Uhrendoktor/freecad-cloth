@@ -72,16 +72,23 @@ class _StepHarness:
         self.inter_cloth_projection_calls = 0
         self.residual_reconciliation_calls = 0
 
-    def _project_collision_positions(self, *, stage: str = "unspecified") -> None:
+    def _project_collision_positions(
+        self,
+        *,
+        stage: str = "unspecified",
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
         """Record one mannequin collision projection stage."""
+        assert timestep_s > 0.0
         self.collision_projection_stages.append(stage)
 
     def _project_inter_cloth_positions(self) -> None:
         """Record the inter-cloth stage without changing the fake particle state."""
         self.inter_cloth_projection_calls += 1
 
-    def _resolve_inter_cloth_body_contacts(self) -> None:
+    def _resolve_inter_cloth_body_contacts(self, *, timestep_s: float = 1.0 / 60.0) -> None:
         """Record the bounded final cloth/body reconciliation stage."""
+        assert timestep_s > 0.0
         self.residual_reconciliation_calls += 1
 
 
