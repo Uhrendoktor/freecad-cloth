@@ -1403,7 +1403,9 @@ def native_body_contact_snapshot(
                     "available": False,
                     "reason": "native contact constraintInfo is not a finite 3-by-5 matrix",
                 }
-            velocity = np.asarray(particles.getVelocity(particle_index), dtype=np.float64).reshape(-1)
+            velocity = np.asarray(particles.getVelocity(particle_index), dtype=np.float64).reshape(
+                -1
+            )
             if velocity.shape != (3,) or not bool(np.isfinite(velocity).all()):
                 return {
                     "available": False,
