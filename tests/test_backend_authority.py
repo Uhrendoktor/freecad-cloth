@@ -17,6 +17,7 @@ from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
     PositionBasedDynamicsBackend,
     _NativePBDAPI,
     _NativePBDModel,
+    _NativePBDParticles,
     _NativePBDSimulation,
     _pbd_collision_sdf_cache_key,
     _validated_rest_positions,
