@@ -1125,8 +1125,24 @@ def cleanup_workflow_runs_to_cap(
     """Keep recent completed runs plus benchmark provenance; active runs are never deleted.
 
     Benchmark source runs are retained in addition to the rolling cap. Otherwise a
-    routine history cleanup would invalidate the immutable artifact hashes and run
-    URLs in the versioned scene-reasoning dataset.
+    routine history cleanup would invalidate immutable artifact hashes and run URLs.
+
+    Args:
+        repo: Full repository name whose completed workflow runs are retained.
+        keep: Number of ordinary, non-pinned completed runs to preserve.
+        now: Optional timestamp used to create a deterministic completed-run inventory.
+        total_count_loader: Optional adapter for the completed-run count endpoint.
+        completed_runs_loader: Optional adapter for chronological completed-run inventory.
+        delete_resource: Optional adapter that deletes one completed workflow run.
+        pinned_run_ids: Optional source workflow IDs from immutable benchmark provenance.
+
+    Returns:
+        Counts describing the completed-run inventory before and after bounded deletion.
+
+    Raises:
+        ValueError: If the ordinary retention count is negative.
+        RuntimeError: If benchmark source runs are missing or the deletion inventory is
+            incomplete or unverifiable.
     """
     if keep < 0:
         raise ValueError("workflow-run retention cap must be non-negative")
@@ -1145,7 +1161,10 @@ def cleanup_workflow_runs_to_cap(
         pinned = benchmark_pinned_workflow_run_ids()
     else:
         pinned = set(pinned_run_ids)
-    if any(isinstance(run_id, bool) or not isinstance(run_id, int) or run_id <= 0 for run_id in pinned):
+    if any(
+        isinstance(run_id, bool) or not isinstance(run_id, int) or run_id <= 0
+        for run_id in pinned
+    ):
         raise RuntimeError("pinned workflow run IDs must be positive integers")
     needed = max(0, total_count - len(pinned) - keep)
     if needed == 0:
@@ -1235,11 +1254,13 @@ def _cleanup_stale_completed_runs(
     Args:
         repo: Full owner/repository name queried through GitHub.
         run_cutoff: Unix timestamp before which a completed run is stale.
+        pinned_run_ids: Benchmark source run IDs excluded from the stale-run deletion set.
 
     Returns:
         All completed runs, deleted-run count, and stale runs still pending.
 
     Raises:
+        RuntimeError: If a pinned benchmark source run is missing from the completed inventory.
         TypeError: If a selected completed run is missing its integer ID.
     """
     runs = list(
@@ -1291,6 +1312,7 @@ def _protected_package_shas(
         protected_shas: Commit SHAs already protected by open pull requests.
         completed_runs: Completed workflow run records used for retention.
         run_cutoff: Unix timestamp for the active completed-run retention window.
+        pinned_run_ids: Benchmark source IDs whose image tags must remain available.
 
     Returns:
         Protected commit SHAs, including main and active or retained run heads.
