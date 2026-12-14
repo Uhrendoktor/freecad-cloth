@@ -1771,10 +1771,11 @@ def run_acceptance() -> None:
             "skirt|%.1f" % SKIRT_BODY_CLEARANCE_MM,
         ]
         scene.QualityPreset = "Fast"
-        # The body-fitted side joins are about 165 mm. Fourteen-millimetre
-        # spacing yields at least thirteen real boundary vertices on each short join
-        # while reducing interior mesh density; the 12-pair gate remains unchanged.
-        scene.ParticleDistance = 14.0
+        # The ten-panel solver keeps 20 mm interior triangles. The fitted ~165 mm
+        # waistband side joins use 13 mm semantic-boundary samples to retain >=12
+        # exact stitch pairs without globally multiplying mannequin projection work.
+        scene.ParticleDistance = 20.0
+        scene.BoundaryParticleDistance = 13.0
         # The 260-439 mm skirt/waistband joins need dense correspondence. The
         # sampler selects existing boundary particles, so 32 requests the full
         # available edge resolution rather than the previous eight-pair cap.
@@ -2292,6 +2293,7 @@ def run_acceptance() -> None:
         saved_groups = tuple(str(value) for value in scene.GarmentGroups)
         saved_body_clearances = tuple(str(value) for value in scene.GarmentBodyClearanceByGroup)
         saved_fabric_friction = float(scene.FabricFriction)
+        saved_boundary_particle_distance = float(scene.BoundaryParticleDistance)
         saved_body_clearance_by_group = {
             group_id.strip(): float(clearance_text.strip())
             for group_id, separator, clearance_text in (
@@ -2376,6 +2378,10 @@ def run_acceptance() -> None:
 
         if abs(float(scene.FabricFriction) - saved_fabric_friction) > 1e-9:
             raise RuntimeError("mannequin contact friction did not survive save/reload")
+        if (
+            abs(float(scene.BoundaryParticleDistance) - saved_boundary_particle_distance) > 1e-9
+        ):
+            raise RuntimeError("boundary particle spacing did not survive save/reload")
 
         restored_step_count = int(scene.Steps)
         _log(
@@ -2459,7 +2465,7 @@ def run_acceptance() -> None:
         _log("manifest-build-start")
         manifest = {
             "schema": "freecad-cloth.layered-outfit",
-            "schema_version": 5,
+            "schema_version": 6,
             "provenance": {
                 "commit_sha": os.environ.get("CLOTH_HEAD_SHA", ""),
                 "document": save_path.name,
@@ -2498,6 +2504,7 @@ def run_acceptance() -> None:
                     shirt_waistband_back_initial_y_gap_mm,
                 ),
                 "particle_distance_mm": float(scene.ParticleDistance),
+                "boundary_particle_distance_mm": float(scene.BoundaryParticleDistance),
                 "mannequin_contact_friction_coefficient": float(scene.FabricFriction),
                 "pin_constraints": {"mode": str(scene.PinMode), "count": 0},
                 "shirt_armhole_endpoints": underarm_records,
@@ -2530,6 +2537,8 @@ def run_acceptance() -> None:
                     shirt_waistband_front_initial_y_gap_mm,
                     shirt_waistband_back_initial_y_gap_mm,
                 ),
+                "particle_distance_mm": float(scene.ParticleDistance),
+                "boundary_particle_distance_mm": float(scene.BoundaryParticleDistance),
                 "pieces": piece_scene_map,
                 "seams": checkpoints[-1]["seams"],
                 "camera_views": [
@@ -2556,6 +2565,7 @@ def run_acceptance() -> None:
                 "garment_groups_preserved": True,
                 "body_clearance_by_group_preserved": True,
                 "mannequin_contact_friction_preserved": True,
+                "boundary_particle_distance_preserved": True,
                 "contact_rebuilt_after_reload": True,
                 "pin_free_configuration_preserved": True,
                 "saved_step_count": saved_step_count,

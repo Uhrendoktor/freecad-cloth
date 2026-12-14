@@ -12,6 +12,7 @@ from freecad_cloth.simulation.SimulationQualityRuntime import (
     QUALITY_NAMES,
     QualitySimulationProxy,
     apply_quality_preset,
+    ensure_quality_properties,
     quality_discretization,
 )
 from tests.support.simulation_quality import inter_cloth_quality_defaults
@@ -81,6 +82,7 @@ def test_quality_preset_updates_solver_controls() -> None:
     scene = SimpleNamespace(
         QualityPreset="Balanced",
         ParticleDistance=4.0,
+        BoundaryParticleDistance=0.0,
         PinMode="Automatic",
         SolverIterations=8,
         SolverSubsteps=1,
@@ -118,6 +120,58 @@ def test_quality_preset_updates_solver_controls() -> None:
     assert scene.SolverSubsteps == _FINAL_SOLVER_SUBSTEPS, (
         "The Final preset must set the canonical solver substep count."
     )
+
+
+def test_boundary_particle_distance_is_persistent_and_clamped_to_global_spacing() -> None:
+    """Create the local boundary control and preserve it within the global limit."""
+
+    class Feature:
+        def addProperty(self, _type_name: str, _name: str, _group: str) -> Feature:
+            return self
+
+    scene = Feature()
+    ensure_quality_properties(scene)
+    assert scene.BoundaryParticleDistance == 0.0
+
+    scene.ParticleDistance = 20.0
+    scene.BoundaryParticleDistance = 13.0
+    ensure_quality_properties(scene)
+    assert scene.BoundaryParticleDistance == 13.0
+
+    scene.ParticleDistance = 10.0
+    ensure_quality_properties(scene)
+    assert scene.BoundaryParticleDistance == 10.0
+
+
+def test_quality_signature_tracks_boundary_particle_distance() -> None:
+    """A local boundary-spacing edit must rebuild the derived solver mesh."""
+    scene = SimpleNamespace(
+        ClothPieces=(),
+        Document=SimpleNamespace(Objects=[]),
+        DrapeTarget=None,
+        QualityPreset="Fast",
+        ParticleDistance=20.0,
+        BoundaryParticleDistance=0.0,
+        SolverIterations=12,
+        SolverSubsteps=1,
+        StitchSamples=8,
+        PinMode="None",
+        PinSelection=[],
+        GarmentGroups=[],
+        GarmentBodyClearanceByGroup=[],
+        InterClothClearance=8.0,
+        FabricDensity=150.0,
+        FabricThickness=0.5,
+        FabricStretch=0.02,
+        FabricShear=0.02,
+        FabricBend=0.01,
+        FabricFriction=0.5,
+        AvatarSkinOffset=0.0,
+    )
+    initial = QualitySimulationProxy._signature(scene)
+    scene.BoundaryParticleDistance = 13.0
+    changed = QualitySimulationProxy._signature(scene)
+    assert initial != changed
 
 
 def test_material_defaults_are_document_metadata() -> None:
@@ -208,6 +262,7 @@ def test_advance_preview_frame_advances_backend_once_without_document_recompute(
         QualityPreset="Fast",
         PinMode="Automatic",
         ParticleDistance=40.0,
+        BoundaryParticleDistance=0.0,
         SolverIterations=1,
         SolverSubsteps=1,
         **inter_cloth_quality_defaults(),

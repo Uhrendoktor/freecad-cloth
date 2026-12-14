@@ -32,6 +32,7 @@ class _QualityScene(Protocol):
     Proxy: "QualitySimulationProxy"
     QualityPreset: str
     ParticleDistance: float
+    BoundaryParticleDistance: float
     SolverIterations: int
     SolverSubsteps: int
     PinMode: str
@@ -84,6 +85,8 @@ def ensure_quality_properties(scene: _QualityScene) -> _QualityScene:
     specs = (
         ("QualityPreset", "App::PropertyEnumeration", "Quality", list(QUALITY_NAMES), "Balanced"),
         ("ParticleDistance", "App::PropertyFloat", "Quality", None, 4.0),
+        # Zero follows the global spacing; a positive value refines only semantic edges.
+        ("BoundaryParticleDistance", "App::PropertyFloat", "Quality", None, 0.0),
         ("SolverIterations", "App::PropertyInteger", "Quality", None, 8),
         ("SolverSubsteps", "App::PropertyInteger", "Quality", None, 1),
         ("PinMode", "App::PropertyEnumeration", "Quality", list(PIN_MODE_NAMES), "Automatic"),
@@ -124,6 +127,12 @@ def _validate_properties(scene: _QualityScene) -> None:
         scene: Simulation feature whose saved values are normalized in place.
     """
     scene.ParticleDistance = max(0.25, float(scene.ParticleDistance))
+    boundary_distance = float(scene.BoundaryParticleDistance)
+    scene.BoundaryParticleDistance = (
+        min(scene.ParticleDistance, max(0.25, boundary_distance))
+        if isfinite(boundary_distance) and boundary_distance > 0.0
+        else 0.0
+    )
     scene.SolverIterations = max(1, int(scene.SolverIterations))
     scene.SolverSubsteps = max(1, int(scene.SolverSubsteps))
     scene.FabricDensity = max(1e-9, float(scene.FabricDensity))
@@ -330,6 +339,7 @@ class QualitySimulationProxy:
             _simulation_source_signature(obj, pieces),
             preset(obj.QualityPreset),
             float(obj.ParticleDistance),
+            float(obj.BoundaryParticleDistance),
             int(obj.SolverIterations),
             int(obj.SolverSubsteps),
             tuple(str(value) for value in getattr(obj, "GarmentGroups", ())),
@@ -457,6 +467,11 @@ class QualitySimulationProxy:
                 start_height,
                 float(obj.ParticleDistance),
                 piece_ir=piece_ir,
+                boundary_particle_distance=(
+                    float(obj.BoundaryParticleDistance)
+                    if float(obj.BoundaryParticleDistance) > 0.0
+                    else None
+                ),
             ),
         )
 

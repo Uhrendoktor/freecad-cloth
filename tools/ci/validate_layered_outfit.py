@@ -540,7 +540,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(isinstance(manifest, dict), "layered outfit manifest root must be an object")
     _require(
         manifest.get("schema") == "freecad-cloth.layered-outfit"
-        and manifest.get("schema_version") == 5,
+        and manifest.get("schema_version") == 6,
         "unsupported layered outfit manifest schema",
     )
 
@@ -612,6 +612,13 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     )
     clearance = _number(outfit, "inter_cloth_clearance_mm")
     _require(clearance > 0.0, "inter-cloth clearance must be positive")
+    particle_distance = _number(outfit, "particle_distance_mm")
+    boundary_particle_distance = _number(outfit, "boundary_particle_distance_mm")
+    _require(particle_distance > 0.0, "global particle spacing must be positive")
+    _require(
+        0.0 < boundary_particle_distance <= particle_distance,
+        "boundary particle spacing must be positive and no coarser than global particle spacing",
+    )
     body_clearance_by_group = _validated_body_clearance_by_group(
         outfit.get("body_clearance_by_group_mm"),
         clearance,
@@ -634,6 +641,18 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     )
     scene_map_evidence = manifest.get("scene_map")
     _require(isinstance(scene_map_evidence, dict), "scene map is missing")
+    scene_particle_distance = _number(scene_map_evidence, "particle_distance_mm")
+    scene_boundary_particle_distance = _number(
+        scene_map_evidence, "boundary_particle_distance_mm"
+    )
+    _require(
+        abs(scene_particle_distance - particle_distance) <= 1e-9,
+        "scene map global particle spacing disagrees with outfit configuration",
+    )
+    _require(
+        abs(scene_boundary_particle_distance - boundary_particle_distance) <= 1e-9,
+        "scene map boundary particle spacing disagrees with outfit configuration",
+    )
     scene_map_friction = _number(
         scene_map_evidence,
         "mannequin_contact_friction_coefficient",
@@ -1060,6 +1079,10 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(
         persistence.get("mannequin_contact_friction_preserved") is True,
         "mannequin contact friction was not verified after save/reload",
+    )
+    _require(
+        persistence.get("boundary_particle_distance_preserved") is True,
+        "boundary particle spacing was not preserved after save/reload",
     )
     _require(
         persistence.get("contact_rebuilt_after_reload") is True,

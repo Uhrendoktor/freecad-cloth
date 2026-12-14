@@ -277,6 +277,8 @@ def _valid_artifact(root: Path) -> Path:
             {"id": "shirt", "piece_ids": piece_ids[:2], "independent_of": ["skirt"]},
             {"id": "skirt", "piece_ids": piece_ids[2:], "independent_of": ["shirt"]},
         ],
+        "particle_distance_mm": 24.0,
+        "boundary_particle_distance_mm": 18.0,
         **shared_outfit_scene_fields,
         "pieces": pieces_scene,
         "seams": seams,
@@ -298,7 +300,7 @@ def _valid_artifact(root: Path) -> Path:
     }
     manifest = {
         "schema": "freecad-cloth.layered-outfit",
-        "schema_version": 5,
+        "schema_version": 6,
         "provenance": {
             "commit_sha": "a" * 40,
             "document": "layered-outfit.FCStd",
@@ -319,6 +321,7 @@ def _valid_artifact(root: Path) -> Path:
             "inter_cloth_clearance_mm": 8.0,
             **shared_outfit_scene_fields,
             "particle_distance_mm": 24.0,
+            "boundary_particle_distance_mm": 18.0,
             "pin_constraints": {"mode": "None", "count": 0},
         },
         "scene_map": scene_map,
@@ -330,6 +333,7 @@ def _valid_artifact(root: Path) -> Path:
             "garment_groups_preserved": True,
             "body_clearance_by_group_preserved": True,
             "mannequin_contact_friction_preserved": True,
+            "boundary_particle_distance_preserved": True,
             "contact_rebuilt_after_reload": True,
             "pin_free_configuration_preserved": True,
             "saved_step_count": 60,
@@ -937,13 +941,38 @@ def test_validator_requires_clearance_deficit_semantics(tmp_path: Path) -> None:
         validate_manifest(manifest_path)
 
 
+def test_validator_rejects_boundary_spacing_above_global_spacing(tmp_path: Path) -> None:
+    """Boundary refinement must remain at least as fine as the interior mesh."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["outfit"]["boundary_particle_distance_mm"] = 30.0
+    manifest["scene_map"]["boundary_particle_distance_mm"] = 30.0
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="boundary particle spacing"):
+        validate_manifest(manifest_path)
+
+
+def test_validator_rejects_boundary_spacing_not_persisted(tmp_path: Path) -> None:
+    """The local seam-resolution setting must survive native document reload."""
+    manifest_path = _valid_artifact(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["persistence"]["boundary_particle_distance_preserved"] = False
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="boundary particle spacing was not preserved"):
+        validate_manifest(manifest_path)
+
+
 def test_layered_outfit_uses_fitted_waistband_ease_at_native_contact_clearance() -> None:
     """The free waistband uses fit tension at native contact without fixed-particle pins."""
     source = (
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
     assert "WAISTBAND_NEGATIVE_EASE_MM = 24.0" in source
-    assert "scene.ParticleDistance = 14.0" in source
+    assert "scene.ParticleDistance = 20.0" in source
+    assert "scene.BoundaryParticleDistance = 13.0" in source
+    assert "boundary particle spacing did not survive save/reload" in source
     assert "MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12" in source
     assert "SKIRT_BODY_CLEARANCE_MM = 6.0" in source
     assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source

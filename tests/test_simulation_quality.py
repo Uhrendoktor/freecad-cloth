@@ -213,6 +213,52 @@ def test_pattern_mesh_density_changes_with_particle_distance() -> None:
     assert len(fine[0]) > len(coarse[0]), "Finer particle spacing must produce more mesh vertices."
 
 
+def test_boundary_spacing_refines_seams_without_refining_interior_area() -> None:
+    """Refine semantic edges while retaining the coarser interior triangulation."""
+    piece = PatternPiece("Test", [(0, 0), (120, 0), (120, 60), (0, 60)], id="boundary-density")
+    piece_obj = _quality_piece_object(piece)
+    piece_ir = _quality_piece_ir(piece)
+    coarse = quality_piece_mesh(piece_obj, 100.0, 20.0, piece_ir=piece_ir)
+    local = quality_piece_mesh(
+        piece_obj,
+        100.0,
+        20.0,
+        piece_ir=piece_ir,
+        boundary_particle_distance=13.0,
+    )
+    globally_fine = quality_piece_mesh(piece_obj, 100.0, 13.0, piece_ir=piece_ir)
+
+    assert [len(edge) for edge in local[2]] == [
+        len(edge) for edge in globally_fine[2]
+    ], "Local boundary resolution must match the requested fine seam sampling."
+    assert len(local[0]) > len(coarse[0]), (
+        "Local boundary resolution must add real semantic edge vertices."
+    )
+    assert len(local[0]) < len(globally_fine[0]), (
+        "Local boundary resolution must not refine the interior to the fine edge spacing."
+    )
+    for edge in local[2]:
+        maximum_edge_span = max(
+            dist(local[0][first], local[0][second]) for first, second in pairwise(edge)
+        )
+        assert maximum_edge_span <= 13.000001, (
+            "Every semantic edge span must satisfy the boundary-specific spacing."
+        )
+
+
+def test_boundary_spacing_cannot_be_coarser_than_interior_spacing() -> None:
+    """Reject a boundary override that would exceed the global maximum mesh spacing."""
+    piece = PatternPiece("Test", [(0, 0), (100, 0), (100, 60), (0, 60)], id="boundary-spacing")
+    with pytest.raises(ValueError, match="cannot exceed particle_distance"):
+        quality_piece_mesh(
+            _quality_piece_object(piece),
+            100.0,
+            20.0,
+            piece_ir=_quality_piece_ir(piece),
+            boundary_particle_distance=24.0,
+        )
+
+
 def test_quality_seam_edges_have_interior_particles() -> None:
     """Populate refined seam boundaries with interior edge particles."""
     piece = PatternPiece("Test", [(0, 0), (120, 0), (120, 60), (0, 60)], id="test")
