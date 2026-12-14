@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from PIL import Image
+from pydantic import Field, StrictBool, StrictInt, model_validator
 
 from freecad_cloth.common.ValidationModels import InputModel
 
