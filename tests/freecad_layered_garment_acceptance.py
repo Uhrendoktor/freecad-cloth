@@ -31,7 +31,6 @@ if str(TESTS_DIR) not in sys.path:
 
 from support.freecad_bootstrap import prepare_repository_root
 from support.freecad_pin_free import assert_unpinned
-from support.pbd_contact_helpers import native_body_contact_snapshot
 from support.layered_outfit_support import (
     boundary_bounds_mm,
     outer_shell_front_back_targets,
@@ -39,6 +38,7 @@ from support.layered_outfit_support import (
     sample_local_torso_depth,
     sample_surface_cross_section,
 )
+from support.pbd_contact_helpers import native_body_contact_snapshot
 
 ROOT = prepare_repository_root(__file__)
 

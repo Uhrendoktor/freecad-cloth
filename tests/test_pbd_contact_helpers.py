@@ -43,7 +43,7 @@ PBD_COLLISION_MIN_CELLS = 16
 PBD_COLLISION_MAX_CELLS = 256
 
 if TYPE_CHECKING:
-    from tests.support.pbd_contact_helpers import _EventApplication
+    from tests.support.pbd_contact_helpers import _EventApplication, _PBDBackend
 
 
 def test_native_body_contact_snapshot_reports_groups_friction_impulses_and_tangent_speed() -> None:
@@ -80,7 +80,7 @@ def test_native_body_contact_snapshot_reports_groups_friction_impulses_and_tange
     backend = SimpleNamespace(_model=model)
 
     snapshot = native_body_contact_snapshot(
-        backend,
+        cast("_PBDBackend", backend),
         {2: "shirt", 8: "skirt"},
     )
 
@@ -104,7 +104,7 @@ def test_native_body_contact_snapshot_reports_groups_friction_impulses_and_tange
 
 def test_native_body_contact_snapshot_marks_missing_native_api_unavailable() -> None:
     """An absent contact binding must never be reported as a successful zero count."""
-    snapshot = native_body_contact_snapshot(SimpleNamespace(), {})
+    snapshot = native_body_contact_snapshot(cast("_PBDBackend", SimpleNamespace()), {})
 
     assert snapshot == {
         "available": False,
