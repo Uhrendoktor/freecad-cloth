@@ -23,7 +23,10 @@ if TYPE_CHECKING:
     from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
         PositionBasedDynamicsBackend,
     )
-    from freecad_cloth.simulation.SimulationObjects import _SimulationDocument
+    from freecad_cloth.simulation.SimulationObjects import (
+        _PanelSimulationData,
+        _SimulationDocument,
+    )
 
 _EXPECTED_SEAM_SAMPLE_COUNT = 3
 _SIMULATION_SIGNATURE_NAME = "_simulation_source_signature"
@@ -226,10 +229,27 @@ def test_rest_shape_ease_contracts_reference_positions_without_moving_current_me
     feature = SimpleNamespace(
         GarmentRestShapeEaseByPiece=["waist-front|8.0", "waist-back|8.0"]
     )
-    panel_data = {
-        "waist-front": {"offset": 0, "vertex_count": 2},
-        "waist-back": {"offset": 2, "vertex_count": 2},
-    }
+    panel_data = cast(
+        "dict[str, _PanelSimulationData]",
+        {
+            "waist-front": {
+                "offset": 0,
+                "vertex_count": 2,
+                "boundary_edges": (),
+                "positions": (),
+                "triangles": (),
+                "piece": cast("_PatternPieceDocumentObject", object()),
+            },
+            "waist-back": {
+                "offset": 2,
+                "vertex_count": 2,
+                "boundary_edges": (),
+                "positions": (),
+                "triangles": (),
+                "piece": cast("_PatternPieceDocumentObject", object()),
+            },
+        },
+    )
     positions = (
         (100.0, 0.0, 900.0),
         (0.0, 100.0, 900.0),
@@ -266,10 +286,27 @@ def test_rest_shape_ease_contracts_reference_positions_without_moving_current_me
 def test_rest_shape_ease_rejects_invalid_piece_settings(entries: list[str], message: str) -> None:
     """Malformed or ambiguous rest-shape settings fail before native solver construction."""
     feature = SimpleNamespace(GarmentRestShapeEaseByPiece=entries)
-    panel_data = {
-        "waist-front": {"offset": 0, "vertex_count": 2},
-        "waist-back": {"offset": 2, "vertex_count": 2},
-    }
+    panel_data = cast(
+        "dict[str, _PanelSimulationData]",
+        {
+            "waist-front": {
+                "offset": 0,
+                "vertex_count": 2,
+                "boundary_edges": (),
+                "positions": (),
+                "triangles": (),
+                "piece": cast("_PatternPieceDocumentObject", object()),
+            },
+            "waist-back": {
+                "offset": 2,
+                "vertex_count": 2,
+                "boundary_edges": (),
+                "positions": (),
+                "triangles": (),
+                "piece": cast("_PatternPieceDocumentObject", object()),
+            },
+        },
+    )
     positions = (
         (100.0, 0.0, 900.0),
         (0.0, 100.0, 900.0),
