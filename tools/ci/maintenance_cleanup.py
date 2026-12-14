@@ -1386,7 +1386,9 @@ def _protected_package_shas(
             run.get("head_sha"),
             run.get("id"),
         )
-        is_retained_source = isinstance(run_id, int) and not isinstance(run_id, bool) and run_id in pinned
+        is_retained_source = (
+            isinstance(run_id, int) and not isinstance(run_id, bool) and run_id in pinned
+        )
         is_recent = isinstance(created_at, str) and epoch(created_at) >= run_cutoff
         if isinstance(sha, str) and (is_recent or is_retained_source):
             protected.add(sha)
