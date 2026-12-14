@@ -1072,6 +1072,109 @@ def test_workflow_run_cap_fails_closed_when_benchmark_source_is_missing() -> Non
     assert deleted_paths == []
 
 
+def test_scheduled_run_retention_preserves_pinned_benchmark_sources(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 30-day cleanup path must not delete an artifact run pinned by the dataset."""
+    runs: list[JsonObject] = [
+        {"id": 1, "created_at": "2026-07-01T00:00:00Z"},
+        {"id": 2, "created_at": "2026-07-02T00:00:00Z"},
+        {"id": 3, "created_at": "2026-07-03T00:00:00Z"},
+    ]
+    deleted: list[int] = []
+
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "paginated_api_items",
+        lambda *_args, **_kwargs: iter(runs),
+    )
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "gh_delete",
+        lambda *_args: deleted.append(int(_args[-1].rsplit("/", maxsplit=1)[1])),
+    )
+
+    returned, removed, pending = maintenance_cleanup._cleanup_stale_completed_runs(
+        "owner/repo",
+        maintenance_cleanup.epoch("2026-08-01T00:00:00Z"),
+        pinned_run_ids={2},
+    )
+
+    assert returned == runs
+    assert deleted == [1, 3]
+    assert removed == 2
+    assert pending == 0
+
+
+def test_scheduled_run_retention_fails_closed_when_benchmark_source_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Refuse the scheduled deletion path when a dataset pin is absent from GitHub."""
+    runs: list[JsonObject] = [
+        {"id": 1, "created_at": "2026-07-01T00:00:00Z"},
+        {"id": 3, "created_at": "2026-07-03T00:00:00Z"},
+    ]
+    deleted: list[str] = []
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "paginated_api_items",
+        lambda *_args, **_kwargs: iter(runs),
+    )
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "gh_delete",
+        lambda *_args: deleted.append(str(_args[-1])),
+    )
+
+    with pytest.raises(RuntimeError, match="benchmark dataset references completed workflow runs"):
+        maintenance_cleanup._cleanup_stale_completed_runs(
+            "owner/repo",
+            maintenance_cleanup.epoch("2026-08-01T00:00:00Z"),
+            pinned_run_ids={2},
+        )
+    assert deleted == []
+
+
+def test_pinned_benchmark_runs_protect_their_container_image_commits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep package tags for immutable benchmark runs beyond the normal age window."""
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "gh_json",
+        lambda *_args: {"object": {"sha": "main-sha"}},
+    )
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "paginated_api_items",
+        lambda *_args, **_kwargs: iter(()),
+    )
+    completed_runs: list[JsonObject] = [
+        {
+            "id": 2,
+            "created_at": "2026-07-01T00:00:00Z",
+            "head_sha": "pinned-benchmark-sha",
+        },
+        {
+            "id": 3,
+            "created_at": "2026-07-02T00:00:00Z",
+            "head_sha": "unreferenced-old-sha",
+        },
+    ]
+
+    protected = maintenance_cleanup._protected_package_shas(
+        "owner/repo",
+        set(),
+        completed_runs,
+        maintenance_cleanup.epoch("2026-09-01T00:00:00Z"),
+        pinned_run_ids={2},
+    )
+
+    assert "main-sha" in protected
+    assert "pinned-benchmark-sha" in protected
+    assert "unreferenced-old-sha" not in protected
+
+
 def test_maintenance_cleanup_filters_and_orders_runs_before_cutoff() -> None:
     """Filter completed workflow runs by cutoff and preserve chronological ordering."""
     runs = [
