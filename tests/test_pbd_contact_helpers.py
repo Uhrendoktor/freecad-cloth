@@ -740,8 +740,12 @@ def _install_inter_cloth_body_reconciliation_mocks(
         backend._inter_cloth_metrics = projected_metrics
         return backend._inter_cloth_metrics
 
-    def project_body(*, stage: str = "unspecified") -> None:
-        _ = stage
+    def project_body(
+        *,
+        stage: str = "unspecified",
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
+        _ = (stage, timestep_s)
         calls["body"] += 1
 
     monkeypatch.setattr(backend, "_measure_inter_cloth_residual", measure_residual)
