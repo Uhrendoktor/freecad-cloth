@@ -1820,12 +1820,11 @@ def run_acceptance() -> None:
         # world placement while prestraining the complete eight-panel skirt assembly.
         # The same bounded 8 mm rest ease now reaches the flared skirt body as well
         # as the waistband, rather than concentrating prestrain in the narrow band.
-        skirt_assembly_pieces = [
-            skirt[side] for side in ("front", "right", "back", "left")
-        ] + [waistband[side] for side in ("front", "right", "back", "left")]
+        skirt_assembly_pieces = [skirt[side] for side in ("front", "right", "back", "left")] + [
+            waistband[side] for side in ("front", "right", "back", "left")
+        ]
         scene.GarmentRestShapeEaseByPiece = [
-            "%s|%.1f" % (piece.PieceId, SKIRT_REST_SHAPE_EASE_MM)
-            for piece in skirt_assembly_pieces
+            "%s|%.1f" % (piece.PieceId, SKIRT_REST_SHAPE_EASE_MM) for piece in skirt_assembly_pieces
         ]
         _log(
             "skirt-assembly-rest-shape-ease-mm="
