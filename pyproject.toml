@@ -12,6 +12,7 @@ license = {text = "LGPL-2.1-or-later"}
 dependencies = [
   "pydantic>=2.11,<3",
   "pillow>=11,<14",
+  # PyTorch (pulled in through clad-body[anny]) leaves its NetworkX dependency unbounded.
   "networkx>=3,<4",
   "rtree>=1,<2",
   "trimesh>=4,<6",
