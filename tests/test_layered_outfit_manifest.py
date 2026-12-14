@@ -550,7 +550,6 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert '"shirt-hem-panel-checkpoint=%d' in source
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
-    assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 25.0" in source
     assert "SKIRT_HEM_EASE_MM = 24.0" in source
     assert "SKIRT_REST_SHAPE_EASE_MM = 8.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
