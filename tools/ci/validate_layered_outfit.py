@@ -124,7 +124,7 @@ def _validated_rest_shape_ease_by_piece(
     piece_ids: set[str],
     source: str,
 ) -> dict[str, float]:
-    """Validate persisted radial rest-shape ease for exactly four waistband panels.
+    """Validate persisted radial rest-shape ease for the eight skirt-assembly panels.
 
     Args:
         value: Candidate list of piece-id/ease string entries.
@@ -135,7 +135,7 @@ def _validated_rest_shape_ease_by_piece(
         PatternPiece IDs mapped to positive radial rest-shape ease in millimetres.
     """
     if not isinstance(value, list) or len(value) != 4:
-        raise ValueError("%s must record exactly four waistband rest-shape ease entries" % source)
+        raise ValueError("%s must record exactly eight skirt-assembly rest-shape ease entries" % source)
     result: dict[str, float] = {}
     for entry in value:
         if not isinstance(entry, str) or "|" not in entry:
@@ -154,7 +154,7 @@ def _validated_rest_shape_ease_by_piece(
             raise ValueError("%s ease must be positive and finite" % source)
         result[piece_id] = ease_mm
     if len(result) != 4:
-        raise ValueError("%s must cover four unique waistband panels" % source)
+        raise ValueError("%s must cover eight unique skirt-assembly panels" % source)
     return result
 
 
@@ -579,7 +579,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(isinstance(manifest, dict), "layered outfit manifest root must be an object")
     _require(
         manifest.get("schema") == "freecad-cloth.layered-outfit"
-        and manifest.get("schema_version") == 7,
+        and manifest.get("schema_version") == 8,
         "unsupported layered outfit manifest schema",
     )
 
