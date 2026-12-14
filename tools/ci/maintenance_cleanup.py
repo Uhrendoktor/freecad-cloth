@@ -1152,7 +1152,7 @@ def benchmark_pinned_container_image_tags(
     if not isinstance(dataset, dict):
         raise RuntimeError("benchmark provenance dataset root must be an object")
 
-    image_shas: set[str] = set()
+    image_tags: set[str] = set()
 
     def collect(value: ApiJsonValue) -> None:
         """Walk the dataset and collect every declared immutable image tag."""
@@ -1165,21 +1165,21 @@ def benchmark_pinned_container_image_tags(
         for key, item in value.items():
             if key == "container_image":
                 if not isinstance(item, str) or ":" not in item:
-                    raise RuntimeError("benchmark container image must declare a commit tag")
-                image_sha = item.rsplit(":", maxsplit=1)[1].lower()
-                if len(image_sha) not in {32, COMMIT_SHA_HEX_LENGTH, 64} or any(
-                    char not in string.hexdigits for char in image_sha
+                    raise RuntimeError("benchmark container image must declare an immutable tag")
+                image_tag = item.rsplit(":", maxsplit=1)[1].lower()
+                if len(image_tag) not in {PBD_IMAGE_TAG_HEX_LENGTH, COMMIT_SHA_HEX_LENGTH, 64} or any(
+                    char not in string.hexdigits for char in image_tag
                 ):
                     raise RuntimeError(
                         "benchmark container image tag must be an immutable hexadecimal tag"
                     )
-                image_shas.add(image_sha)
+                image_tags.add(image_tag)
             collect(item)
 
     collect(dataset)
-    if not image_shas:
+    if not image_tags:
         raise RuntimeError("benchmark dataset contains no pinned container-image provenance")
-    return image_shas
+    return image_tags
 
 
 def cleanup_workflow_runs_to_cap(
