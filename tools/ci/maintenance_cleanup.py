@@ -16,6 +16,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
@@ -43,6 +44,9 @@ MAX_RUN_QUERY_SPLITS = 16
 MAX_PACKAGE_VERSION_DELETIONS_PER_RUN = 50
 DOCKERFILE_TAG_QUERY_BATCH_SIZE = 40
 PBD_PACKAGE_SUFFIX = "freecad-cloth/pbd-validation"
+BENCHMARK_DATASET_PATH = (
+    Path(__file__).resolve().parents[2] / "benchmarks" / "scene-reasoning" / "v1" / "dataset.json"
+)
 
 # Published documentation assets are long-lived public refs, not disposable work branches.
 RESERVED_BRANCH_NAMES = frozenset({"docs/screenshots"})
@@ -1056,6 +1060,58 @@ def stale_completed_workflow_runs(
     return combined
 
 
+def benchmark_pinned_workflow_run_ids(dataset_path: Path = BENCHMARK_DATASET_PATH) -> set[int]:
+    """Read immutable Actions provenance run IDs retained by the benchmark dataset.
+
+    Args:
+        dataset_path: Versioned benchmark dataset whose artifacts depend on old runs.
+
+    Returns:
+        All positive workflow run IDs referenced by matched and supplementary cases.
+
+    Raises:
+        RuntimeError: If the dataset is missing, malformed, or has invalid provenance IDs.
+    """
+    try:
+        dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            "cannot verify benchmark workflow provenance; refusing workflow-run cleanup"
+        ) from exc
+    if not isinstance(dataset, dict):
+        raise RuntimeError("benchmark provenance dataset root must be an object")
+
+    run_ids: set[int] = set()
+
+    def collect(value: ApiJsonValue) -> None:
+        """Walk the frozen dataset and collect every declared workflow run ID."""
+        if isinstance(value, list):
+            for item in value:
+                collect(item)
+            return
+        if not isinstance(value, dict):
+            return
+        for key, item in value.items():
+            if key == "workflow_run_id":
+                if isinstance(item, bool):
+                    raise RuntimeError("benchmark workflow run IDs must be positive integers")
+                if isinstance(item, int):
+                    run_id = item
+                elif isinstance(item, str) and item.isdecimal():
+                    run_id = int(item)
+                else:
+                    raise RuntimeError("benchmark workflow run IDs must be positive integers")
+                if run_id <= 0:
+                    raise RuntimeError("benchmark workflow run IDs must be positive integers")
+                run_ids.add(run_id)
+            collect(item)
+
+    collect(dataset)
+    if not run_ids:
+        raise RuntimeError("benchmark dataset contains no pinned workflow provenance")
+    return run_ids
+
+
 def cleanup_workflow_runs_to_cap(
     repo: str,
     *,
@@ -1064,8 +1120,14 @@ def cleanup_workflow_runs_to_cap(
     total_count_loader: Callable[..., ApiJsonValue] | None = None,
     completed_runs_loader: Callable[[str, float], list[ApiJsonObject]] | None = None,
     delete_resource: Callable[..., None] | None = None,
+    pinned_run_ids: set[int] | None = None,
 ) -> dict[str, int]:
-    """Keep the newest completed runs up to a repository-wide cap; active runs are never deleted."""
+    """Keep recent completed runs plus benchmark provenance; active runs are never deleted.
+
+    Benchmark source runs are retained in addition to the rolling cap. Otherwise a
+    routine history cleanup would invalidate the immutable artifact hashes and run
+    URLs in the versioned scene-reasoning dataset.
+    """
     if keep < 0:
         raise ValueError("workflow-run retention cap must be non-negative")
     load_total = gh_json if total_count_loader is None else total_count_loader
@@ -1079,7 +1141,13 @@ def cleanup_workflow_runs_to_cap(
     total_count = payload.get("total_count")
     if not isinstance(total_count, int) or total_count < 0:
         raise RuntimeError("GitHub returned an invalid total_count for workflow runs")
-    needed = max(0, total_count - keep)
+    if pinned_run_ids is None:
+        pinned = benchmark_pinned_workflow_run_ids()
+    else:
+        pinned = set(pinned_run_ids)
+    if any(isinstance(run_id, bool) or not isinstance(run_id, int) or run_id <= 0 for run_id in pinned):
+        raise RuntimeError("pinned workflow run IDs must be positive integers")
+    needed = max(0, total_count - len(pinned) - keep)
     if needed == 0:
         return {
             "total_before": total_count,
@@ -1091,13 +1159,32 @@ def cleanup_workflow_runs_to_cap(
     clock = datetime.now(UTC) if now is None else now.astimezone(UTC)
     candidates = load_candidates(repo, clock.timestamp())
     candidates.sort(key=lambda run: epoch(str(run.get("created_at", ""))))
-    if len(candidates) < needed:
+    candidate_ids = {
+        int(run_id)
+        for candidate in candidates
+        if isinstance((run_id := candidate.get("id")), int) and not isinstance(run_id, bool)
+    }
+    missing_pinned = sorted(pinned - candidate_ids)
+    if missing_pinned:
         raise RuntimeError(
-            f"only {len(candidates)} completed runs are safely enumerable; "
-            f"{needed} must be removed to reach the {keep}-run cap"
+            "benchmark dataset references completed workflow runs that are missing "
+            f"from the repository inventory: {missing_pinned!r}; refusing cleanup"
+        )
+    eligible = [
+        candidate
+        for candidate in candidates
+        if isinstance(candidate.get("id"), int)
+        and not isinstance(candidate.get("id"), bool)
+        and int(candidate["id"]) not in pinned
+    ]
+    if len(eligible) < needed:
+        raise RuntimeError(
+            f"only {len(eligible)} unpinned completed runs are safely enumerable; "
+            f"{needed} must be removed to retain {len(pinned)} benchmark source runs "
+            f"and {keep} ordinary runs"
         )
     delete_count = min(needed, MAX_RUN_CAP_DELETIONS_PER_RUN)
-    selected = candidates[:delete_count]
+    selected = eligible[:delete_count]
     run_ids: list[int] = []
     for run in selected:
         run_id = run.get("id")
