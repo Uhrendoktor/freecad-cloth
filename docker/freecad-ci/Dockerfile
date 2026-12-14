@@ -131,7 +131,7 @@ RUN /opt/conda/envs/freecad/bin/python -c "import pivy; from pivy import coin; p
         pypbd==2.2.2 \
         triangle==20250106 \
         "pydantic>=2.11,<3" \
-        "pillow>=11,<13" \
+        "pillow>=11,<14" \
         "networkx>=3,<4" \
         "rtree>=1,<2" \
         "trimesh>=4,<6" \
@@ -140,7 +140,7 @@ RUN /opt/conda/envs/freecad/bin/python -c "import pivy; from pivy import coin; p
         "anny>=0.6,<0.7" \
         "clad-body[anny]>=0.6.1,<0.7" \
         "defusedxml>=0.7.1,<1" \
-        pytest \
+        "pytest>=9,<10" \
         hypothesis==6.168.3 \
     && /opt/conda/envs/freecad/bin/python -c "import importlib.metadata, pypbd; print('pypbd=' + importlib.metadata.version('pyPBD')); print('pypbd_module=' + pypbd.__file__)" \
     && cat > /opt/pypbd-provenance.txt <<'EOF'
