@@ -319,8 +319,7 @@ PY
   elif [[ "$conflicts" == "tests/test_simulation_gui.py" ]]; then
     rebase_commit="$(git rev-parse REBASE_HEAD)"
     if [[ "$rebase_commit" == "ffd9acf1e6e06794ded282037216e1db0449775c" ]]; then
-      if ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'from pathlib import Path' ||
-        ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'sys.path.insert(0, str(Path(__file__).resolve().parents[1]))' ||
+      if ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d()' ||
         ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d()' ||
         ! git show "$rebase_commit:tests/test_simulation_gui.py" | grep -Fq 'from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel' ||
         git show "$rebase_commit:tests/test_simulation_gui.py" | grep -Fq 'sys.path.insert(0, str(Path(__file__).resolve().parents[1]))'; then
@@ -336,20 +335,23 @@ path = Path("tests/test_simulation_gui.py")
 source = path.read_text(encoding="utf-8")
 path_import = "from pathlib import Path\n"
 bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
-if source.count(path_import) != 1 or source.count(bootstrap) != 1:
-    raise SystemExit("Expected exactly one pathlib import and pytest bootstrap.")
+path_import_count = source.count(path_import)
+bootstrap_count = source.count(bootstrap)
+if path_import_count not in (0, 1) or path_import_count != bootstrap_count:
+    raise SystemExit("Expected either one complete legacy bootstrap or an already-cleaned pytest module.")
 if "def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d() -> None:" not in source:
     raise SystemExit("Mainline simulation viewport tests are missing.")
-if "sys.stdout.write(" not in source or "import sys\n" not in source:
-    raise SystemExit("The sys import is still required by the script entry point.")
-source = source.replace(path_import, "")
-source = source.replace(bootstrap, "")
-source = source.replace(
-    "from unittest.mock import patch\n\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
-    "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
-    1,
-)
-if "from pathlib import Path" in source or "sys.path.insert(" in source:
+if path_import_count:
+    if "sys.stdout.write(" not in source or "import sys\n" not in source:
+        raise SystemExit("The legacy standalone entry point is not in its expected source state.")
+    source = source.replace(path_import, "")
+    source = source.replace(bootstrap, "")
+    source = source.replace(
+        "from unittest.mock import patch\n\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
+        "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
+        1,
+    )
+if "sys.path.insert(" in source:
     raise SystemExit("The pytest bootstrap was not completely removed.")
 path.write_text(source, encoding="utf-8")
 PY
@@ -1837,8 +1839,10 @@ sim_path = Path("tests/test_simulation_gui.py")
 sim = sim_path.read_text(encoding="utf-8")
 if len(sim.splitlines()) < 150:
     raise SystemExit("The simulation GUI test source was not restored as a real Python module.")
-if "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))" not in sim:
-    raise SystemExit("The valid mainline standalone test bootstrap was not restored.")
+path_import = "from pathlib import Path\\n"
+bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\\n"
+if sim.count(path_import) not in (0, 1) or sim.count(path_import) != sim.count(bootstrap):
+    raise SystemExit("The mainline simulation GUI test has a partial path bootstrap.")
 if "test_simulation_scene_selectors_highlight_the_selected_objects_in_3d" not in sim:
     raise SystemExit("The mainline viewport-selection test was not preserved.")
 
