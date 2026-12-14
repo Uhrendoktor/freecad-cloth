@@ -81,7 +81,8 @@ INTER_GARMENT_CLEARANCE_MM = 8.0
 SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
 SKIRT_BODY_CLEARANCE_MM = 6.0
-WAISTBAND_NEGATIVE_EASE_MM = 24.0
+SKIRT_HEM_EASE_MM = 24.0
+WAISTBAND_BODY_CLEARANCE_EXTRA_MM = 4.0
 WAISTBAND_HEIGHT_MM = 100.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
 MINIMUM_WAISTBAND_SECTION_SAMPLES = 20
@@ -1114,21 +1115,24 @@ def run_acceptance() -> None:
         # Waist dimensions must come from the hip slice itself. Using half
         # the shoulder width here turns the waistband into a broad rectangular
         # cage and places its side supports far outside the actual waist.
-        # Use 24 mm waistband negative ease so the closed, unpinned ring has
-        # enough hoop tension to resist sliding over the mannequin's hip under gravity.
+        # Negative ease belongs in the pattern rest shape, not in this world-space
+        # placement: subtracting it here starts the entire physical ring inside the
+        # mannequin and makes collision projection eject a deeply intersecting garment.
+        # Place the ring outside the measured body sections instead. The extra margin
+        # accounts for the mannequin's changing front/back centre across the band.
         # Keep the skirt's 6 mm body clearance unchanged: the layered job uses a 12 mm
         # collision voxel, so its effective native contact tolerance is also 6 mm.
         radius_x = max(
             150.0,
             max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)
-            - WAISTBAND_NEGATIVE_EASE_MM,
+            - SKIRT_HEM_EASE_MM,
         )
         hip_min_y = min(float(vertex[1]) for vertex in hip_slice)
         hip_max_y = max(float(vertex[1]) for vertex in hip_slice)
         waist_half_depth = 0.5 * (hip_max_y - hip_min_y)
         radius_y = max(
             100.0,
-            waist_half_depth - WAISTBAND_NEGATIVE_EASE_MM,
+            waist_half_depth - SKIRT_HEM_EASE_MM,
         )
         skirt_top_z = hip_z - 40.0
         waistband_bottom_z = skirt_top_z
@@ -1177,25 +1181,72 @@ def run_acceptance() -> None:
             or int(top_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES
         ):
             raise RuntimeError("waistband anatomical edge sections have too few body samples")
-        waistband_bottom_radius_x_mm = max(
-            150.0,
-            float(bottom_section["x_radius_mm"]) - WAISTBAND_NEGATIVE_EASE_MM,
+        band_profile_sections = (
+            (waistband_bottom_z, bottom_section),
+            (hip_z, section_measurements[int(round(hip_z))]),
+            (hip_z + 40.0, section_measurements[int(round(hip_z + 40.0))]),
+            (waistband_top_z, top_section),
         )
-        waistband_bottom_radius_y_mm = max(
-            1.0,
+        band_center_values = [
+            float(section["y_center_mm"]) for _, section in band_profile_sections
+        ]
+        center_y = 0.5 * (min(band_center_values) + max(band_center_values))
+        band_center_half_range_mm = 0.5 * (
+            max(band_center_values) - min(band_center_values)
+        )
+        waistband_x_clearance_mm = (
+            SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
+        )
+        waistband_y_clearance_mm = (
+            SKIRT_BODY_CLEARANCE_MM
+            + band_center_half_range_mm
+            + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
+        )
+        waistband_bottom_radius_x_mm = (
+            float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm
+        )
+        waistband_bottom_radius_y_mm = (
             0.5 * (float(bottom_section["y_back_mm"]) - float(bottom_section["y_front_mm"]))
-            - WAISTBAND_NEGATIVE_EASE_MM,
+            + waistband_y_clearance_mm
         )
-        waistband_top_radius_x_mm = max(
-            150.0,
-            float(top_section["x_radius_mm"]) - WAISTBAND_NEGATIVE_EASE_MM,
+        waistband_top_radius_x_mm = (
+            float(top_section["x_radius_mm"]) + waistband_x_clearance_mm
         )
-        waistband_top_radius_y_mm = max(
-            1.0,
+        waistband_top_radius_y_mm = (
             0.5 * (float(top_section["y_back_mm"]) - float(top_section["y_front_mm"]))
-            - WAISTBAND_NEGATIVE_EASE_MM,
+            + waistband_y_clearance_mm
         )
-        center_y = 0.5 * (float(bottom_section["y_center_mm"]) + float(top_section["y_center_mm"]))
+
+        waistband_profile_clearances = []
+        for section_z_mm, section in band_profile_sections:
+            fraction = (section_z_mm - waistband_bottom_z) / WAISTBAND_HEIGHT_MM
+            ring_radius_x = waistband_bottom_radius_x_mm + fraction * (
+                waistband_top_radius_x_mm - waistband_bottom_radius_x_mm
+            )
+            ring_radius_y = waistband_bottom_radius_y_mm + fraction * (
+                waistband_top_radius_y_mm - waistband_bottom_radius_y_mm
+            )
+            body_half_depth = 0.5 * (
+                float(section["y_back_mm"]) - float(section["y_front_mm"])
+            )
+            x_clearance = ring_radius_x - float(section["x_radius_mm"])
+            y_clearance = (
+                ring_radius_y
+                - body_half_depth
+                - abs(center_y - float(section["y_center_mm"]))
+            )
+            waistband_profile_clearances.append(
+                {
+                    "z_mm": float(section_z_mm),
+                    "x_clearance_mm": x_clearance,
+                    "y_clearance_mm": y_clearance,
+                }
+            )
+            if min(x_clearance, y_clearance) < SKIRT_BODY_CLEARANCE_MM:
+                raise RuntimeError(
+                    "waistband initial panel placement intersects the mannequin: "
+                    + json.dumps(waistband_profile_clearances, sort_keys=True)
+                )
 
         # The unpinned shirt hem starts 25 mm above the waistband so gravity
         # can settle it toward the band without letting it slide into the skirt.
@@ -1346,7 +1397,9 @@ def run_acceptance() -> None:
                     "waistband_top_section_mm": top_section,
                     "front_initial_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
                     "back_initial_y_gap_mm": shirt_waistband_back_initial_y_gap_mm,
-                    "waistband_negative_ease_mm": WAISTBAND_NEGATIVE_EASE_MM,
+                    "waistband_body_clearance_x_mm": waistband_x_clearance_mm,
+                    "waistband_body_clearance_y_mm": waistband_y_clearance_mm,
+                    "waistband_center_half_range_mm": band_center_half_range_mm,
                     "requested_inter_garment_clearance_mm": INTER_GARMENT_CLEARANCE_MM,
                     "initial_front_y_gap_mm": shirt_waistband_front_initial_y_gap_mm,
                     "initial_back_y_gap_mm": shirt_waistband_back_initial_y_gap_mm,
@@ -1852,6 +1905,10 @@ def run_acceptance() -> None:
         _log(
             "layered-outfit-mesh-resolution particle-distance-mm=%.1f particles=%d"
             % (float(scene.ParticleDistance), int(scene.ParticleCount))
+        )
+        _log(
+            "waistband-initial-body-clearance-profile="
+            + json.dumps(waistband_profile_clearances, sort_keys=True)
         )
         _log(
             "skirt-waistband-stitch-pair-counts="
