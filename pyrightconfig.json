@@ -38,7 +38,7 @@
     "**/workbench.py",
     "freecad_cloth/avatar/_lazy_imports.py",
     "freecad_cloth/avatar/avatar_commands.py",
-    "freecad_cloth/bootstrap.py",
+    "freecad_cloth/bootstrap.py"
   ],
   "strict": [
     "freecad_cloth/simulation/DrapeFailureClassifier.py",
