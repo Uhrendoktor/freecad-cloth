@@ -1730,6 +1730,24 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
 
             self._pbd.TimeManager.getCurrent().setTimeStepSize(solver_dt)
             timestep.step(self._model)
+            if diagnostics and self._inter_cloth_groups:
+                from freecad_cloth.simulation.InterClothContact import measure_inter_cloth_contacts
+
+                native_vertices = np.asarray(
+                    self._model.getParticles().getVertices(),
+                    dtype=np.float64,
+                )
+                native_positions_mm = native_vertices[:, (0, 2, 1)] * _MM
+                pre_body_count, pre_body_penetration_mm = measure_inter_cloth_contacts(
+                    native_positions_mm,
+                    self._inter_cloth_groups,
+                    clearance_mm=self._inter_cloth_clearance_mm,
+                )
+                _emit_diagnostic(
+                    "cloth-pbd-inter-cloth-after-native-before-body "
+                    f"contacts={pre_body_count} "
+                    f"maximum_penetration_mm={pre_body_penetration_mm:.4f}"
+                )
             if collision_substeps > 1:
                 self._project_collision_positions(
                     stage=f"pre-inter-cloth-substep-{substep_index + 1}",
