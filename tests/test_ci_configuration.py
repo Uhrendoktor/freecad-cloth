@@ -934,7 +934,6 @@ def test_workflow_run_cap_deletes_oldest_completed_runs_and_keeps_newest_ten() -
         completed_runs_loader=lambda _repo, _cutoff: runs,
         delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
         pinned_run_ids=set(),
-        pinned_run_ids=set(),
     )
     deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
     assert deleted_ids == [1, 2]
@@ -960,6 +959,7 @@ def test_workflow_run_cap_reserves_slot_for_current_cleanup_run() -> None:
         total_count_loader=lambda *_args: {"total_count": 12},
         completed_runs_loader=lambda _repo, _cutoff: runs,
         delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids=set(),
     )
     deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
     assert deleted_ids == [1, 2, 3]
