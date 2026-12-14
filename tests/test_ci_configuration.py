@@ -238,7 +238,6 @@ def test_timeout_contract_is_documented() -> None:
     )
 
 
-
 def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
     """Keep historical conflict recovery compatible with the canonical pytest-only module."""
     resolver = (
@@ -250,7 +249,9 @@ def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
     assert 'elif "import sys' in resolver
     assert "sim.count(path_import) not in (0, 1)" in resolver
 
-    multi_file_start = resolver.index('if [[ "$rebase_commit" != "99b9aa0e93e1a5e071a989c9b0a751dc2d8d6bbd" ]]')
+    multi_file_start = resolver.index(
+        'if [[ "$rebase_commit" != "99b9aa0e93e1a5e071a989c9b0a751dc2d8d6bbd" ]]'
+    )
     multi_file_end = resolver.index(
         "if len(sim.splitlines()) < 150:", multi_file_start
     )
