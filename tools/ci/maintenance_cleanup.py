@@ -1167,9 +1167,11 @@ def benchmark_pinned_container_image_tags(
                 if not isinstance(item, str) or ":" not in item:
                     raise RuntimeError("benchmark container image must declare an immutable tag")
                 image_tag = item.rsplit(":", maxsplit=1)[1].lower()
-                if len(image_tag) not in {PBD_IMAGE_TAG_HEX_LENGTH, COMMIT_SHA_HEX_LENGTH, 64} or any(
-                    char not in string.hexdigits for char in image_tag
-                ):
+                if len(image_tag) not in {
+                    PBD_IMAGE_TAG_HEX_LENGTH,
+                    COMMIT_SHA_HEX_LENGTH,
+                    64,
+                } or any(char not in string.hexdigits for char in image_tag):
                     raise RuntimeError(
                         "benchmark container image tag must be an immutable hexadecimal tag"
                     )
