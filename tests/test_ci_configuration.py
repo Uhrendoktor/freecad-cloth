@@ -516,9 +516,7 @@ def test_package_cleanup_keeps_pinned_benchmark_image_tags_separate_from_commit_
     assert resolver_inputs == [{"1" * 40}]
     assert result["status"] == "passed"
     assert result["protected_tags"] == 2
-    assert deleted == [
-        "user/packages/container/freecad-cloth%2Fpbd-validation/versions/42"
-    ]
+    assert deleted == ["user/packages/container/freecad-cloth%2Fpbd-validation/versions/42"]
 
 
 def test_stale_package_versions_keep_protected_recent_and_unverifiable_versions() -> None:
