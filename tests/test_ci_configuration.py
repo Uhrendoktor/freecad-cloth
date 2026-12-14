@@ -1087,8 +1087,7 @@ def test_workflow_run_cap_preserves_pinned_benchmark_sources() -> None:
 def test_workflow_run_cap_fails_closed_when_benchmark_source_is_missing() -> None:
     """Do not delete history if a dataset pin cannot be verified in completed-run inventory."""
     runs = [
-        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"}
-        for run_id in range(1, 13)
+        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 13)
     ]
     deleted_paths: list[str] = []
     with pytest.raises(RuntimeError, match="benchmark dataset references completed workflow runs"):
