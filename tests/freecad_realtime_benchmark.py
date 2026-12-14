@@ -376,10 +376,14 @@ def main() -> None:
             finally:
                 record_stage("solver_step", started_at)
 
-        def timed_collision_projection(*, stage: str = "unspecified") -> None:
+        def timed_collision_projection(
+            *,
+            stage: str = "unspecified",
+            timestep_s: float = 1.0 / 60.0,
+        ) -> None:
             started_at = time.perf_counter()
             try:
-                original_collision_projection(stage=stage)
+                original_collision_projection(stage=stage, timestep_s=timestep_s)
             finally:
                 record_stage("collision_projection_total", started_at)
 
