@@ -1771,10 +1771,10 @@ def run_acceptance() -> None:
             "skirt|%.1f" % SKIRT_BODY_CLEARANCE_MM,
         ]
         scene.QualityPreset = "Fast"
-        # The body-fitted side joins narrow to roughly 165 mm. Twelve-millimetre
-        # spacing preserves at least twelve boundary pairs on both waistband sides;
-        # the authored seam-count and gap acceptance limits remain unchanged.
-        scene.ParticleDistance = 12.0
+        # The body-fitted side joins are about 165 mm. Fourteen-millimetre
+        # spacing yields at least thirteen real boundary vertices on each short join
+        # while reducing interior mesh density; the 12-pair gate remains unchanged.
+        scene.ParticleDistance = 14.0
         # The 260-439 mm skirt/waistband joins need dense correspondence. The
         # sampler selects existing boundary particles, so 32 requests the full
         # available edge resolution rather than the previous eight-pair cap.
@@ -1847,6 +1847,14 @@ def run_acceptance() -> None:
             "Skirt-Waistband-left",
         }:
             raise RuntimeError("the skirt/waistband interface must retain all four semantic joins")
+        _log(
+            "layered-outfit-mesh-resolution particle-distance-mm=%.1f particles=%d"
+            % (float(scene.ParticleDistance), int(scene.ParticleCount))
+        )
+        _log(
+            "skirt-waistband-stitch-pair-counts="
+            + json.dumps(skirt_waistband_stitch_pair_counts, sort_keys=True)
+        )
         under_sampled = {
             seam_id: count
             for seam_id, count in skirt_waistband_stitch_pair_counts.items()
@@ -1860,10 +1868,6 @@ def run_acceptance() -> None:
                     json.dumps(under_sampled, sort_keys=True),
                 )
             )
-        _log(
-            "skirt-waistband-stitch-pair-counts="
-            + json.dumps(skirt_waistband_stitch_pair_counts, sort_keys=True)
-        )
         # Every garment panel remains free. Authored seams, gravity, mannequin
         # collision and inter-garment contact are the only drape constraints.
         import numpy as np

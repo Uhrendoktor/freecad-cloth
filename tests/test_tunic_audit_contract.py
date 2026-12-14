@@ -881,7 +881,8 @@ def test_tunic_shoulder_diagnostics_compare_mesh_and_pattern_in_world_space() ->
     assert "projected_half_width_mm + clearance" in placement
     assert "0.30 * shoulder_width" not in placement
     assert "center_z_mm=hem_z" in placement
-    assert "center_z_mm=shoulder_z + 10.0" in source
+    assert "profile_top_z_mm = shoulder_z + 10.0" in placement
+    assert "center_z_mm=profile_top_z_mm" in placement
     assert "front_depth_slope" in source
     assert "back_depth_slope" in source
     assert '("right", 3, shoulder_right)' in source
