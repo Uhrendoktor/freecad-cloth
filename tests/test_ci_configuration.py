@@ -210,6 +210,10 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert "inputs.timeout-seconds" in action
     assert "FREECAD_APPLICATION_TIMEOUT_SECONDS=" in action
     assert 'default: "120"' in container_action
+    assert '[ "$timeout_seconds" -lt 1 ]' in container_action, (
+        "The container command must reject zero, which disables GNU timeout."
+    )
+    assert "timeout-seconds must be between 1 and 600" in container_action
     assert "configured_timeout_seconds()" in runner
 
 
