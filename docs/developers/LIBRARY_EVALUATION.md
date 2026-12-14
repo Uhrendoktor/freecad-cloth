@@ -14,7 +14,7 @@ The project-wide supported Python baseline is **3.12 or newer**. This is reflect
 | PositionBasedDynamics upstream C++ source | Lower-level PBD/XPBD experiments, SDF collision, substeps and alternate parallel builds | Research comparator only; not a second production runtime | C++ dependency + ABI/build burden | **Research only** |
 | ezdxf | DXF read/write, broad version support | Production DXF adapter | MIT; relatively low integration risk | **Candidate / P2** |
 | trimesh | Mesh processing, topology/proximity/closest-point queries | Runtime nearest-surface clearance and accelerated diagnostics | Python dependency with Rtree spatial index | **Adopted / required** |
-| Pillow | PNG decoding and image inspection | Screenshot/acceptance capture validation | Python dependency, installed with main package | **Adopted / required** |
+| Pillow | PNG decoding and image inspection | CI screenshot validation, evidence generation and artifact optimization | Development extra and pinned CI image; not required by the workbench runtime | **Adopted / development-only** |
 | libigl | Geometry processing, remeshing, parametrization, distances; NumPy Python bindings | Derived-mesh/analysis utilities where OCCT is insufficient | Mixed optional modules/licensing; C++ dependency | **Evaluate selectively** |
 | SciPy | Exact KD-tree nearest-neighbour queries | Garment-to-target vertex clearance | NumPy-based dependency, installed with the main package | **Adopted / required** |
 | Shapely / GEOS | Robust 2D polygon predicates and line-distance operations | Pattern boundary validation and geometric queries | GEOS-backed dependency, installed with the main package | **Adopted / required** |
