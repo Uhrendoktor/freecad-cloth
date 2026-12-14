@@ -2,15 +2,10 @@
 """Regression coverage for solver-neutral PatternIR and native Sketcher boundaries."""
 
 import math
-import sys
 from collections.abc import Callable, Sequence
-from pathlib import Path
 from typing import ClassVar, TypedDict
 
 import pytest
-
-if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.pattern.PatternGeometry import LineSegment as GeometryLineSegment
 from freecad_cloth.pattern.PatternGeometry import ParametricPattern, QuadraticBezier, rectangle
@@ -30,7 +25,6 @@ NATIVE_CURVE_SAMPLE_COUNT = 7
 STRAIGHT_EDGE_LENGTH = 10.0
 NATIVE_CURVE_EPSILON = 1e-12
 
-
 def _graph() -> SeamGraph:
     """Build two square panels joined by a seam with mixed edge-reference forms.
 
@@ -45,7 +39,6 @@ def _graph() -> SeamGraph:
     )
     return graph
 
-
 def test_integer_and_string_edges_become_semantic_ids() -> None:
     """Resolve indexed and named seam edges to stable semantic IDs."""
     ir = PatternIR.from_graph(_graph())
@@ -55,7 +48,6 @@ def test_integer_and_string_edges_become_semantic_ids() -> None:
     assert seam.reversed_b is True
     assert seam.alignment == "uniform"
     ir.validate()
-
 
 def test_richer_curve_geometry_survives_in_the_ir() -> None:
     """Keep curved pattern samples and their endpoints in the solver-neutral IR."""
@@ -81,7 +73,6 @@ def test_richer_curve_geometry_survives_in_the_ir() -> None:
     assert boundary.samples[-1] == (STRAIGHT_EDGE_LENGTH, 0.0, 0.0)
     assert boundary.length > STRAIGHT_EDGE_LENGTH
 
-
 class _Point:
     """Minimal native-vector stand-in exposing FreeCAD's lowercase coordinates."""
 
@@ -101,7 +92,6 @@ class _Point:
         self.y = y
         self.z = z
 
-
 class LineSegment:
     """Straight native-edge stand-in with FreeCAD's endpoint attributes."""
 
@@ -118,9 +108,7 @@ class LineSegment:
         self.StartPoint = _Point(*start)
         self.EndPoint = _Point(*end)
 
-
 type _NativeAttribute = Callable[[float], _Point] | Callable[[int], bool]
-
 
 class _NativeCurve:
     """Curved Sketcher stand-in supporting native parameterized point evaluation."""
@@ -177,18 +165,14 @@ class _NativeCurve:
             return self.value_at
         raise AttributeError(name)
 
-
 class ArcOfCircle(_NativeCurve):
     """Arc fixture identifying the native circle-arc curve category."""
-
 
 class BSplineCurve(_NativeCurve):
     """B-spline fixture identifying the native spline curve category."""
 
-
 class BezierCurve(_NativeCurve):
     """Bezier fixture identifying the native Bezier curve category."""
-
 
 class _Sketch:
     """Sketcher-like fixture exposing native geometry and semantic edge identities."""
@@ -236,7 +220,6 @@ class _Sketch:
             return self.get_construction
         raise AttributeError(name)
 
-
 def _sketch_graph(curve: _NativeCurve, edge_id: str) -> tuple[SeamGraph, _Sketch]:
     """Pair a curved edge fixture with two panels and a seam referencing that edge.
 
@@ -263,7 +246,6 @@ def _sketch_graph(curve: _NativeCurve, edge_id: str) -> tuple[SeamGraph, _Sketch
     )
     return graph, sketch
 
-
 def _other_sketch() -> _Sketch:
     """Build a square companion sketch with stable IDs for each of its four edges.
 
@@ -279,7 +261,6 @@ def _other_sketch() -> _Sketch:
         ),
         ("other:edge:0", "other:edge:1", "other:edge:2", "other:edge:3"),
     )
-
 
 def test_native_sketch_curve_kinds_are_preserved() -> None:
     """Preserve native curve classes, parameter intervals, and deterministic samples."""
@@ -303,7 +284,6 @@ def test_native_sketch_curve_kinds_are_preserved() -> None:
         assert boundary.samples[0] == (10.0, 0.0, 0.0)
         assert boundary.samples[-1] == (10.0, 10.0, 0.0)
 
-
 class _PatternIREdgeRecord(TypedDict):
     """Typed edge snapshot passed to the persistent semantic-reference adapter."""
 
@@ -311,7 +291,6 @@ class _PatternIREdgeRecord(TypedDict):
     id: str
     points: tuple[Point2, Point2]
     provenance: tuple[str, str, str, tuple[float, float], tuple[Point3, ...]]
-
 
 def _pattern_ir_edge_record(boundary: BoundaryIR) -> _PatternIREdgeRecord:
     """Project a sampled IR boundary into the edge-reference adapter's input shape.
@@ -338,7 +317,6 @@ def _pattern_ir_edge_record(boundary: BoundaryIR) -> _PatternIREdgeRecord:
             samples,
         ),
     }
-
 
 def test_native_curve_shape_change_with_same_endpoints_is_changed_reference() -> None:
     """Reject changed native curve geometry even when its endpoints remain unchanged."""
@@ -367,7 +345,6 @@ def test_native_curve_shape_change_with_same_endpoints_is_changed_reference() ->
         resolve_edge_reference(reference, [second_edge])
     assert resolve_edge_reference_status(reference, [second_edge]) == (False, "changed")
 
-
 def test_shuffled_sketch_geometry_resolves_by_endpoint_connectivity() -> None:
     """Order a shuffled native sketch from its endpoint topology and semantic IDs."""
     curve = ArcOfCircle((10, 0), (10, 10))
@@ -390,7 +367,6 @@ def test_shuffled_sketch_geometry_resolves_by_endpoint_connectivity() -> None:
     ]
     assert ir.seams[0].edge_a == "piece:curve"
     assert ir.boundary("piece", "piece:edge:2").samples[0] == (10.0, 10.0, 0.0)
-
 
 def test_shuffled_line_sketch_geometry_is_deterministic() -> None:
     """Keep line-only boundary ordering deterministic when geometry insertion order changes."""
@@ -416,7 +392,6 @@ def test_shuffled_line_sketch_geometry_is_deterministic() -> None:
     ]
     assert ir.seams[0].edge_a == "piece:edge:3"
 
-
 def test_open_sketch_boundary_fails_with_diagnostic() -> None:
     """Reject a Sketcher boundary whose edges leave an unmatched endpoint."""
     graph = SeamGraph()
@@ -432,7 +407,6 @@ def test_open_sketch_boundary_fails_with_diagnostic() -> None:
     )
     with pytest.raises(ValueError, match="open"):
         PatternIR.from_sketches(graph, {"piece": sketch, "other": _other_sketch()})
-
 
 def test_ambiguous_sketch_boundary_fails_with_diagnostic() -> None:
     """Reject a Sketcher endpoint shared by more than two boundary edges."""
@@ -452,7 +426,6 @@ def test_ambiguous_sketch_boundary_fails_with_diagnostic() -> None:
     with pytest.raises(ValueError, match="ambiguous"):
         PatternIR.from_sketches(graph, {"piece": sketch, "other": _other_sketch()})
 
-
 def test_disconnected_sketch_boundaries_fail_with_diagnostic() -> None:
     """Reject multiple closed sketch loops instead of treating them as one boundary."""
     graph = SeamGraph()
@@ -471,7 +444,6 @@ def test_disconnected_sketch_boundaries_fail_with_diagnostic() -> None:
     )
     with pytest.raises(ValueError, match="disconnected"):
         PatternIR.from_sketches(graph, {"piece": sketch, "other": _other_sketch()})
-
 
 def test_sketch_semantic_ids_survive_raw_integer_seam_resolution() -> None:
     """Resolve an integer seam edge through its explicit native Sketcher semantic ID."""
@@ -493,7 +465,6 @@ def test_sketch_semantic_ids_survive_raw_integer_seam_resolution() -> None:
     assert ir.seams[0].edge_a == "piece:curve"
     assert ir.boundary("piece", "piece:curve").kind == "arc"
 
-
 def test_unresolvable_string_reference_fails_closed() -> None:
     """Reject a persisted seam string that does not name a real panel boundary."""
     graph = SeamGraph()
@@ -503,9 +474,3 @@ def test_unresolvable_string_reference_fails_closed() -> None:
     with pytest.raises(ValueError, match="unresolvable seam edge reference"):
         PatternIR.from_graph(graph)
 
-
-if __name__ == "__main__":
-    for name, fn in globals().copy().items():
-        if name.startswith("test_"):
-            fn()
-    sys.stdout.write("PatternIR tests passed\n")
