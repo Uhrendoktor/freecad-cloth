@@ -10,13 +10,16 @@ from freecad_cloth.sewing.SewingNetwork import (
     network_invalid_reason,
 )
 
+
 def lengths(mapping):
     return lambda piece, edge: mapping[piece, edge]
+
 
 class _SeamStatus:
     def __init__(self, seam_id, status):
         self.SeamId = seam_id
         self.Status = status
+
 
 class SewingNetworkTests(unittest.TestCase):
     def test_two_to_one_partitions_long_edge_deterministically(self):
@@ -163,4 +166,3 @@ class SewingNetworkTests(unittest.TestCase):
         SewingNetworkProxy(network_lengths_fn=network_lengths).execute(network)
         self.assertEqual(network.Status, "Length mismatch")
         self.assertEqual(network.CorrespondenceStatus, "length_mismatch")
-
