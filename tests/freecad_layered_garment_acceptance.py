@@ -1124,8 +1124,7 @@ def run_acceptance() -> None:
         # collision voxel, so its effective native contact tolerance is also 6 mm.
         radius_x = max(
             150.0,
-            max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)
-            - SKIRT_HEM_EASE_MM,
+            max(abs(float(vertex[0]) - center_x) for vertex in hip_slice) - SKIRT_HEM_EASE_MM,
         )
         hip_min_y = min(float(vertex[1]) for vertex in hip_slice)
         hip_max_y = max(float(vertex[1]) for vertex in hip_slice)
@@ -1187,20 +1186,12 @@ def run_acceptance() -> None:
             (hip_z + 40.0, section_measurements[int(round(hip_z + 40.0))]),
             (waistband_top_z, top_section),
         )
-        band_center_values = [
-            float(section["y_center_mm"]) for _, section in band_profile_sections
-        ]
+        band_center_values = [float(section["y_center_mm"]) for _, section in band_profile_sections]
         center_y = 0.5 * (min(band_center_values) + max(band_center_values))
-        band_center_half_range_mm = 0.5 * (
-            max(band_center_values) - min(band_center_values)
-        )
-        waistband_x_clearance_mm = (
-            SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
-        )
+        band_center_half_range_mm = 0.5 * (max(band_center_values) - min(band_center_values))
+        waistband_x_clearance_mm = SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
         waistband_y_clearance_mm = (
-            SKIRT_BODY_CLEARANCE_MM
-            + band_center_half_range_mm
-            + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
+            SKIRT_BODY_CLEARANCE_MM + band_center_half_range_mm + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
         )
         waistband_bottom_radius_x_mm = (
             float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm
@@ -1209,9 +1200,7 @@ def run_acceptance() -> None:
             0.5 * (float(bottom_section["y_back_mm"]) - float(bottom_section["y_front_mm"]))
             + waistband_y_clearance_mm
         )
-        waistband_top_radius_x_mm = (
-            float(top_section["x_radius_mm"]) + waistband_x_clearance_mm
-        )
+        waistband_top_radius_x_mm = float(top_section["x_radius_mm"]) + waistband_x_clearance_mm
         waistband_top_radius_y_mm = (
             0.5 * (float(top_section["y_back_mm"]) - float(top_section["y_front_mm"]))
             + waistband_y_clearance_mm
@@ -1226,14 +1215,10 @@ def run_acceptance() -> None:
             ring_radius_y = waistband_bottom_radius_y_mm + fraction * (
                 waistband_top_radius_y_mm - waistband_bottom_radius_y_mm
             )
-            body_half_depth = 0.5 * (
-                float(section["y_back_mm"]) - float(section["y_front_mm"])
-            )
+            body_half_depth = 0.5 * (float(section["y_back_mm"]) - float(section["y_front_mm"]))
             x_clearance = ring_radius_x - float(section["x_radius_mm"])
             y_clearance = (
-                ring_radius_y
-                - body_half_depth
-                - abs(center_y - float(section["y_center_mm"]))
+                ring_radius_y - body_half_depth - abs(center_y - float(section["y_center_mm"]))
             )
             waistband_profile_clearances.append(
                 {
