@@ -1225,7 +1225,10 @@ def cleanup_workflow_runs_to_cap(
 
 
 def _cleanup_stale_completed_runs(
-    repo: str, run_cutoff: float
+    repo: str,
+    run_cutoff: float,
+    *,
+    pinned_run_ids: set[int] | None = None,
 ) -> tuple[list[ApiJsonObject], int, int]:
     """Delete a bounded set of old completed workflow runs.
 
@@ -1244,7 +1247,25 @@ def _cleanup_stale_completed_runs(
             f"repos/{repo}/actions/runs?status=completed", collection_key="workflow_runs"
         )
     )
-    stale_runs = stale_completed_runs(runs, run_cutoff)
+    pinned = benchmark_pinned_workflow_run_ids() if pinned_run_ids is None else set(pinned_run_ids)
+    inventory_ids = {
+        int(run_id)
+        for run in runs
+        if isinstance((run_id := run.get("id")), int) and not isinstance(run_id, bool)
+    }
+    missing_pinned = sorted(pinned - inventory_ids)
+    if missing_pinned:
+        raise RuntimeError(
+            "benchmark dataset references completed workflow runs that are missing "
+            f"from the repository inventory: {missing_pinned!r}; refusing cleanup"
+        )
+    stale_runs = [
+        run
+        for run in stale_completed_runs(runs, run_cutoff)
+        if isinstance(run.get("id"), int)
+        and not isinstance(run.get("id"), bool)
+        and int(run["id"]) not in pinned
+    ]
     selected_runs = stale_runs[:MAX_RUN_DELETIONS_PER_RUN]
     for run in selected_runs:
         run_id = run.get("id")
@@ -1261,6 +1282,7 @@ def _protected_package_shas(
     protected_shas: set[str],
     completed_runs: list[ApiJsonObject],
     run_cutoff: float,
+    pinned_run_ids: set[int] | None = None,
 ) -> set[str]:
     """Collect image tags' protected commits from main and active or retained runs.
 
@@ -1280,9 +1302,16 @@ def _protected_package_shas(
         main_sha = main_object.get("sha") if isinstance(main_object, dict) else None
         if isinstance(main_sha, str):
             protected.add(main_sha)
+    pinned = set() if pinned_run_ids is None else set(pinned_run_ids)
     for run in completed_runs:
-        created_at, sha = run.get("created_at"), run.get("head_sha")
-        if isinstance(created_at, str) and epoch(created_at) >= run_cutoff and isinstance(sha, str):
+        created_at, sha, run_id = (
+            run.get("created_at"),
+            run.get("head_sha"),
+            run.get("id"),
+        )
+        is_retained_source = isinstance(run_id, int) and not isinstance(run_id, bool) and run_id in pinned
+        is_recent = isinstance(created_at, str) and epoch(created_at) >= run_cutoff
+        if isinstance(sha, str) and (is_recent or is_retained_source):
             protected.add(sha)
     for status in ACTIVE_RUN_STATUSES:
         active_runs = paginated_api_items(
@@ -1319,13 +1348,18 @@ def main() -> int:
     run_cutoff = (now - timedelta(days=RUN_RETENTION_DAYS)).timestamp()
     open_heads, protected_shas, open_pr_numbers = _open_pull_request_refs(repo)
     default_branch = _default_branch_for_repo(repo)
+    pinned_run_ids = benchmark_pinned_workflow_run_ids()
     if args.branches_and_runs_only:
         branches_seen, removed_branches, branch_pending = _cleanup_stale_branches(
             repo, open_heads, open_pr_numbers, default_branch, branch_cutoff
         )
         # The active cleanup workflow becomes completed when this job exits.
         # Reserve one slot for it so the post-run completed inventory still has ten.
-        run_result = cleanup_workflow_runs_to_cap(repo, keep=MAX_RETAINED_WORKFLOW_RUNS - 1)
+        run_result = cleanup_workflow_runs_to_cap(
+            repo,
+            keep=MAX_RETAINED_WORKFLOW_RUNS - 1,
+            pinned_run_ids=pinned_run_ids,
+        )
         sys.stdout.write(
             "maintenance-cleanup=passed mode=branches-and-runs-only "
             f"branches_seen={branches_seen} removed_branches={removed_branches} "
@@ -1342,9 +1376,17 @@ def main() -> int:
         repo, open_heads, open_pr_numbers, default_branch, branch_cutoff
     )
     completed_runs, removed_runs, stale_runs_pending = _cleanup_stale_completed_runs(
-        repo, run_cutoff
+        repo,
+        run_cutoff,
+        pinned_run_ids=pinned_run_ids,
     )
-    protected_shas = _protected_package_shas(repo, protected_shas, completed_runs, run_cutoff)
+    protected_shas = _protected_package_shas(
+        repo,
+        protected_shas,
+        completed_runs,
+        run_cutoff,
+        pinned_run_ids=pinned_run_ids,
+    )
     package_result = cleanup_pbd_package_versions(repo, protected_shas, run_cutoff)
     sys.stdout.write(
         "maintenance-cleanup=passed "
