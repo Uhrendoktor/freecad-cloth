@@ -1112,6 +1112,57 @@ def benchmark_pinned_workflow_run_ids(dataset_path: Path = BENCHMARK_DATASET_PAT
     return run_ids
 
 
+def benchmark_pinned_container_image_shas(
+    dataset_path: Path = BENCHMARK_DATASET_PATH,
+) -> set[str]:
+    """Read pinned PBD container-image commit tags from the benchmark dataset.
+
+    Args:
+        dataset_path: Versioned benchmark dataset containing immutable image tags.
+
+    Returns:
+        Forty-character commit tags used by frozen benchmark source artifacts.
+
+    Raises:
+        RuntimeError: If a container image tag is malformed or cannot be verified.
+    """
+    try:
+        dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            "cannot verify benchmark container provenance; refusing package cleanup"
+        ) from exc
+    if not isinstance(dataset, dict):
+        raise RuntimeError("benchmark provenance dataset root must be an object")
+
+    image_shas: set[str] = set()
+
+    def collect(value: ApiJsonValue) -> None:
+        """Walk the dataset and collect every declared immutable image tag."""
+        if isinstance(value, list):
+            for item in value:
+                collect(item)
+            return
+        if not isinstance(value, dict):
+            return
+        for key, item in value.items():
+            if key == "container_image":
+                if not isinstance(item, str) or ":" not in item:
+                    raise RuntimeError("benchmark container image must declare a commit tag")
+                image_sha = item.rsplit(":", maxsplit=1)[1].lower()
+                if len(image_sha) != COMMIT_SHA_HEX_LENGTH or any(
+                    char not in string.hexdigits for char in image_sha
+                ):
+                    raise RuntimeError("benchmark container image tag must be a full commit SHA")
+                image_shas.add(image_sha)
+            collect(item)
+
+    collect(dataset)
+    if not image_shas:
+        raise RuntimeError("benchmark dataset contains no pinned container-image provenance")
+    return image_shas
+
+
 def cleanup_workflow_runs_to_cap(
     repo: str,
     *,
@@ -1304,6 +1355,7 @@ def _protected_package_shas(
     completed_runs: list[ApiJsonObject],
     run_cutoff: float,
     pinned_run_ids: set[int] | None = None,
+    pinned_container_image_shas: set[str] | None = None,
 ) -> set[str]:
     """Collect image tags' protected commits from main and active or retained runs.
 
@@ -1313,6 +1365,8 @@ def _protected_package_shas(
         completed_runs: Completed workflow run records used for retention.
         run_cutoff: Unix timestamp for the active completed-run retention window.
         pinned_run_ids: Benchmark source IDs whose image tags must remain available.
+        pinned_container_image_shas: Exact immutable PBD container-image commit tags
+            recorded by the benchmark dataset.
 
     Returns:
         Protected commit SHAs, including main and active or retained run heads.
@@ -1325,6 +1379,7 @@ def _protected_package_shas(
         if isinstance(main_sha, str):
             protected.add(main_sha)
     pinned = set() if pinned_run_ids is None else set(pinned_run_ids)
+    protected.update(pinned_container_image_shas or set())
     for run in completed_runs:
         created_at, sha, run_id = (
             run.get("created_at"),
@@ -1371,6 +1426,7 @@ def main() -> int:
     open_heads, protected_shas, open_pr_numbers = _open_pull_request_refs(repo)
     default_branch = _default_branch_for_repo(repo)
     pinned_run_ids = benchmark_pinned_workflow_run_ids()
+    pinned_container_image_shas = benchmark_pinned_container_image_shas()
     if args.branches_and_runs_only:
         branches_seen, removed_branches, branch_pending = _cleanup_stale_branches(
             repo, open_heads, open_pr_numbers, default_branch, branch_cutoff
@@ -1408,6 +1464,7 @@ def main() -> int:
         completed_runs,
         run_cutoff,
         pinned_run_ids=pinned_run_ids,
+        pinned_container_image_shas=pinned_container_image_shas,
     )
     package_result = cleanup_pbd_package_versions(repo, protected_shas, run_cutoff)
     sys.stdout.write(
