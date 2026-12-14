@@ -612,8 +612,6 @@ def _resolve_garment_body_clearance_by_particle(
     return tuple(float(value) for value in particle_clearances if value is not None)
 
 
-
-
 def _resolve_rest_shape_positions_by_piece(
     obj: _SimulationFeature,
     panel_data: Mapping[str, _PanelSimulationData],
