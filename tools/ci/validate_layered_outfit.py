@@ -1275,7 +1275,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
                 "skirt panel did not move under the PBD simulation: %s" % stationary_skirt,
             )
 
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
 
     image_paths: dict[str, Path] = {}
     for raw_image in images:
