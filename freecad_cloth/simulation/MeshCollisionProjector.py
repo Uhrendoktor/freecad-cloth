@@ -57,6 +57,7 @@ class MeshCollisionProjector:
         # touching its clearance shell, so they need no nearest-triangle query.
         self._mesh_bounds_min = self._vertices.min(axis=0)
         self._mesh_bounds_max = self._vertices.max(axis=0)
+        self._mesh_center = self._vertices.mean(axis=0)
         self._bounds_min = self._mesh_bounds_min - self.clearance_mm
         self._bounds_max = self._mesh_bounds_max + self.clearance_mm
 
@@ -296,6 +297,109 @@ class MeshCollisionProjector:
             )
         return inside
 
+    def _find_exterior_escape(
+        self,
+        point: npt.NDArray[np.float64],
+        nearest_point: npt.NDArray[np.float64],
+        face_normal: npt.NDArray[np.float64],
+        clearance_mm: float,
+    ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]] | None:
+        """Find the shortest bounded ray exit that clears the complete closed mesh.
+
+        The exact nearest-point vector is normally the shortest way out of a solid.
+        At a concave foot, crotch, or underarm, however, that vector can enter another
+        part of the same body. This fallback samples a small deterministic direction
+        set only after the direct correction has been proven to remain inside.
+
+        Args:
+            point: Confirmed interior particle position in world millimetres.
+            nearest_point: Exact nearest point on the closed surface.
+            face_normal: Consistently outward normal of the nearest triangle.
+            clearance_mm: Required exterior distance from the closed surface.
+
+        Returns:
+            The shortest sampled exterior position and its nearest-surface outward
+            normal, or None when no valid exit exists within the bounded search.
+        """
+        raw_directions = (
+            nearest_point - point,
+            face_normal,
+            -face_normal,
+            point - self._mesh_center,
+            np.asarray((1.0, 0.0, 0.0), dtype=np.float64),
+            np.asarray((-1.0, 0.0, 0.0), dtype=np.float64),
+            np.asarray((0.0, 1.0, 0.0), dtype=np.float64),
+            np.asarray((0.0, -1.0, 0.0), dtype=np.float64),
+            np.asarray((0.0, 0.0, 1.0), dtype=np.float64),
+            np.asarray((0.0, 0.0, -1.0), dtype=np.float64),
+        )
+        directions: list[npt.NDArray[np.float64]] = []
+        for raw_direction in raw_directions:
+            direction = np.asarray(raw_direction, dtype=np.float64)
+            length = float(np.linalg.norm(direction))
+            if length <= 1e-10:
+                continue
+            direction = direction / length
+            if any(
+                float(np.dot(direction, existing)) > 1.0 - 1e-9
+                for existing in directions
+            ):
+                continue
+            directions.append(direction)
+        if not directions:
+            return None
+
+        maximum_distance_mm = max(30.0, float(clearance_mm) + 30.0)
+        distances_mm = np.arange(
+            1.0,
+            float(np.ceil(maximum_distance_mm)) + 1.0,
+            1.0,
+            dtype=np.float64,
+        )
+        candidates = np.concatenate(
+            tuple(
+                point[None, :] + distances_mm[:, None] * direction[None, :]
+                for direction in directions
+            ),
+            axis=0,
+        )
+        candidate_inside = self._inside_mask(candidates)
+
+        best_position: npt.NDArray[np.float64] | None = None
+        best_surface_point: npt.NDArray[np.float64] | None = None
+        best_distance = float("inf")
+        samples_per_direction = len(distances_mm)
+        for direction_index in range(len(directions)):
+            start = direction_index * samples_per_direction
+            stop = start + samples_per_direction
+            outside_offsets = np.flatnonzero(~candidate_inside[start:stop])
+            for offset in outside_offsets:
+                candidate = candidates[start + int(offset)]
+                candidate_surface_point, _candidate_normal = self._nearest_surface_point(
+                    candidate
+                )
+                candidate_clearance = float(
+                    np.linalg.norm(candidate - candidate_surface_point)
+                )
+                if candidate_clearance + 1e-6 < float(clearance_mm):
+                    continue
+                travel_distance = float(distances_mm[int(offset)])
+                if travel_distance < best_distance:
+                    best_position = candidate.copy()
+                    best_surface_point = candidate_surface_point.copy()
+                    best_distance = travel_distance
+                # Distances are ascending on each ray, so later exits on this ray
+                # cannot improve its result.
+                break
+
+        if best_position is None or best_surface_point is None:
+            return None
+        outward = best_position - best_surface_point
+        outward_length = float(np.linalg.norm(outward))
+        if outward_length <= 1e-10:
+            return None
+        return best_position, outward / outward_length
+
     def _project_inside_points(
         self,
         points: npt.NDArray[np.float64],
@@ -313,29 +417,53 @@ class MeshCollisionProjector:
         corrected = points.copy()
         directions = np.zeros_like(points)
         clearances = self._clearance_values(clearance_mm, len(points))
-        inside = self._inside_mask(points)
+        inside_indices = np.flatnonzero(self._inside_mask(points))
         nearest_candidate_total = 0
+        direct_inside_count = 0
+        escape_found_count = 0
         nearest_started = perf_counter()
-        for index in np.flatnonzero(inside):
+        for index in inside_indices:
             nearest_point, face_normal = self._nearest_surface_point(points[index])
             nearest_candidate_total += self._last_nearest_candidate_count
             direction = nearest_point - points[index]
             direction_length = float(np.linalg.norm(direction))
             if direction_length <= 1e-10:
                 # At a face/edge coincidence use its consistently oriented outward
-                # normal; otherwise the nearest-point vector is the shortest exit
-                # direction and remains reliable at a concave corner.
+                # normal; otherwise the nearest-point vector is the shortest exit.
                 direction = face_normal
             else:
                 direction /= direction_length
             corrected[index] = nearest_point + clearances[index] * direction
             directions[index] = direction
-        if os.environ.get("CLOTH_INTER_CLOTH_DIAGNOSTICS") == "1" and bool(np.any(inside)):
+
+        # A nearest-point push can cross a concave gap and land inside the opposite
+        # limb. Confirm the direct result against the complete closed mesh before
+        # accepting it; only those still-interior points need alternate ray search.
+        direct_inside = self._inside_mask(corrected[inside_indices]) if len(inside_indices) else ()
+        for local_index in np.flatnonzero(direct_inside):
+            index = int(inside_indices[int(local_index)])
+            direct_inside_count += 1
+            nearest_point, face_normal = self._nearest_surface_point(points[index])
+            nearest_candidate_total += self._last_nearest_candidate_count
+            escape = self._find_exterior_escape(
+                points[index],
+                nearest_point,
+                face_normal,
+                float(clearances[index]),
+            )
+            if escape is None:
+                continue
+            corrected[index], directions[index] = escape
+            escape_found_count += 1
+
+        if os.environ.get("CLOTH_INTER_CLOTH_DIAGNOSTICS") == "1" and len(inside_indices):
             from freecad_cloth.common.Diagnostics import emit_diagnostic
 
             emit_diagnostic(
                 "body-projection-exact-nearest "
-                f"inside={int(np.count_nonzero(inside))} "
+                f"inside={len(inside_indices)} "
+                f"direct_still_inside={direct_inside_count} "
+                f"alternate_exits={escape_found_count} "
                 f"candidate_triangles={nearest_candidate_total} "
                 f"target_triangles={len(self._triangles)} "
                 f"elapsed_s={perf_counter() - nearest_started:.3f}"

@@ -55,6 +55,63 @@ def _concave_l_prism_surface() -> CollisionSurface:
     return CollisionSurface(vertices, tuple(triangles), thickness=0.0).validate()
 
 
+def _concave_u_prism_surface() -> CollisionSurface:
+    """Build a watertight U-shaped prism with a narrow interior gap."""
+    occupied = {
+        (0, 0),
+        (1, 0),
+        (2, 0),
+        (0, 1),
+        (2, 1),
+        (0, 2),
+        (2, 2),
+    }
+    spacing_mm = 5.0
+    z_bottom_mm, z_top_mm = 0.0, 30.0
+    vertex_ids: dict[tuple[float, float, float], int] = {}
+    vertices: list[tuple[float, float, float]] = []
+    triangles: list[tuple[int, int, int]] = []
+
+    def vertex_index(point: tuple[float, float, float]) -> int:
+        """Reuse shared face vertices so the prism is a closed two-manifold."""
+        key = tuple(float(value) for value in point)
+        if key not in vertex_ids:
+            vertex_ids[key] = len(vertices)
+            vertices.append(key)
+        return vertex_ids[key]
+
+    def add_quad(points: tuple[tuple[float, float, float], ...]) -> None:
+        """Triangulate one outward-wound exposed voxel face."""
+        indices = tuple(vertex_index(point) for point in points)
+        triangles.extend(
+            (
+                (indices[0], indices[1], indices[2]),
+                (indices[0], indices[2], indices[3]),
+            )
+        )
+
+    for cell_x, cell_y in sorted(occupied):
+        x0 = cell_x * spacing_mm
+        x1 = x0 + spacing_mm
+        y0 = cell_y * spacing_mm
+        y1 = y0 + spacing_mm
+        z0, z1 = z_bottom_mm, z_top_mm
+
+        if (cell_x - 1, cell_y) not in occupied:
+            add_quad(((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)))
+        if (cell_x + 1, cell_y) not in occupied:
+            add_quad(((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)))
+        if (cell_x, cell_y - 1) not in occupied:
+            add_quad(((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)))
+        if (cell_x, cell_y + 1) not in occupied:
+            add_quad(((x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)))
+
+        add_quad(((x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)))
+        add_quad(((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)))
+
+    return CollisionSurface(tuple(vertices), tuple(triangles), thickness=0.0).validate()
+
+
 def test_production_garment_clearance_uses_full_collision_candidate_set() -> None:
     """Production per-garment standoffs use four faces even at one solver substep."""
     assert _collision_projector_candidate_count(1, has_per_particle_body_clearance=True) == 4
@@ -134,6 +191,27 @@ def test_cached_closed_mesh_classifier_rejects_invalid_query_arrays() -> None:
         classifier.contains_array(np.asarray((50.0, 50.0, 50.0), dtype=np.float64))
     with pytest.raises(ValueError, match="finite"):
         classifier.contains_array(np.asarray(((float("nan"), 50.0, 50.0),), dtype=np.float64))
+
+
+def test_inside_projection_finds_alternate_exit_when_nearest_push_enters_opposite_wall() -> None:
+    """A valid shell exit must be found when a narrow concavity traps the direct push."""
+    surface = _concave_u_prism_surface()
+    projector = MeshCollisionProjector(surface, clearance_mm=6.0, candidate_count=4)
+    point = np.asarray(((4.5, 12.5, 15.0),), dtype=np.float64)
+    assert bool(projector._inside_mask(point)[0])
+
+    nearest_point, _nearest_normal = projector._nearest_surface_point(point[0])
+    direct_direction = nearest_point - point[0]
+    direct_direction /= np.linalg.norm(direct_direction)
+    direct_push = nearest_point + 6.0 * direct_direction
+    assert bool(projector._inside_mask(direct_push[None, :])[0])
+
+    projected, normals = projector._project_inside_points(point, clearance_mm=(6.0,))
+
+    assert not bool(projector._inside_mask(projected)[0])
+    exact_surface_point, _normal = projector._nearest_surface_point(projected[0])
+    assert np.linalg.norm(projected[0] - exact_surface_point) >= 6.0 - 1e-6
+    assert np.isclose(np.linalg.norm(normals[0]), 1.0)
 
 
 def test_projector_escapes_concave_interior_contacts_with_exact_surface_search() -> None:
