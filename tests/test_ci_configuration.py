@@ -1041,7 +1041,10 @@ def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> Non
     }
 
 
-@pytest.mark.parametrize("bad_tag", ("e80b50e5511e1afce9ea9ef1a58682e", "e80b50e5511e1afce9ea9ef1a58682e3a9"))
+@pytest.mark.parametrize(
+    "bad_tag",
+    ("e80b50e5511e1afce9ea9ef1a58682e", "e80b50e5511e1afce9ea9ef1a58682e3a9"),
+)
 def test_benchmark_dataset_rejects_invalid_container_image_tags(
     tmp_path: Path,
     bad_tag: str,
@@ -1050,12 +1053,20 @@ def test_benchmark_dataset_rejects_invalid_container_image_tags(
     dataset_path = tmp_path / "dataset.json"
     dataset_path.write_text(
         json.dumps(
-            {"matched_cases": [{"provenance": {"container_image": f"ghcr.io/example/pbd-validation:{bad_tag}"}}]}
+            {
+                "matched_cases": [
+                    {
+                        "provenance": {
+                            "container_image": f"ghcr.io/example/pbd-validation:{bad_tag}"
+                        }
+                    }
+                ]
+            }
         ),
         encoding="utf-8",
     )
 
-    with pytest.raises(RuntimeError, match="32-character SHA-256 digest prefix"):
+    with pytest.raises(RuntimeError, match="immutable hexadecimal tag"):
         maintenance_cleanup.benchmark_pinned_container_image_tags(dataset_path)
 
 
