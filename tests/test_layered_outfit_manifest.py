@@ -550,7 +550,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert '"shirt-hem-panel-checkpoint=%d' in source
     assert "SHIRT_SHOULDER_HEADROOM_MM = 100.0" in source
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
-    assert "SKIRT_HEM_EASE_MM = 24.0" in source
+    assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
     assert "SKIRT_REST_SHAPE_EASE_MM = 8.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
     assert "skirt_assembly_pieces =" in source
@@ -558,7 +558,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "rest-shape ease did not survive save/reload" in source
     assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0" in source
-    assert "skirt_top_z = hip_z" in source
+    assert "skirt_top_z = hip_z - 40.0" in source
     assert "waistband_bottom_z = skirt_top_z" in source
     assert "SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0" in source
     assert "save-reload-inter-cloth-config=passed groups=%d clearance_mm=%.3f " in source
@@ -1016,17 +1016,18 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     source = (
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
-    assert "SKIRT_HEM_EASE_MM = 24.0" in source
+    assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
     assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0" in source
-    assert "skirt_top_z = hip_z" in source
+    assert "skirt_top_z = hip_z - 40.0" in source
     assert "scene.ParticleDistance = 20.0" in source
     assert "scene.BoundaryParticleDistance = 13.0" in source
     assert "boundary particle spacing did not survive save/reload" in source
     assert "MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12" in source
     assert "SKIRT_BODY_CLEARANCE_MM = 6.0" in source
     assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source
-    assert "SKIRT_HEM_EASE_MM" in source
+    assert "SKIRT_HEM_EASE_MM" not in source
+    assert "waist_half_depth + SKIRT_BODY_CLEARANCE_MM" in source
     assert 'float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm' in source
     assert 'float(top_section["x_radius_mm"]) + waistband_x_clearance_mm' in source
     assert "if min(x_clearance, y_clearance) < SKIRT_BODY_CLEARANCE_MM:" in source
