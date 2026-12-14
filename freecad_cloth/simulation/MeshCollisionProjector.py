@@ -340,10 +340,7 @@ class MeshCollisionProjector:
             if length <= 1e-10:
                 continue
             direction = direction / length
-            if any(
-                float(np.dot(direction, existing)) > 1.0 - 1e-9
-                for existing in directions
-            ):
+            if any(float(np.dot(direction, existing)) > 1.0 - 1e-9 for existing in directions):
                 continue
             directions.append(direction)
         if not directions:
