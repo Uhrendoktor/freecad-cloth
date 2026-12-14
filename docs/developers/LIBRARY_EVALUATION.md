@@ -10,8 +10,8 @@ The project-wide supported Python baseline is **3.12 or newer**. This is reflect
 
 | Candidate | Capability | Proposed use | License / risk | Decision |
 |---|---|---|---|---|
-| PositionBasedDynamics | XPBD cloth, stitches, mesh/kinematic collision, self-collision, Python API | Production runtime solver | Apache-2.0; native dependency kept in the simulation extra | **Adopted** |
-| PositionBasedDynamics | PBD/XPBD constraints, arbitrary-mesh collision, SDF collision, Python bindings, substeps | Research comparator only | C++ dependency + ABI/build burden | **Research only** |
+| pyPBD (PositionBasedDynamics Python bindings) | XPBD cloth, stitches, mesh/kinematic collision, self-collision, Python API | Production runtime through the canonical backend adapter | Apache-2.0; native dependency kept in the simulation extra | **Adopted** |
+| PositionBasedDynamics upstream C++ source | Lower-level PBD/XPBD experiments, SDF collision, substeps and alternate parallel builds | Research comparator only; not a second production runtime | C++ dependency + ABI/build burden | **Research only** |
 | ezdxf | DXF read/write, broad version support | Production DXF adapter | MIT; relatively low integration risk | **Candidate / P2** |
 | trimesh | Mesh processing, topology/proximity/closest-point queries | Runtime nearest-surface clearance and accelerated diagnostics | Python dependency with Rtree spatial index | **Adopted / required** |
 | Pillow | PNG decoding and image inspection | Screenshot/acceptance capture validation | Python dependency, installed with main package | **Adopted / required** |
@@ -45,8 +45,7 @@ The Pydantic policy, numerical invariants, adopted geometry algorithms, executab
 
 ## Evidence reviewed
 
-- PositionBasedDynamics documents distance, bending, pin, stitch, mesh/kinematic collision, self-collision, spatial-hash broad phase, and a Python API; its current upstream README requires Python >=3.12 and Apache-2.0 licensing.
-- PositionBasedDynamics documents Python bindings, XPBD constraints, arbitrary-mesh and SDF collision, substepping, and parallelized solving.
+- PositionBasedDynamics documents distance, bending, pin and stitch constraints, mesh/kinematic and SDF collision, self-collision, spatial-hash broad phase, substeps, parallel solving and Python bindings; its current upstream README requires Python >=3.12 and Apache-2.0 licensing.
 - libigl provides NumPy-native geometry processing and optional Triangle/CGAL-related modules.
 - pygalmesh provides a Python frontend to CGAL mesh generation.
 - ezdxf provides DXF creation/read/modify/write and current documentation lists MIT licensing.
