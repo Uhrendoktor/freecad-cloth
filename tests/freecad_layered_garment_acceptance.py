@@ -31,6 +31,7 @@ if str(TESTS_DIR) not in sys.path:
 
 from support.freecad_bootstrap import prepare_repository_root
 from support.freecad_pin_free import assert_unpinned
+from support.pbd_contact_helpers import native_body_contact_snapshot
 from support.layered_outfit_support import (
     boundary_bounds_mm,
     outer_shell_front_back_targets,
@@ -1937,6 +1938,19 @@ def run_acceptance() -> None:
             )
         if len(panel_motion_specs) != MINIMUM_PIECES:
             raise RuntimeError("per-panel motion audit must resolve all ten garment panels")
+        particle_group_by_index: dict[int, str] = {}
+        for spec in panel_motion_specs:
+            for particle_index in spec["particle_indices"]:
+                previous_group = particle_group_by_index.get(int(particle_index))
+                if previous_group is not None and previous_group != str(spec["garment_group"]):
+                    raise RuntimeError(
+                        "one native cloth particle is mapped to multiple garment groups"
+                    )
+                particle_group_by_index[int(particle_index)] = str(spec["garment_group"])
+        if len(particle_group_by_index) != int(scene.ParticleCount):
+            raise RuntimeError(
+                "native contact telemetry does not map every cloth particle to one garment group"
+            )
         _log(
             "seam-stitch-index-map="
             + json.dumps(
@@ -1993,6 +2007,19 @@ def run_acceptance() -> None:
             _events()
             base = scene.Proxy._base_or_restore()
             backend = base.backend
+            native_contacts = native_body_contact_snapshot(
+                backend,
+                particle_group_by_index,
+            )
+            if native_contacts.get("available") is not True:
+                raise RuntimeError(
+                    "native mannequin-contact telemetry is unavailable: "
+                    + str(native_contacts.get("reason", "unknown native contact API failure"))
+                )
+            _log(
+                "native-body-contact-step=%d %s"
+                % (step, json.dumps(native_contacts, sort_keys=True))
+            )
             before_body_projection = getattr(
                 backend,
                 "inter_cloth_metrics_before_body_projection",

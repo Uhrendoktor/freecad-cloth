@@ -33,6 +33,7 @@ from tests.support.pbd_contact_helpers import (
     append_optional_ladder_piece,
     configure_ladder_scene,
     events,
+    native_body_contact_snapshot,
     nearest_surface_distance,
     position_bounds,
 )
@@ -43,6 +44,72 @@ PBD_COLLISION_MAX_CELLS = 256
 
 if TYPE_CHECKING:
     from tests.support.pbd_contact_helpers import _EventApplication
+
+
+def test_native_body_contact_snapshot_reports_groups_friction_impulses_and_tangent_speed() -> None:
+    """Read the real pyPBD contact fields and preserve garment-particle ownership."""
+    first_info = np.zeros((3, 5), dtype=np.float64)
+    first_info[:, 2] = (0.0, 1.0, 0.0)
+    first_info[:, 3] = (1.0, 0.0, 0.0)
+    second_info = np.zeros((3, 5), dtype=np.float64)
+    second_info[:, 2] = (0.0, 1.0, 0.0)
+    second_info[:, 3] = (0.0, 0.0, 1.0)
+    contacts = (
+        SimpleNamespace(
+            bodies=(2, 0),
+            constraintInfo=first_info,
+            frictionCoeff=0.85,
+            sum_impulses=2.5,
+        ),
+        SimpleNamespace(
+            bodies=(8, 0),
+            constraintInfo=second_info,
+            frictionCoeff=0.85,
+            sum_impulses=1.5,
+        ),
+    )
+    velocities = {
+        2: np.asarray((2.0, 0.25, 0.0), dtype=np.float64),
+        8: np.asarray((0.0, -0.5, 1.0), dtype=np.float64),
+    }
+    particles = SimpleNamespace(getVelocity=lambda index: velocities[index])
+    model = SimpleNamespace(
+        getParticleRigidBodyContactConstraints=lambda: contacts,
+        getParticles=lambda: particles,
+    )
+    backend = SimpleNamespace(_model=model)
+
+    snapshot = native_body_contact_snapshot(
+        backend,
+        {2: "shirt", 8: "skirt"},
+    )
+
+    assert snapshot["available"] is True
+    assert snapshot["contact_count"] == 2
+    summaries = snapshot["group_summaries"]
+    assert summaries["shirt"]["contact_count"] == 1
+    assert summaries["shirt"]["particle_indices"] == [2]
+    assert summaries["shirt"]["body_indices"] == [0]
+    assert summaries["shirt"]["friction_coefficients"] == [0.85]
+    assert summaries["shirt"]["normal_impulse_sum"] == pytest.approx(2.5)
+    assert summaries["shirt"]["maximum_absolute_tangent_speed_mm_s"] == pytest.approx(2000.0)
+    assert summaries["skirt"]["contact_count"] == 1
+    assert summaries["skirt"]["particle_indices"] == [8]
+    assert summaries["skirt"]["normal_impulse_sum"] == pytest.approx(1.5)
+    assert summaries["skirt"]["maximum_absolute_tangent_speed_mm_s"] == pytest.approx(1000.0)
+    fastest = snapshot["fastest_tangential_contacts"]
+    assert fastest[0]["garment_group"] == "shirt"
+    assert fastest[0]["tangent_speed_mm_s"] == pytest.approx(2000.0)
+
+
+def test_native_body_contact_snapshot_marks_missing_native_api_unavailable() -> None:
+    """An absent contact binding must never be reported as a successful zero count."""
+    snapshot = native_body_contact_snapshot(SimpleNamespace(), {})
+
+    assert snapshot == {
+        "available": False,
+        "reason": "native pyPBD particle-rigid-body contact API is unavailable",
+    }
 
 
 def test_surface_distance_fallback_uses_spatial_index() -> None:

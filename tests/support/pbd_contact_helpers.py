@@ -1314,6 +1314,168 @@ def build_proximity_mesh(collision_surface: CollisionSurface) -> _ProximityMesh 
         return None
 
 
+def native_body_contact_snapshot(
+    backend: object,
+    particle_group_by_index: Mapping[int, str],
+) -> JsonObject:
+    """Summarize the latest native pyPBD particle/rigid-body contacts without mutation.
+
+    The native contact vector represents the most recent solver collision pass.
+    Contact tangents and velocities are in pyPBD coordinates; speed outputs are
+    converted from metres/second to millimetres/second.
+
+    Args:
+        backend: Initialized production PBD backend exposing its native model.
+        particle_group_by_index: Global cloth particle index to garment-group mapping.
+
+    Returns:
+        JSON-safe availability, per-group contact/impulse/speed summaries and a
+        bounded sample of the highest tangential-speed contacts. An unavailable
+        binding is reported explicitly rather than being mistaken for zero contacts.
+    """
+    import numpy as np
+
+    model = getattr(backend, "_model", None)
+    contact_reader = getattr(model, "getParticleRigidBodyContactConstraints", None)
+    particle_reader = getattr(model, "getParticles", None)
+    if not callable(contact_reader) or not callable(particle_reader):
+        return {
+            "available": False,
+            "reason": "native pyPBD particle-rigid-body contact API is unavailable",
+        }
+
+    try:
+        contacts = tuple(contact_reader())
+        particles = particle_reader()
+        velocity_reader = getattr(particles, "getVelocity", None)
+        if not callable(velocity_reader):
+            return {
+                "available": False,
+                "reason": "native pyPBD particle velocity API is unavailable",
+            }
+
+        grouped: dict[str, dict[str, object]] = {}
+        records: list[dict[str, JsonValue]] = []
+        for contact_index, contact in enumerate(contacts):
+            bodies = tuple(int(value) for value in contact.bodies)
+            if len(bodies) != 2:
+                return {
+                    "available": False,
+                    "reason": "native contact does not expose a particle/body index pair",
+                }
+            particle_index, body_index = bodies
+            info = np.asarray(contact.constraintInfo, dtype=np.float64)
+            if info.shape != (3, 5) or not bool(np.isfinite(info).all()):
+                return {
+                    "available": False,
+                    "reason": "native contact constraintInfo is not a finite 3-by-5 matrix",
+                }
+            velocity = np.asarray(
+                velocity_reader(particle_index), dtype=np.float64
+            ).reshape(-1)
+            if velocity.shape != (3,) or not bool(np.isfinite(velocity).all()):
+                return {
+                    "available": False,
+                    "reason": "native contact particle velocity is not a finite XYZ vector",
+                }
+
+            normal = info[:, 2]
+            tangent = info[:, 3]
+            normal_length = float(np.linalg.norm(normal))
+            tangent_length = float(np.linalg.norm(tangent))
+            if normal_length <= 1e-12 or tangent_length <= 1e-12:
+                return {
+                    "available": False,
+                    "reason": "native contact normal or tangent is degenerate",
+                }
+            normal = normal / normal_length
+            tangent = tangent / tangent_length
+            tangent_speed_mm_s = float(np.dot(velocity, tangent)) * 1000.0
+            normal_speed_mm_s = float(np.dot(velocity, normal)) * 1000.0
+            friction = float(contact.frictionCoeff)
+            impulse = float(contact.sum_impulses)
+            if not math.isfinite(friction) or not math.isfinite(impulse):
+                return {
+                    "available": False,
+                    "reason": "native contact friction or impulse is non-finite",
+                }
+            group_id = str(particle_group_by_index.get(particle_index, "unassigned"))
+            aggregate = grouped.setdefault(
+                group_id,
+                {
+                    "contact_count": 0,
+                    "particle_indices": set(),
+                    "body_indices": set(),
+                    "friction_coefficients": set(),
+                    "normal_impulse_sum": 0.0,
+                    "maximum_normal_impulse": 0.0,
+                    "absolute_tangent_speeds_mm_s": [],
+                    "absolute_normal_speeds_mm_s": [],
+                },
+            )
+            aggregate["contact_count"] = int(aggregate["contact_count"]) + 1
+            cast("set[int]", aggregate["particle_indices"]).add(particle_index)
+            cast("set[int]", aggregate["body_indices"]).add(body_index)
+            cast("set[float]", aggregate["friction_coefficients"]).add(friction)
+            aggregate["normal_impulse_sum"] = (
+                float(aggregate["normal_impulse_sum"]) + impulse
+            )
+            aggregate["maximum_normal_impulse"] = max(
+                float(aggregate["maximum_normal_impulse"]), impulse
+            )
+            cast("list[float]", aggregate["absolute_tangent_speeds_mm_s"]).append(
+                abs(tangent_speed_mm_s)
+            )
+            cast("list[float]", aggregate["absolute_normal_speeds_mm_s"]).append(
+                abs(normal_speed_mm_s)
+            )
+            records.append(
+                {
+                    "contact_index": contact_index,
+                    "particle_index": particle_index,
+                    "garment_group": group_id,
+                    "body_index": body_index,
+                    "friction_coefficient": friction,
+                    "normal_impulse": impulse,
+                    "tangent_speed_mm_s": tangent_speed_mm_s,
+                    "normal_speed_mm_s": normal_speed_mm_s,
+                }
+            )
+    except (AttributeError, IndexError, TypeError, ValueError, OverflowError) as exc:
+        return {
+            "available": False,
+            "reason": "native pyPBD contact snapshot failed: " + str(exc),
+        }
+
+    group_records: dict[str, JsonValue] = {}
+    for group_id, aggregate in sorted(grouped.items()):
+        tangent_speeds = cast("list[float]", aggregate["absolute_tangent_speeds_mm_s"])
+        normal_speeds = cast("list[float]", aggregate["absolute_normal_speeds_mm_s"])
+        group_records[group_id] = {
+            "contact_count": int(aggregate["contact_count"]),
+            "unique_particle_count": len(cast("set[int]", aggregate["particle_indices"])),
+            "particle_indices": sorted(cast("set[int]", aggregate["particle_indices"])),
+            "body_indices": sorted(cast("set[int]", aggregate["body_indices"])),
+            "friction_coefficients": sorted(
+                cast("set[float]", aggregate["friction_coefficients"])
+            ),
+            "normal_impulse_sum": float(aggregate["normal_impulse_sum"]),
+            "maximum_normal_impulse": float(aggregate["maximum_normal_impulse"]),
+            "mean_absolute_tangent_speed_mm_s": (
+                sum(tangent_speeds) / len(tangent_speeds) if tangent_speeds else 0.0
+            ),
+            "maximum_absolute_tangent_speed_mm_s": max(tangent_speeds, default=0.0),
+            "maximum_absolute_normal_speed_mm_s": max(normal_speeds, default=0.0),
+        }
+    records.sort(key=lambda item: (-abs(float(item["tangent_speed_mm_s"])), int(item["contact_index"])))
+    return {
+        "available": True,
+        "contact_count": len(records),
+        "group_summaries": group_records,
+        "fastest_tangential_contacts": records[:16],
+    }
+
+
 def position_bounds(points: Sequence[Sequence[float]]) -> dict[str, float]:
     """Compute axis-aligned coordinate bounds using vectorized NumPy reductions.
 
