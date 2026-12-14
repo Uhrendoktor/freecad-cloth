@@ -8,6 +8,20 @@ This is an offline, artifact-only benchmark seed. It compares three evidence con
 
 The dataset currently contains **three matched triplets**: (1) a metric-pass / visual-quality-reject layered outfit, (2) a technically passing two-panel tunic whose fit heuristic returns `review_required`, and (3) a pin-free two-group contact-correction time series. The tunic remains an uncertain fit-review case, not a confirmed positive garment-fit result. The third case records eight independent-group contact pairs and five corrected particles at step 5, followed by the requested 8 mm hem clearance and zero residual contacts at steps 15/60; its visual fit is not independently adjudicated. Together these cases provide partial diagnostic coverage but do not complete the six required case families: four remain `not_seeded`, while garment-group contact-vs-clearance and valid-drape/topology/seam/fit-measurement remain `partial`; see `dataset.json`. The separate shoulder-seam divergence example remains supplementary because its final manifest and FCStd are missing. The benchmark status remains `seeded_partial_not_accepted`.
 
+## Provenance retention
+
+The repository-wide completed-run cap preserves every workflow run referenced by
+`matched_cases` and `supplementary_cases` in this versioned dataset. The
+maintenance cleanup reads all nested `workflow_run_id` values before selecting
+deletions; those runs are retained in addition to the ordinary ten-run history
+cap. If a pinned run is absent from the completed-run inventory or the dataset
+cannot be read, cleanup fails closed and deletes nothing. This keeps the frozen
+artifact hashes and provenance links below usable as the repository continues
+to prune unrelated workflow history.
+
+The retention contract is covered by deterministic tests in
+`tests/test_ci_configuration.py`.
+
 ## Provenance
 
 Matched case `layered-outfit-metric-pass-visual-reject` uses:
