@@ -126,8 +126,8 @@ def test_boundary_particle_distance_is_persistent_and_clamped_to_global_spacing(
     """Create the local boundary control and preserve it within the global limit."""
 
     class Feature:
-        def addProperty(self, _type_name: str, _name: str, _group: str) -> Feature:
-            return self
+        def addProperty(self, _type_name: str, _name: str, _group: str) -> None:
+            pass
 
     scene = Feature()
     ensure_quality_properties(scene)

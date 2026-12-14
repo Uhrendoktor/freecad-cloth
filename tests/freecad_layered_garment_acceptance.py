@@ -2378,9 +2378,7 @@ def run_acceptance() -> None:
 
         if abs(float(scene.FabricFriction) - saved_fabric_friction) > 1e-9:
             raise RuntimeError("mannequin contact friction did not survive save/reload")
-        if (
-            abs(float(scene.BoundaryParticleDistance) - saved_boundary_particle_distance) > 1e-9
-        ):
+        if abs(float(scene.BoundaryParticleDistance) - saved_boundary_particle_distance) > 1e-9:
             raise RuntimeError("boundary particle spacing did not survive save/reload")
 
         restored_step_count = int(scene.Steps)

@@ -642,9 +642,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     scene_map_evidence = manifest.get("scene_map")
     _require(isinstance(scene_map_evidence, dict), "scene map is missing")
     scene_particle_distance = _number(scene_map_evidence, "particle_distance_mm")
-    scene_boundary_particle_distance = _number(
-        scene_map_evidence, "boundary_particle_distance_mm"
-    )
+    scene_boundary_particle_distance = _number(scene_map_evidence, "boundary_particle_distance_mm")
     _require(
         abs(scene_particle_distance - particle_distance) <= 1e-9,
         "scene map global particle spacing disagrees with outfit configuration",

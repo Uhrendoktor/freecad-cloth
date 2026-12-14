@@ -228,9 +228,11 @@ def test_boundary_spacing_refines_seams_without_refining_interior_area() -> None
     )
     globally_fine = quality_piece_mesh(piece_obj, 100.0, 13.0, piece_ir=piece_ir)
 
-    assert [len(edge) for edge in local[2]] == [
-        len(edge) for edge in globally_fine[2]
-    ], "Local boundary resolution must match the requested fine seam sampling."
+    local_edge_counts = [len(edge) for edge in local[2]]
+    fine_edge_counts = [len(edge) for edge in globally_fine[2]]
+    assert local_edge_counts == fine_edge_counts, (
+        "Local boundary resolution must match the requested fine seam sampling."
+    )
     assert len(local[0]) > len(coarse[0]), (
         "Local boundary resolution must add real semantic edge vertices."
     )
