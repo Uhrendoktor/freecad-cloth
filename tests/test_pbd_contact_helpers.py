@@ -113,8 +113,6 @@ def test_native_body_contact_snapshot_marks_missing_model_unavailable() -> None:
     }
 
 
-
-
 def test_body_projection_applies_coulomb_limited_tangential_friction() -> None:
     """Use body-shell correction distance as the normal impulse budget for friction."""
     velocities = {0: np.asarray((1.0, -0.5, 0.0), dtype=np.float64)}
@@ -125,9 +123,7 @@ def test_body_projection_applies_coulomb_limited_tangential_friction() -> None:
         SimpleNamespace(
             getVelocity=lambda index: velocities[index],
             setVelocity=lambda index, value: velocities.__setitem__(index, np.asarray(value)),
-            setPosition=lambda index, value: native_positions.__setitem__(
-                index, np.asarray(value)
-            ),
+            setPosition=lambda index, value: native_positions.__setitem__(index, np.asarray(value)),
         ),
     )
     backend = PositionBasedDynamicsBackend.__new__(PositionBasedDynamicsBackend)
