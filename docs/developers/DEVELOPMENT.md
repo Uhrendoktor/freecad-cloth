@@ -133,9 +133,9 @@ Equivalent GUI cases use a matrix. Expensive visual and simulation cases remain 
 
 ### Runtime budget
 
-Every FreeCAD application invocation is hard-capped at 120 seconds. The surrounding container action is capped at 130 seconds, leaving a small termination/diagnostic margin. Timeouts are intentional: an acceptance or screenshot task that cannot complete inside this budget is treated as a performance regression rather than allowed to hang.
+Every FreeCAD application invocation uses the 120-second default from `pyproject.toml`. The canonical workflow applies documented, per-invocation overrides only to heavier acceptance workloads: 180 seconds for the avatar ladder and avatar-shape editor; 360 seconds for the cube ladder, simulation-quality, simulation turntable and blanket visual cases; and 600 seconds for layered-outfit and full tunic production audits. The action validates overrides against a 600-second maximum and applies them to both the FreeCAD process and its outer container command. Other FreeCAD calls retain the default. Container-only Python/UI command budgets are separate and do not alter the application timeout. See [CI configuration](CI_CONFIGURATION.md) for the complete ownership and routing contract.
 
-The 120-second budget applies to FreeCAD acceptance, screenshot, turntable, and simulation invocations. Registry image pulls are infrastructure operations and use one bounded 180-second transfer instead of restarting partial downloads at 60-second intervals; this keeps cold-cache CI reliable without extending the FreeCAD execution budget.
+Timeouts remain bounded: an acceptance or screenshot task that exceeds its assigned budget is stopped rather than allowed to hang. Registry image pulls are infrastructure operations and use one bounded 180-second transfer instead of restarting partial downloads at 60-second intervals; this keeps cold-cache CI reliable without extending any FreeCAD application budget.
 
 The immutable PBD image contains the Python packages required by the FreeCAD acceptance suite, avoiding per-test package installation. Self-hosted runners reuse an already-present immutable image and only pull it on a cache miss.
 
