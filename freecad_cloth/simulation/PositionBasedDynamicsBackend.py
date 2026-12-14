@@ -1171,7 +1171,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             if skip_zero_directions and float(np.linalg.norm(normal)) <= 1e-10:
                 continue
             normal_pbd = np.asarray((normal[0], normal[2], normal[1]), dtype=np.float64)
-            velocity = np.asarray(particles.getVelocity(index), dtype=np.float64)
+            velocity = np.asarray(particles.getVelocity(index), dtype=np.float64).copy()
             velocity_changed = False
             inward_speed = float(np.dot(velocity, normal_pbd))
             if inward_speed < 0.0:
