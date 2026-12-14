@@ -1154,7 +1154,9 @@ def benchmark_pinned_container_image_tags(
                 if len(image_sha) not in {32, COMMIT_SHA_HEX_LENGTH, 64} or any(
                     char not in string.hexdigits for char in image_sha
                 ):
-                    raise RuntimeError("benchmark container image tag must be an immutable hexadecimal tag")
+                    raise RuntimeError(
+                        "benchmark container image tag must be an immutable hexadecimal tag"
+                    )
                 image_shas.add(image_sha)
             collect(item)
 
