@@ -709,6 +709,7 @@ def _resolve_rest_shape_positions_by_piece(
             )
     return rest_positions
 
+
 def _piece_mesh(piece, start_height, piece_ir=None):
     """Triangulate one PatternPiece and place its mesh vertices in world coordinates.
 
