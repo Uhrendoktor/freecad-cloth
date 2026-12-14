@@ -109,7 +109,6 @@ class _PBDBackend(Protocol):
     """Deterministic solver state consumed by the diagnostic ladder."""
 
     solver_collision_surface: CollisionSurface
-    _model: _NativePBDModel
 
     def positions(self) -> Sequence[Point3]:
         """Return the backend's current particle coordinates."""
@@ -1380,7 +1379,12 @@ def native_body_contact_snapshot(
     import numpy as np
 
     try:
-        model = backend._model
+        model = cast("_NativePBDModel | None", getattr(backend, "_model", None))
+        if model is None:
+            return {
+                "available": False,
+                "reason": "native pyPBD contact model is unavailable on the active backend",
+            }
         contacts = tuple(model.getParticleRigidBodyContactConstraints())
         particles = model.getParticles()
         grouped: dict[str, _NativeContactGroupTelemetry] = {}
