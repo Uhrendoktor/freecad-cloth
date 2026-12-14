@@ -143,9 +143,7 @@ def _validate_properties(scene: _QualityScene) -> None:
     scene.InterClothClearance = max(0.01, clearance) if isfinite(clearance) else 1.0
     scene.GarmentGroups = [str(value) for value in scene.GarmentGroups]
     scene.GarmentBodyClearanceByGroup = [str(value) for value in scene.GarmentBodyClearanceByGroup]
-    scene.GarmentRestShapeEaseByPiece = [
-        str(value) for value in scene.GarmentRestShapeEaseByPiece
-    ]
+    scene.GarmentRestShapeEaseByPiece = [str(value) for value in scene.GarmentRestShapeEaseByPiece]
     scene.InterClothContactCount = max(0, int(scene.InterClothContactCount))
     scene.InterClothRemainingContactCount = max(0, int(scene.InterClothRemainingContactCount))
     scene.InterClothCorrectedParticleCount = max(0, int(scene.InterClothCorrectedParticleCount))
