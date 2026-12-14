@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from functools import lru_cache
 from itertools import starmap
-from math import isfinite
+from math import hypot, isfinite
 from typing import TYPE_CHECKING, Protocol, Self, TypedDict, cast
 
 from freecad_cloth.common.garment_document import FreeCADDocumentObjectProtocol
@@ -168,6 +168,7 @@ class _SimulationFeature(_MeshObjectKey, Protocol):
     SeamSelection: list[str]
     GarmentGroups: list[str]
     GarmentBodyClearanceByGroup: list[str]
+    GarmentRestShapeEaseByPiece: list[str]
     InterClothClearance: float
     InterClothContactCount: int
     InterClothRemainingContactCount: int
@@ -459,6 +460,9 @@ def _simulation_source_signature(obj, pieces):
         tuple(
             sorted(str(value) for value in getattr(obj, "GarmentBodyClearanceByGroup", ()) or ())
         ),
+        tuple(
+            sorted(str(value) for value in getattr(obj, "GarmentRestShapeEaseByPiece", ()) or ())
+        ),
     )
     friction_signature = float(getattr(obj, "FabricFriction", 0.5))
     return (
@@ -607,6 +611,109 @@ def _resolve_garment_body_clearance_by_particle(
         raise ValueError(msg)
     return tuple(float(value) for value in particle_clearances if value is not None)
 
+
+
+
+def _resolve_rest_shape_positions_by_piece(
+    obj: _SimulationFeature,
+    panel_data: Mapping[str, _PanelSimulationData],
+    positions: Sequence[Sequence[float]],
+) -> dict[int, tuple[float, float, float]]:
+    """Build radial rest-position overrides for selected sewn garment pieces.
+
+    The native model keeps current particle positions and strain-constraint rest
+    positions separately. This helper contracts selected piece reference positions
+    around the shared garment centre while preserving the collision-safe current
+    positions assembled from the authored PatternPieces.
+
+    Args:
+        obj: Simulation feature with persisted piece-id/ease entries.
+        panel_data: Resolved per-piece offsets and vertex counts in global solver order.
+        positions: Current authored mesh vertices in FreeCAD world millimetres.
+
+    Returns:
+        Sparse global particle-index to contracted XYZ rest-position mapping.
+
+    Raises:
+        ValueError: If an entry is malformed, a piece is missing, or its geometry
+            cannot support the requested radial contraction.
+    """
+    entries = tuple(
+        str(value) for value in getattr(obj, "GarmentRestShapeEaseByPiece", ()) or ()
+    )
+    if not entries:
+        return {}
+
+    ease_by_piece: dict[str, float] = {}
+    selected_indices_by_piece: dict[str, tuple[int, ...]] = {}
+    all_selected_indices: list[int] = []
+    for entry in entries:
+        piece_id, separator, ease_text = entry.partition("|")
+        piece_id = piece_id.strip()
+        ease_text = ease_text.strip()
+        if not separator or not piece_id or not ease_text:
+            raise ValueError(
+                "GarmentRestShapeEaseByPiece entries must use 'piece-id|millimetres'"
+            )
+        if piece_id in ease_by_piece:
+            raise ValueError(f"duplicate rest-shape ease for pattern piece {piece_id!r}")
+        try:
+            ease_mm = float(ease_text)
+        except ValueError as exc:
+            raise ValueError(f"invalid rest-shape ease for pattern piece {piece_id!r}") from exc
+        if not isfinite(ease_mm) or ease_mm <= 0.0:
+            raise ValueError(
+                f"rest-shape ease for pattern piece {piece_id!r} must be positive and finite"
+            )
+        data = panel_data.get(piece_id)
+        if data is None:
+            raise ValueError(f"rest-shape ease references missing pattern piece {piece_id!r}")
+        start = int(data["offset"])
+        count = int(data["vertex_count"])
+        indices = tuple(range(start, start + count))
+        if not indices or indices[0] < 0 or indices[-1] >= len(positions):
+            raise ValueError(f"rest-shape piece {piece_id!r} has an invalid particle range")
+        ease_by_piece[piece_id] = ease_mm
+        selected_indices_by_piece[piece_id] = indices
+        all_selected_indices.extend(indices)
+
+    if len(all_selected_indices) != len(set(all_selected_indices)):
+        raise ValueError("rest-shape pieces overlap in the global particle ordering")
+
+    selected_points: dict[int, tuple[float, float, float]] = {}
+    for index in all_selected_indices:
+        point = tuple(float(value) for value in positions[index])
+        if len(point) != 3 or not all(isfinite(value) for value in point):
+            raise ValueError("rest-shape source positions must be finite XYZ coordinates")
+        selected_points[index] = (point[0], point[1], point[2])
+
+    center_x = 0.5 * (
+        min(point[0] for point in selected_points.values())
+        + max(point[0] for point in selected_points.values())
+    )
+    center_y = 0.5 * (
+        min(point[1] for point in selected_points.values())
+        + max(point[1] for point in selected_points.values())
+    )
+    rest_positions: dict[int, tuple[float, float, float]] = {}
+    for piece_id, indices in selected_indices_by_piece.items():
+        ease_mm = ease_by_piece[piece_id]
+        for index in indices:
+            x, y, z = selected_points[index]
+            delta_x = x - center_x
+            delta_y = y - center_y
+            radius = hypot(delta_x, delta_y)
+            if radius <= ease_mm + 1e-9:
+                raise ValueError(
+                    f"rest-shape ease collapses pattern piece {piece_id!r} at particle {index}"
+                )
+            scale = (radius - ease_mm) / radius
+            rest_positions[index] = (
+                center_x + delta_x * scale,
+                center_y + delta_y * scale,
+                z,
+            )
+    return rest_positions
 
 def _piece_mesh(piece, start_height, piece_ir=None):
     """Triangulate one PatternPiece and place its mesh vertices in world coordinates.
@@ -998,6 +1105,11 @@ class SimulationProxy:
             inter_cloth_groups,
             len(positions),
         )
+        rest_positions_by_particle = _resolve_rest_shape_positions_by_piece(
+            obj,
+            panel_data,
+            positions,
+        )
         system.add_stitches(seam_pairs)
         first = panel_data[str(pieces[0].PieceId)] if pieces else None
         boundary = (
@@ -1023,6 +1135,7 @@ class SimulationProxy:
             inter_cloth_clearance_mm=inter_cloth_clearance,
             body_clearance_by_particle_mm=body_clearance_by_particle,
             friction_coefficient=float(getattr(obj, "FabricFriction", 0.5)),
+            rest_positions_by_particle_mm=rest_positions_by_particle,
         )
         self.panel_indices = {}
         self.panel_triangles = {}
