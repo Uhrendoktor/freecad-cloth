@@ -27,7 +27,7 @@ The project-wide supported Python baseline is **3.12 or newer**. This is reflect
 
 ## PositionBasedDynamics status
 
-The PositionBasedDynamics adapter is the production runtime boundary. PatternIR/SewingGraph/DrapeTarget remain authoritative; `ClothBackend` isolates FreeCAD document code from PositionBasedDynamics APIs.
+The PositionBasedDynamics adapter is the production runtime boundary. PatternIR/SewingGraph/DrapeTarget remain authoritative; `ClothSimulationBackend` isolates FreeCAD document code from PositionBasedDynamics APIs.
 
 The deterministic `ClothSystem` is input construction and validation logic, not a second physics backend. There is no XPBD fallback or runtime solver registry.
 
