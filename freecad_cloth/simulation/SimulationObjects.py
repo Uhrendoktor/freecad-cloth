@@ -636,9 +636,7 @@ def _resolve_rest_shape_positions_by_piece(
         ValueError: If an entry is malformed, a piece is missing, or its geometry
             cannot support the requested radial contraction.
     """
-    entries = tuple(
-        str(value) for value in getattr(obj, "GarmentRestShapeEaseByPiece", ()) or ()
-    )
+    entries = tuple(str(value) for value in getattr(obj, "GarmentRestShapeEaseByPiece", ()) or ())
     if not entries:
         return {}
 
@@ -650,9 +648,7 @@ def _resolve_rest_shape_positions_by_piece(
         piece_id = piece_id.strip()
         ease_text = ease_text.strip()
         if not separator or not piece_id or not ease_text:
-            raise ValueError(
-                "GarmentRestShapeEaseByPiece entries must use 'piece-id|millimetres'"
-            )
+            raise ValueError("GarmentRestShapeEaseByPiece entries must use 'piece-id|millimetres'")
         if piece_id in ease_by_piece:
             raise ValueError(f"duplicate rest-shape ease for pattern piece {piece_id!r}")
         try:
