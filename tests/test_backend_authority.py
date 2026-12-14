@@ -19,6 +19,7 @@ from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
     _NativePBDModel,
     _NativePBDSimulation,
     _pbd_collision_sdf_cache_key,
+    _validated_rest_positions,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -236,6 +237,53 @@ def test_fabric_contact_friction_rejects_values_outside_the_supported_range(
 
     with pytest.raises(ValueError, match="fabric friction coefficient"):
         _validated_friction_coefficient(coefficient)
+
+
+def test_native_rest_positions_preserve_current_particle_positions() -> None:
+    """Apply the rest-shape API without changing the native current particle coordinates."""
+    assignments: list[tuple[int, tuple[float, float, float]]] = []
+
+    class _Particles:
+        def setPosition0(self, index: int, position: Sequence[float]) -> None:
+            assignments.append((index, tuple(float(value) for value in position)))
+
+    backend = PositionBasedDynamicsBackend.__new__(PositionBasedDynamicsBackend)
+    backend._rest_positions_by_particle_mm = {3: (120.0, -240.0, 980.0)}
+    backend._initial = SimpleNamespace(
+        particles=[
+            SimpleNamespace(position=lambda: (0.0, 0.0, 0.0)),
+            SimpleNamespace(position=lambda: (0.0, 0.0, 0.0)),
+            SimpleNamespace(position=lambda: (0.0, 0.0, 0.0)),
+            SimpleNamespace(position=lambda: (128.0, -248.0, 980.0)),
+        ]
+    )
+
+    PositionBasedDynamicsBackend._apply_rest_shape_positions(
+        cast("PositionBasedDynamicsBackend", backend),
+        cast("_NativePBDParticles", _Particles()),
+    )
+
+    assert assignments == [(3, (0.12, 0.98, -0.24))]
+
+
+@pytest.mark.parametrize(
+    ("values", "particle_count", "message"),
+    (
+        ({-1: (1.0, 2.0, 3.0)}, 4, "outside the cloth system"),
+        ({4: (1.0, 2.0, 3.0)}, 4, "outside the cloth system"),
+        ({True: (1.0, 2.0, 3.0)}, 4, "indices must be integers"),
+        ({1: (1.0, 2.0)}, 4, "three finite coordinates"),
+        ({1: (1.0, float("nan"), 3.0)}, 4, "three finite coordinates"),
+    ),
+)
+def test_native_rest_position_validation_rejects_invalid_values(
+    values: dict[int, tuple[float, ...]],
+    particle_count: int,
+    message: str,
+) -> None:
+    """Reject invalid sparse rest-shape writes before constructing native constraints."""
+    with pytest.raises(ValueError, match=message):
+        _validated_rest_positions(values, particle_count)
 
 
 def test_native_collision_body_uses_the_configured_fabric_friction(
