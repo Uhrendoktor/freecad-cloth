@@ -10,6 +10,7 @@ from tests.support.assertions import require
 EXPECTED_MATERIALS = {"Cotton", "Silk", "Denim", "Wool"}
 MATERIAL_COMPONENT_COUNT = 3
 
+
 def test_simulation_task_panel_is_headless_importable() -> None:
     """Expose the four supported material presets without importing FreeCAD GUI."""
     require(
@@ -24,6 +25,7 @@ def test_simulation_task_panel_is_headless_importable() -> None:
         message="Each material preset must define stretch, bend, and density values.",
     )
 
+
 def test_material_presets_have_positive_physical_parameters() -> None:
     """Require every material preset to use positive stretch, bend, and density values."""
     require(
@@ -33,6 +35,7 @@ def test_material_presets_have_positive_physical_parameters() -> None:
         ),
         message="All material presets must have positive physical parameters.",
     )
+
 
 def test_task_panel_exposes_freecad_lifecycle_methods_without_gui_import() -> None:
     """Expose the native task-panel lifecycle callbacks to the FreeCAD host."""
@@ -47,6 +50,7 @@ def test_task_panel_exposes_freecad_lifecycle_methods_without_gui_import() -> No
         condition=all(callable(method) for method in lifecycle_methods),
         message="The task panel must expose all five required FreeCAD lifecycle callbacks.",
     )
+
 
 def test_simulation_status_warns_when_the_drape_target_is_not_ready() -> None:
     """Do not mark a finite simulation as ready while its collision target is missing."""
@@ -81,6 +85,7 @@ def test_simulation_status_warns_when_the_drape_target_is_not_ready() -> None:
         message="A finite scene with a missing drape target must receive warning status.",
     )
 
+
 class _ViewportSelection:
     """Capture native selection changes requested by viewport helper buttons."""
 
@@ -95,6 +100,7 @@ class _ViewportSelection:
     def addSelection(self, obj: SimpleNamespace) -> None:
         self.items.append(obj)
         self.calls.append(("select", obj))
+
 
 def _viewport_panel() -> tuple[SimulationTaskPanel, SimpleNamespace, SimpleNamespace]:
     """Build a headless simulation panel with selected cloth/target document objects."""
@@ -111,6 +117,7 @@ def _viewport_panel() -> tuple[SimulationTaskPanel, SimpleNamespace, SimpleNames
     panel.Gui = SimpleNamespace(Selection=_ViewportSelection())
     panel.status = SimpleNamespace()
     return panel, cloth, target_source
+
 
 def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d() -> None:
     """Select the cloth piece and the target's linked source without moving the camera."""
@@ -149,6 +156,7 @@ def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d() -> No
         message="Viewport highlighting must not reorient the camera.",
     )
 
+
 def test_simulation_viewport_actions_are_disabled_without_valid_selection() -> None:
     """Disable select-in-3D buttons when the corresponding selector has no object."""
     panel, _cloth, _target_source = _viewport_panel()
@@ -164,6 +172,7 @@ def test_simulation_viewport_actions_are_disabled_without_valid_selection() -> N
         condition=states == [False, False],
         message="Both viewport actions must be disabled without resolvable scene objects.",
     )
+
 
 def test_simulation_target_viewport_action_rejects_missing_source() -> None:
     """Do not highlight the metadata feature when its Drape Target has no source."""
@@ -194,4 +203,3 @@ def test_simulation_target_viewport_action_rejects_missing_source() -> None:
         condition=updates and updates[-1][1] == "warning",
         message="The missing-source state must be visible as a warning.",
     )
-
