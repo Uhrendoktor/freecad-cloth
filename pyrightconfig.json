@@ -39,7 +39,6 @@
     "freecad_cloth/avatar/_lazy_imports.py",
     "freecad_cloth/avatar/avatar_commands.py",
     "freecad_cloth/bootstrap.py",
-    "freecad_cloth/simulation/_cloth_backend_compat.py"
   ],
   "strict": [
     "freecad_cloth/simulation/DrapeFailureClassifier.py",
