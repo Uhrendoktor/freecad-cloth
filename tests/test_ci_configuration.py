@@ -988,7 +988,15 @@ def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> Non
         json.dumps(
             {
                 "matched_cases": [
-                    {"provenance": {"workflow_run_id": 47140833728}},
+                    {
+                        "provenance": {
+                            "workflow_run_id": 47140833728,
+                            "container_image": (
+                                "ghcr.io/example/pbd-validation:"
+                                "e80b50e5511e1afce9ea9ef1a58682e3"
+                            ),
+                        }
+                    },
                     {"evidence": {"source": {"workflow_run_id": "49107434938"}}},
                 ],
                 "supplementary_cases": [
@@ -1005,6 +1013,9 @@ def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> Non
         49107434938,
         48622429824,
         46917880782,
+    }
+    assert maintenance_cleanup.benchmark_pinned_container_image_shas(dataset_path) == {
+        "e80b50e5511e1afce9ea9ef1a58682e3"
     }
 
 
@@ -1168,10 +1179,12 @@ def test_pinned_benchmark_runs_protect_their_container_image_commits(
         completed_runs,
         maintenance_cleanup.epoch("2026-09-01T00:00:00Z"),
         pinned_run_ids={2},
+        pinned_container_image_shas={"pinned-container-sha"},
     )
 
     assert "main-sha" in protected
     assert "pinned-benchmark-sha" in protected
+    assert "pinned-container-sha" in protected
     assert "unreferenced-old-sha" not in protected
 
 
