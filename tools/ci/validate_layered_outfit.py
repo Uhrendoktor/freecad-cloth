@@ -152,7 +152,7 @@ def _validated_rest_shape_ease_by_piece(
             ease_mm = float(ease_text)
         except ValueError as exc:
             raise ValueError("%s contains a non-numeric ease" % source) from exc
-        _require(isfinite(ease_mm) and ease_mm > 0.0, "%s ease must be positive and finite" % source)
+        _require(math.isfinite(ease_mm) and ease_mm > 0.0, "%s ease must be positive and finite" % source)
         result[piece_id] = ease_mm
     _require(len(result) == 4, "%s must cover four unique waistband panels" % source)
     return result
