@@ -35,6 +35,7 @@ BRANCH_RETENTION_DAYS = 7
 MAX_BRANCH_DELETIONS_PER_RUN = 250
 BRANCH_COMMIT_QUERY_BATCH_SIZE = 40
 COMMIT_SHA_HEX_LENGTH = 40
+PBD_IMAGE_TAG_HEX_LENGTH = 32
 MAX_RUN_DELETIONS_PER_RUN = 100
 MAX_RUN_CAP_DELETIONS_PER_RUN = 4000
 MAX_RUN_DELETE_WORKERS = 12
@@ -1112,10 +1113,10 @@ def benchmark_pinned_workflow_run_ids(dataset_path: Path = BENCHMARK_DATASET_PAT
     return run_ids
 
 
-def benchmark_pinned_container_image_shas(
+def benchmark_pinned_container_image_tags(
     dataset_path: Path = BENCHMARK_DATASET_PATH,
 ) -> set[str]:
-    """Read pinned PBD container-image commit tags from the benchmark dataset.
+    """Read immutable PBD container-image digest tags from the benchmark dataset.
 
     Args:
         dataset_path: Versioned benchmark dataset containing immutable image tags.
@@ -1124,7 +1125,7 @@ def benchmark_pinned_container_image_shas(
         Immutable hexadecimal image tags used by frozen benchmark source artifacts.
 
     Raises:
-        RuntimeError: If a container image tag is malformed or cannot be verified.
+        RuntimeError: If a container image digest tag is malformed or cannot be verified.
     """
     try:
         dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
@@ -1351,7 +1352,7 @@ def _protected_package_shas(
     completed_runs: list[ApiJsonObject],
     run_cutoff: float,
     pinned_run_ids: set[int] | None = None,
-    pinned_container_image_shas: set[str] | None = None,
+    pinned_container_image_tags: set[str] | None = None,
 ) -> set[str]:
     """Collect image tags' protected commits from main and active or retained runs.
 
@@ -1361,8 +1362,8 @@ def _protected_package_shas(
         completed_runs: Completed workflow run records used for retention.
         run_cutoff: Unix timestamp for the active completed-run retention window.
         pinned_run_ids: Benchmark source IDs whose image tags must remain available.
-        pinned_container_image_shas: Exact immutable PBD container-image commit tags
-            recorded by the benchmark dataset.
+        pinned_container_image_tags: Exact immutable PBD image digest tags recorded
+            by the benchmark dataset.
 
     Returns:
         Protected commit SHAs, including main and active or retained run heads.
@@ -1375,7 +1376,7 @@ def _protected_package_shas(
         if isinstance(main_sha, str):
             protected.add(main_sha)
     pinned = set() if pinned_run_ids is None else set(pinned_run_ids)
-    protected.update(pinned_container_image_shas or set())
+    protected.update(pinned_container_image_tags or set())
     for run in completed_runs:
         created_at, sha, run_id = (
             run.get("created_at"),
@@ -1424,7 +1425,7 @@ def main() -> int:
     open_heads, protected_shas, open_pr_numbers = _open_pull_request_refs(repo)
     default_branch = _default_branch_for_repo(repo)
     pinned_run_ids = benchmark_pinned_workflow_run_ids()
-    pinned_container_image_shas = benchmark_pinned_container_image_shas()
+    pinned_container_image_tags = benchmark_pinned_container_image_tags()
     if args.branches_and_runs_only:
         branches_seen, removed_branches, branch_pending = _cleanup_stale_branches(
             repo, open_heads, open_pr_numbers, default_branch, branch_cutoff
@@ -1462,7 +1463,7 @@ def main() -> int:
         completed_runs,
         run_cutoff,
         pinned_run_ids=pinned_run_ids,
-        pinned_container_image_shas=pinned_container_image_shas,
+        pinned_container_image_tags=pinned_container_image_tags,
     )
     package_result = cleanup_pbd_package_versions(repo, protected_shas, run_cutoff)
     sys.stdout.write(
