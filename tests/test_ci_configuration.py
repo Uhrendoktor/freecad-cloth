@@ -1036,9 +1036,27 @@ def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> Non
         48622429824,
         46917880782,
     }
-    assert maintenance_cleanup.benchmark_pinned_container_image_shas(dataset_path) == {
+    assert maintenance_cleanup.benchmark_pinned_container_image_tags(dataset_path) == {
         "e80b50e5511e1afce9ea9ef1a58682e3"
     }
+
+
+@pytest.mark.parametrize("bad_tag", ("e80b50e5511e1afce9ea9ef1a58682e", "e80b50e5511e1afce9ea9ef1a58682e3a9"))
+def test_benchmark_dataset_rejects_invalid_container_image_tags(
+    tmp_path: Path,
+    bad_tag: str,
+) -> None:
+    """Reject mutable or malformed PBD image tags before package cleanup begins."""
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(
+        json.dumps(
+            {"matched_cases": [{"provenance": {"container_image": f"ghcr.io/example/pbd-validation:{bad_tag}"}}]}
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="32-character SHA-256 digest prefix"):
+        maintenance_cleanup.benchmark_pinned_container_image_tags(dataset_path)
 
 
 @pytest.mark.parametrize("bad_run_id", (True, 0, -1, "not-a-run-id"))
@@ -1199,7 +1217,7 @@ def test_pinned_benchmark_runs_protect_their_container_image_commits(
         completed_runs,
         maintenance_cleanup.epoch("2026-09-01T00:00:00Z"),
         pinned_run_ids={2},
-        pinned_container_image_shas={"pinned-container-sha"},
+        pinned_container_image_tags={"pinned-container-sha"},
     )
 
     assert "main-sha" in protected
