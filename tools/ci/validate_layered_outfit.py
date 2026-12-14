@@ -119,6 +119,45 @@ def _validated_body_clearance_by_group(
     return result
 
 
+def _validated_rest_shape_ease_by_piece(
+    value: object,
+    piece_ids: set[str],
+    source: str,
+) -> dict[str, float]:
+    """Validate persisted radial rest-shape ease for exactly four waistband panels.
+
+    Args:
+        value: Candidate list of piece-id/ease string entries.
+        piece_ids: Complete native PatternPiece identity inventory.
+        source: Human-readable manifest section used in validation errors.
+
+    Returns:
+        PatternPiece IDs mapped to positive radial rest-shape ease in millimetres.
+    """
+    _require(
+        isinstance(value, list) and len(value) == 4,
+        "%s must record exactly four waistband rest-shape ease entries" % source,
+    )
+    result: dict[str, float] = {}
+    for entry in value:
+        _require(
+            isinstance(entry, str) and "|" in entry,
+            "%s entries must use piece-id|millimetres" % source,
+        )
+        piece_id, ease_text = entry.split("|", 1)
+        piece_id = piece_id.strip()
+        _require(bool(piece_id) and piece_id in piece_ids, "%s references an unknown piece" % source)
+        _require(piece_id not in result, "%s contains a duplicate pattern piece" % source)
+        try:
+            ease_mm = float(ease_text)
+        except ValueError as exc:
+            raise ValueError("%s contains a non-numeric ease" % source) from exc
+        _require(isfinite(ease_mm) and ease_mm > 0.0, "%s ease must be positive and finite" % source)
+        result[piece_id] = ease_mm
+    _require(len(result) == 4, "%s must cover four unique waistband panels" % source)
+    return result
+
+
 def _validated_vertical_layer_interfaces(
     value: JsonValue,
     clearance_mm: float,
@@ -540,7 +579,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(isinstance(manifest, dict), "layered outfit manifest root must be an object")
     _require(
         manifest.get("schema") == "freecad-cloth.layered-outfit"
-        and manifest.get("schema_version") == 6,
+        and manifest.get("schema_version") == 7,
         "unsupported layered outfit manifest schema",
     )
 
@@ -624,6 +663,11 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         clearance,
         "manifest outfit",
     )
+    rest_shape_ease_by_piece = _validated_rest_shape_ease_by_piece(
+        outfit.get("rest_shape_ease_by_piece_mm"),
+        {str(value) for value in piece_ids},
+        "manifest outfit rest-shape ease",
+    )
     mannequin_friction = _number(outfit, "mannequin_contact_friction_coefficient")
     _require(
         0.0 <= mannequin_friction <= 1.0,
@@ -650,6 +694,15 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(
         abs(scene_boundary_particle_distance - boundary_particle_distance) <= 1e-9,
         "scene map boundary particle spacing disagrees with outfit configuration",
+    )
+    scene_rest_shape_ease_by_piece = _validated_rest_shape_ease_by_piece(
+        scene_map_evidence.get("rest_shape_ease_by_piece_mm"),
+        {str(value) for value in piece_ids},
+        "scene map rest-shape ease",
+    )
+    _require(
+        scene_rest_shape_ease_by_piece == rest_shape_ease_by_piece,
+        "scene map rest-shape ease disagrees with outfit configuration",
     )
     scene_map_friction = _number(
         scene_map_evidence,
@@ -1073,6 +1126,10 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(
         persistence.get("body_clearance_by_group_preserved") is True,
         "per-garment mannequin body standoffs were not verified after reload",
+    )
+    _require(
+        persistence.get("rest_shape_ease_by_piece_preserved") is True,
+        "garment rest-shape ease was not verified after save/reload",
     )
     _require(
         persistence.get("mannequin_contact_friction_preserved") is True,
