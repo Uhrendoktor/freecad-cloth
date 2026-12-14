@@ -82,7 +82,8 @@ SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
 SKIRT_BODY_CLEARANCE_MM = 6.0
 SKIRT_HEM_EASE_MM = 24.0
-WAISTBAND_BODY_CLEARANCE_EXTRA_MM = 4.0
+WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.5
+WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0
 WAISTBAND_HEIGHT_MM = 100.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
 MINIMUM_WAISTBAND_SECTION_SAMPLES = 20
@@ -1133,7 +1134,9 @@ def run_acceptance() -> None:
             100.0,
             waist_half_depth - SKIRT_HEM_EASE_MM,
         )
-        skirt_top_z = hip_z - 40.0
+        # Run the band from the hip to the narrower waist above it. The body
+        # widens below this lower edge, giving the unpinned garment a real hip stop.
+        skirt_top_z = hip_z
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
@@ -1182,16 +1185,17 @@ def run_acceptance() -> None:
             raise RuntimeError("waistband anatomical edge sections have too few body samples")
         band_profile_sections = (
             (waistband_bottom_z, bottom_section),
-            (hip_z, section_measurements[int(round(hip_z))]),
             (hip_z + 40.0, section_measurements[int(round(hip_z + 40.0))]),
+            (hip_z + 60.0, section_measurements[int(round(hip_z + 60.0))]),
+            (hip_z + 80.0, section_measurements[int(round(hip_z + 80.0))]),
             (waistband_top_z, top_section),
         )
         band_center_values = [float(section["y_center_mm"]) for _, section in band_profile_sections]
         center_y = 0.5 * (min(band_center_values) + max(band_center_values))
         band_center_half_range_mm = 0.5 * (max(band_center_values) - min(band_center_values))
-        waistband_x_clearance_mm = SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
+        waistband_x_clearance_mm = SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM
         waistband_y_clearance_mm = (
-            SKIRT_BODY_CLEARANCE_MM + band_center_half_range_mm + WAISTBAND_BODY_CLEARANCE_EXTRA_MM
+            SKIRT_BODY_CLEARANCE_MM + band_center_half_range_mm + WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM
         )
         waistband_bottom_radius_x_mm = (
             float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm
