@@ -43,6 +43,7 @@ PBD_COLLISION_MIN_CELLS = 16
 PBD_COLLISION_MAX_CELLS = 256
 
 if TYPE_CHECKING:
+    from freecad_cloth.simulation.PositionBasedDynamicsBackend import _NativePBDParticles
     from tests.support.pbd_contact_helpers import _EventApplication, _PBDBackend
 
 
@@ -102,15 +103,52 @@ def test_native_body_contact_snapshot_reports_groups_friction_impulses_and_tange
     assert fastest[0]["tangent_speed_mm_s"] == pytest.approx(2000.0)
 
 
-def test_native_body_contact_snapshot_marks_missing_native_api_unavailable() -> None:
-    """An absent contact binding must never be reported as a successful zero count."""
+def test_native_body_contact_snapshot_marks_missing_model_unavailable() -> None:
+    """An uninitialized backend model must never be reported as a successful zero count."""
     snapshot = native_body_contact_snapshot(cast("_PBDBackend", SimpleNamespace()), {})
 
     assert snapshot == {
         "available": False,
-        "reason": "native pyPBD particle-rigid-body contact API is unavailable",
+        "reason": "native pyPBD contact model is unavailable on the active backend",
     }
 
+
+
+
+def test_body_projection_applies_coulomb_limited_tangential_friction() -> None:
+    """Use body-shell correction distance as the normal impulse budget for friction."""
+    velocities = {0: np.asarray((1.0, -0.5, 0.0), dtype=np.float64)}
+    native_positions: dict[int, np.ndarray] = {}
+
+    particles = cast(
+        "_NativePBDParticles",
+        SimpleNamespace(
+            getVelocity=lambda index: velocities[index],
+            setVelocity=lambda index, value: velocities.__setitem__(index, np.asarray(value)),
+            setPosition=lambda index, value: native_positions.__setitem__(
+                index, np.asarray(value)
+            ),
+        ),
+    )
+    backend = PositionBasedDynamicsBackend.__new__(PositionBasedDynamicsBackend)
+    backend._pin_indices = ()
+    backend._friction_coefficient = 0.5
+    initial_mm = np.asarray(((0.0, 0.0, 0.0),), dtype=np.float64)
+    projected_mm = np.asarray(((0.0, 0.0, 10.0),), dtype=np.float64)
+    normals = np.asarray(((0.0, 0.0, 1.0),), dtype=np.float64)
+
+    backend._apply_position_corrections(
+        particles,
+        initial_mm,
+        projected_mm,
+        normals,
+        body_projection_displacement_mm=projected_mm - initial_mm,
+        body_projection_normals=normals,
+        timestep_s=0.1,
+    )
+
+    assert native_positions[0] == pytest.approx((0.0, 0.01, 0.0))
+    assert velocities[0] == pytest.approx((0.95, 0.0, 0.0))
 
 def test_surface_distance_fallback_uses_spatial_index() -> None:
     """Missing exact point-to-triangle queries must not fall back to a quadratic Python loop."""
