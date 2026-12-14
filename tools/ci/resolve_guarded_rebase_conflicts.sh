@@ -1839,8 +1839,8 @@ sim_path = Path("tests/test_simulation_gui.py")
 sim = sim_path.read_text(encoding="utf-8")
 if len(sim.splitlines()) < 150:
     raise SystemExit("The simulation GUI test source was not restored as a real Python module.")
-path_import = "from pathlib import Path\\n"
-bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\\n"
+path_import = "from pathlib import Path\n"
+bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
 if sim.count(path_import) not in (0, 1) or sim.count(path_import) != sim.count(bootstrap):
     raise SystemExit("The mainline simulation GUI test has a partial path bootstrap.")
 if "test_simulation_scene_selectors_highlight_the_selected_objects_in_3d" not in sim:
