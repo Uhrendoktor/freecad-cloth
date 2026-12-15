@@ -189,10 +189,44 @@ python tools/ci/scene_reasoning_benchmark.py validate
 
 Expected archive digest: `bf11cf4c51ee7d1ad2e68d2e7eb6e8e22ffae71ad0ce08a167314f04363b1c5d`.
 
+## Supplementary body-penetration observation
+
+A layered-outfit run from source `4d74c2f6c22bcfece81febe825275f73f56986ab` (run #49386619984, artifact #16807187525) records a step-60 body-containment failure: three particles remain inside the mannequin, minimum unsigned clearance is 0.165067 mm, while the maximum semantic seam gap is 5.113888 mm against a 12 mm limit. The sampled inter-cloth projection counts are zero at steps 5, 15 and 60. The ZIP SHA-256 is `705943abb6f0f2eeb00e7751826ed94c8ad7c733cafe361f21f8a9008e077993`.
+
+The artifact includes a step-60 body-penetration capture and a `body-exit-copy-trial.json` diagnostic. The candidate exits in that diagnostic were **not** applied to the production solve. The final layered-outfit manifest and saved FCStd are missing, so the case is marked `matched_case=false` and excluded from the three-condition comparison.
+
+Verify its extracted files after downloading the `layered-outfit-acceptance` artifact from run #49386619984:
+
+```bash
+sha256sum layered-outfit-acceptance.zip
+unzip layered-outfit-acceptance.zip -d /tmp/layered-penetration
+python tools/ci/scene_reasoning_benchmark.py validate
+python tools/ci/scene_reasoning_benchmark.py verify-assets \
+  --case-id layered-outfit-step60-body-penetration-unmatched \
+  --artifact-root /tmp/layered-penetration
+```
+
+## Supplementary per-piece retention observation
+
+A later twelve-facet pin-free run on source `19ccb8286edb7e190135c155a283adff9a0b5144` (run #49585234602, artifact #16903390516) records per-PatternPiece mannequin-contact counts and impulses at steps 5, 15 and 60. The skirt/waistband initially appears fitted at step 15, but all 24 panels exceed the 200 mm step-60 retention limit (mean displacement range 523.795–719.174 mm). At step 60, 14/24 facets have sampled native body contacts and 10 have none; sampled skirt-assembly tangential speed averages 371.053 mm/s and peaks at 2,282.979 mm/s. The ZIP SHA-256 is `9febef8c31fbb0f37f244ecb3f61454805a7253668a9f84caa03efcdf0ae1f3a`.
+
+This artifact has no final manifest, saved FCStd or final six-view set. The per-piece contact helper samples the latest collision pass at each checkpoint, not continuous contact over the interval. The case is supplementary only and does not establish a matched scene map or force-transfer mechanism.
+
+Verify its extracted files after downloading the `layered-outfit-acceptance` artifact from run #49585234602:
+
+```bash
+sha256sum layered-outfit-acceptance.zip
+unzip layered-outfit-acceptance.zip -d /tmp/layered-retention
+python tools/ci/scene_reasoning_benchmark.py validate
+python tools/ci/scene_reasoning_benchmark.py verify-assets \
+  --case-id layered-outfit-step60-retention-failure-per-piece-contacts-unmatched \
+  --artifact-root /tmp/layered-retention
+```
+
 ## Current limitations
 
 - Three matched triplets are a seed, not a comparative evaluation sample. No model response has been run; model version is `not_run`.
 - Four required case families are not seeded: valid/invalid Sketcher pairs, wrong/reversed edge counterfactuals, transform/front-back counterfactuals, and body-vs-inter-cloth failure pairs. Two families are partial: the garment-group case captures within-scene contact correction but lacks a balanced start-separated counterfactual; the valid-drape case has valid topology/seams and a quantified fit-review warning but not confirmed fit acceptance.
 - Deterministic canonical/reversed image-order payload variants are seeded and tested, but no model has been evaluated on them. Unfamiliar viewpoints and changed-world-relation counterfactuals are not yet seeded.
-- The supplementary shoulder-seam failure has images/logs but no final CAD manifest/FCStd; it is excluded from matched scoring. The avatar-ladder large-gap seam is also supplementary only: its provided particle correspondences converge, so it is not a wrong/reversed-edge case and it has no independent garment-fit adjudication.
+- Supplementary failure observations now include the shoulder-seam divergence, the body-penetration failure, and the per-piece skirt-retention failure. Each lacks the final CAD manifest/FCStd required for matched scene-map evidence and remains excluded from matched scoring. The avatar-ladder large-gap seam is also supplementary only: its provided particle correspondences converge, so it is not a wrong/reversed-edge case and it has no independent garment-fit adjudication.
 - No model capability claim or aggregate benchmark result is supported by this seed.
