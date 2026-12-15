@@ -241,9 +241,7 @@ def _valid_artifact(root: Path) -> Path:
         for panel, y in (("front", -90.0), ("back", 90.0))
         for side, x in (("left", -170.0), ("right", 170.0))
     ]
-    rest_shape_ease_by_piece = [
-        "%s|8.0" % piece_ids[index] for index in range(2, EXPECTED_PIECES)
-    ]
+    rest_shape_ease_by_piece = ["%s|8.0" % piece_ids[index] for index in range(2, EXPECTED_PIECES)]
     shared_outfit_scene_fields = {
         "body_clearance_by_group_mm": {"shirt": 14.0, "skirt": 6.0},
         "rest_shape_ease_by_piece_mm": rest_shape_ease_by_piece,
