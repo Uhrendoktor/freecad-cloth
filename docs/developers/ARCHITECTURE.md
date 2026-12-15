@@ -66,7 +66,7 @@ SimulationQualityRuntime is the canonical quality-aware runtime and uses explici
 
 ## Solver boundary
 
-ClothBackend is a small solver-neutral adapter contract. PositionBasedDynamics is the only production backend.
+ClothSimulationBackend is a small solver-neutral adapter contract. PositionBasedDynamics is the only production backend.
 
 ClothSolver contains only Particle, DistanceConstraint and ClothSystem input data. It is not a second physics engine.
 

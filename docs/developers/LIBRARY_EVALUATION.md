@@ -10,11 +10,11 @@ The project-wide supported Python baseline is **3.12 or newer**. This is reflect
 
 | Candidate | Capability | Proposed use | License / risk | Decision |
 |---|---|---|---|---|
-| PositionBasedDynamics | XPBD cloth, stitches, mesh/kinematic collision, self-collision, Python API | Production runtime solver | Apache-2.0; native dependency kept in the simulation extra | **Adopted** |
-| PositionBasedDynamics | PBD/XPBD constraints, arbitrary-mesh collision, SDF collision, Python bindings, substeps | Research comparator only | C++ dependency + ABI/build burden | **Research only** |
+| pyPBD (PositionBasedDynamics Python bindings) | XPBD cloth, stitches, mesh/kinematic collision, self-collision, Python API | Production runtime through the canonical backend adapter | Apache-2.0; native dependency kept in the simulation extra | **Adopted** |
+| PositionBasedDynamics upstream C++ source | Lower-level PBD/XPBD experiments, SDF collision, substeps and alternate parallel builds | Research comparator only; not a second production runtime | C++ dependency + ABI/build burden | **Research only** |
 | ezdxf | DXF read/write, broad version support | Production DXF adapter | MIT; relatively low integration risk | **Candidate / P2** |
 | trimesh | Mesh processing, topology/proximity/closest-point queries | Runtime nearest-surface clearance and accelerated diagnostics | Python dependency with Rtree spatial index | **Adopted / required** |
-| Pillow | PNG decoding and image inspection | Screenshot/acceptance capture validation | Python dependency, installed with main package | **Adopted / required** |
+| Pillow | PNG decoding and image inspection | CI screenshot validation, evidence generation and artifact optimization | Development extra and pinned CI image; not required by the workbench runtime | **Adopted / development-only** |
 | libigl | Geometry processing, remeshing, parametrization, distances; NumPy Python bindings | Derived-mesh/analysis utilities where OCCT is insufficient | Mixed optional modules/licensing; C++ dependency | **Evaluate selectively** |
 | SciPy | Exact KD-tree nearest-neighbour queries | Garment-to-target vertex clearance | NumPy-based dependency, installed with the main package | **Adopted / required** |
 | Shapely / GEOS | Robust 2D polygon predicates and line-distance operations | Pattern boundary validation and geometric queries | GEOS-backed dependency, installed with the main package | **Adopted / required** |
@@ -27,7 +27,7 @@ The project-wide supported Python baseline is **3.12 or newer**. This is reflect
 
 ## PositionBasedDynamics status
 
-The PositionBasedDynamics adapter is the production runtime boundary. PatternIR/SewingGraph/DrapeTarget remain authoritative; `ClothBackend` isolates FreeCAD document code from PositionBasedDynamics APIs.
+The PositionBasedDynamics adapter is the production runtime boundary. PatternIR/SewingGraph/DrapeTarget remain authoritative; `ClothSimulationBackend` isolates FreeCAD document code from PositionBasedDynamics APIs.
 
 The deterministic `ClothSystem` is input construction and validation logic, not a second physics backend. There is no XPBD fallback or runtime solver registry.
 
@@ -45,8 +45,7 @@ The Pydantic policy, numerical invariants, adopted geometry algorithms, executab
 
 ## Evidence reviewed
 
-- PositionBasedDynamics documents distance, bending, pin, stitch, mesh/kinematic collision, self-collision, spatial-hash broad phase, and a Python API; its current upstream README requires Python >=3.12 and Apache-2.0 licensing.
-- PositionBasedDynamics documents Python bindings, XPBD constraints, arbitrary-mesh and SDF collision, substepping, and parallelized solving.
+- PositionBasedDynamics documents distance, bending, pin and stitch constraints, mesh/kinematic and SDF collision, self-collision, spatial-hash broad phase, substeps, parallel solving and Python bindings; its current upstream README requires Python >=3.12 and Apache-2.0 licensing.
 - libigl provides NumPy-native geometry processing and optional Triangle/CGAL-related modules.
 - pygalmesh provides a Python frontend to CGAL mesh generation.
 - ezdxf provides DXF creation/read/modify/write and current documentation lists MIT licensing.

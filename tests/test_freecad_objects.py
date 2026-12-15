@@ -1,9 +1,9 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Native FreeCAD object contract tests for pattern and drape-target behavior."""
 
+import contextlib
 import math
 import os
-import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,9 +15,6 @@ except ImportError:
     App = None
     Part = None
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-import contextlib
 
 from support.assertions import require
 
@@ -419,11 +416,3 @@ def test_native_mn_network_save_reload_curve_edit_invalidates_and_repairs():
             pass
         if document is not None and document.Name in App.listDocuments():
             App.closeDocument(document.Name)
-
-
-if __name__ == "__main__":
-    test_pattern_piece_proxy_recomputes_deterministically()
-    test_pattern_piece_proxy_rejects_invalid_dimensions()
-    test_native_seam_reference_save_reload_curve_edit_and_missing()
-    test_native_mn_network_save_reload_curve_edit_invalidates_and_repairs()
-    print("FreeCAD object proxy and native seam reference tests passed")

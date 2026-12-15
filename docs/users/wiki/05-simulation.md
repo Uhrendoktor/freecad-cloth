@@ -29,7 +29,7 @@ Realtime preview geometry is held in transient Coin3D `SoIndexedFaceSet` nodes. 
 
 The simulation stage turns authored garment semantics plus fitting state plus a collision target into derived cloth state.
 
-The production runtime is PositionBasedDynamics behind a small <code>ClothBackend</code> adapter boundary.
+The production runtime is PositionBasedDynamics behind a small <code>ClothSimulationBackend</code> adapter boundary.
 
 ## What a human should see
 

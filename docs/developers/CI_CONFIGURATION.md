@@ -8,18 +8,25 @@ The default value lives in `pyproject.toml`, in the `[tool.freecad_cloth.ci]` ta
 `freecad_application_timeout_seconds`. The normal budget remains **120 seconds** and should not
 be raised globally to make a slow test pass.
 
-The cube simulation collision ladder is the sole explicit exception because its five-rung diagnostic
-was observed to time out at rung 5 after rungs 1–4 completed with finite results. Only that invocation
-requests 360 seconds. The override is bounded to 360 seconds and passed through the composite action
-to both the container and FreeCAD process. Simulation settings and acceptance thresholds remain unchanged.
+The reusable `freecad-test` action supports scoped per-invocation overrides from 1 to 600 seconds.
+The current full-validation workflow keeps these overrides attached to the workloads that need them:
+
+- **180 seconds:** the avatar collision ladder and avatar-shape editor acceptance.
+- **360 seconds:** the cube collision ladder, simulation-quality acceptance, simulation turntable, and blanket visual example.
+- **600 seconds:** layered-outfit acceptance and each full tunic production-audit profile (the baseline run and optional paired experiment runs).
+
+All other FreeCAD acceptance calls retain the 120-second default. These are workload-specific budgets, not a higher global default; the solver settings and acceptance thresholds remain unchanged.
+
+The workflow also has container-only command budgets that do not change the FreeCAD application timeout: 240 seconds for targeted UI regression modules, and up to 360 seconds for the core/pytest Python validation groups.
 
 ## Consumers
 
-The reusable FreeCAD test action defaults to 120 seconds and only sets
-`FREECAD_APPLICATION_TIMEOUT_SECONDS` when a caller explicitly requests a non-default budget.
-`tools/ci/run_freecad.py` reads the configured default from `pyproject.toml` unless that validated,
-scoped environment override is present. The container budget is the separate outer bound; it defaults
-to 120 seconds and permits at most 360 seconds for the documented diagnostic exception.
+The `freecad-test` action defaults to 120 seconds. When a caller supplies a non-default
+`timeout-seconds`, the action passes that value both to the outer container command and, through
+`FREECAD_APPLICATION_TIMEOUT_SECONDS`, to `tools/ci/run_freecad.py`. The runner reads the default from
+`pyproject.toml` when no override is present and validates explicit values against the 600-second
+maximum. The separate `freecad-container` action only bounds its container command; it does not set
+the FreeCAD application override.
 
 ## What the timeout applies to
 

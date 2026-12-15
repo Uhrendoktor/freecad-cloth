@@ -35,6 +35,9 @@ def test_workbench_resources_are_stable() -> None:
         "Workbench menu metadata no longer matches the public registration contract."
     )
     for workbench in workbenches:
+        assert workbench.commands == [], (
+            f"{workbench.MenuText} must start with an empty command registry."
+        )
         resources = workbench.GetResources()
         assert resources["MenuText"] == workbench.MenuText, (
             f"{workbench.MenuText} resources expose a mismatched menu label."
@@ -79,6 +82,17 @@ def test_initialize_is_idempotent_and_preserves_registered_command_order() -> No
         )
         assert len(workbench.commands) == len(set(workbench.commands)), (
             f"{type(workbench).__name__} registered duplicate command identifiers."
+        )
+
+    simulation = ClothSimulationWorkbench()
+    simulation.Initialize()
+    for command in (
+        "ClothSimulation_CreateDrape",
+        "ClothSimulation_Step",
+        "ClothDrape_EditTarget",
+    ):
+        assert command in simulation.commands, (
+            f"Simulation workbench is missing required command {command!r}."
         )
 
 

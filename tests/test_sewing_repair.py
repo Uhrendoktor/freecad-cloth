@@ -1,8 +1,4 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 def test_repair_reversed_correspondence_only_changes_orientation():
@@ -61,11 +57,3 @@ def test_repair_command_is_registered_with_context_activation():
     assert "ClothSewing_RepairSeam" in SewingCommands._COMMAND_HANDLERS
     assert "ClothSewing_RepairSeam" in SewingCommands._ACTIVATION
     assert SewingCommands._MENU_TEXT["ClothSewing_RepairSeam"] == "Repair Seam"
-
-
-if __name__ == "__main__":
-    test_repair_reversed_correspondence_only_changes_orientation()
-    test_repair_invalid_range_restores_full_ranges()
-    test_repair_does_not_hide_physical_length_mismatch()
-    test_repair_command_is_registered_with_context_activation()
-    print("sewing repair tests passed")

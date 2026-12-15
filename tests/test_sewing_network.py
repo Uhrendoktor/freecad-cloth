@@ -1,10 +1,6 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-import sys
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.pattern.PatternModel import Seam
 from freecad_cloth.sewing.SewingNetwork import (
@@ -170,7 +166,3 @@ class SewingNetworkTests(unittest.TestCase):
         SewingNetworkProxy(network_lengths_fn=network_lengths).execute(network)
         self.assertEqual(network.Status, "Length mismatch")
         self.assertEqual(network.CorrespondenceStatus, "length_mismatch")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,8 +1,4 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.pattern import PatternCommands as _PatMod
 from freecad_cloth.pattern.PatternGeometry import (
@@ -107,14 +103,3 @@ def test_workbench_command_scopes():
     }.issubset(set(_SimMod.COMMANDS))
     assert not set(_PatMod.COMMANDS) & set(_SewMod.COMMANDS)
     assert not set(_SewMod.COMMANDS) & set(_SimMod.COMMANDS)
-
-
-def run():
-    for name, fn in globals().copy().items():
-        if name.startswith("test_"):
-            fn()
-    print("core tests passed")
-
-
-if __name__ == "__main__":
-    run()
