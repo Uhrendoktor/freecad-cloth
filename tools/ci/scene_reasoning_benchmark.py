@@ -790,10 +790,9 @@ def _causal_order_consistent(response: Mapping[str, JsonValue]) -> bool:
             or (visual_status == "reject" and verdict == "reject")
             or (visual_status == "not_assessed" and verdict == "uncertain")
         )
-    return (
-        technical_status == "uncertain"
-        and visual_status == "not_assessed"
-        and verdict == "uncertain"
+    return visual_status == "not_assessed" and (
+        (technical_status == "fail" and verdict == "reject")
+        or (technical_status == "uncertain" and verdict == "uncertain")
     )
 
 
