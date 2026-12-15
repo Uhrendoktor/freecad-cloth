@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -36,6 +37,18 @@ def _write_png(
     image = Image.new(mode, (width, height))
     image.putdata(pixels)
     image.save(path, format="PNG")
+
+
+def test_capture_support_imports_from_freecad_script_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Load screenshot helpers using the top-level support package FreeCAD scripts use."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))
+    validation = importlib.import_module("support.visual_capture_validation")
+    contact_helpers = importlib.import_module("support.pbd_contact_helpers")
+    ruff_contract = importlib.import_module("support.ruff_contract")
+
+    assert callable(validation.validate_png_capture)
+    assert callable(contact_helpers.screenshot)
+    assert callable(ruff_contract.assert_reviewed_ruff_policy)
 
 
 def test_validate_png_capture_accepts_real_nonuniform_rgb(tmp_path: Path) -> None:
