@@ -89,7 +89,7 @@ def test_sewing_registration_uses_nested_menus_and_toolbar_subset():
         calls.append(("menu", name, list(commands)))
 
     workbench = ClothSewingWorkbench(gui=object(), toolbar_sink=toolbar_sink, menu_sink=menu_sink)
-    workbench._register_groups(
+    workbench.register(
         SEWING_COMMAND_GROUPS,
         toolbar_name=workbench.MenuText,
         toolbar_commands=SEWING_TOOLBAR_COMMANDS,
@@ -127,9 +127,9 @@ def test_workbench_registration_is_idempotent():
         toolbar_sink=lambda name, commands: calls.append(("toolbar", name, list(commands))),
         menu_sink=lambda name, commands: calls.append(("menu", name, list(commands))),
     )
-    workbench._register_groups(SEWING_COMMAND_GROUPS, toolbar_name=workbench.MenuText)
+    workbench.register(SEWING_COMMAND_GROUPS, toolbar_name=workbench.MenuText)
     first_calls = list(calls)
-    workbench._register_groups(SEWING_COMMAND_GROUPS, toolbar_name=workbench.MenuText)
+    workbench.register(SEWING_COMMAND_GROUPS, toolbar_name=workbench.MenuText)
     assert calls == first_calls
     assert workbench.commands == [
         command for _group, commands in SEWING_COMMAND_GROUPS for command in commands
