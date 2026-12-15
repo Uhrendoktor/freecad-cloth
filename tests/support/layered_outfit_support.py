@@ -389,12 +389,10 @@ def circumscribed_section_vertices(
         if abs(determinant) <= 1e-12:
             raise ValueError("section polygon contains parallel adjacent support lines")
         x = (
-            previous_support * sin(current_angle)
-            - sin(previous_angle) * current_support
+            previous_support * sin(current_angle) - sin(previous_angle) * current_support
         ) / determinant
         y = (
-            cos(previous_angle) * current_support
-            - previous_support * cos(current_angle)
+            cos(previous_angle) * current_support - previous_support * cos(current_angle)
         ) / determinant
         if not isfinite(x) or not isfinite(y):
             raise ValueError("section polygon construction produced a non-finite vertex")
