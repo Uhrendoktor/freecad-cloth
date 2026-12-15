@@ -20,7 +20,10 @@ def test_standalone_manifest_validator_bootstraps_repository_support_imports() -
     ).read_text(encoding="utf-8")
     assert "from tools.ci.repository_paths import add_repository_root" in validator
     assert "from repository_paths import add_repository_root" in validator
-    assert "ROOT = add_repository_root(__file__)" in validator
+    assert "add_repository_root(__file__)" in validator
+    assert validator.index("add_repository_root(__file__)") < validator.index(
+        "from freecad_cloth.common.JsonTypes import JsonObject, JsonValue"
+    )
     assert "from tests.support.visual_capture_validation import validate_png_capture" in validator
 
 
