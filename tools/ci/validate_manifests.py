@@ -13,6 +13,13 @@ from math import ceil, isclose
 from pathlib import Path
 from typing import NoReturn
 
+if __package__:
+    from tools.ci.repository_paths import add_repository_root
+else:
+    from repository_paths import add_repository_root
+
+add_repository_root(__file__)
+
 ROOT = Path("artifacts/simulation-ladder")
 CHECKPOINTS = (0, 1, 5, 15, 45, 90)
 CHECKPOINT_COUNT = len(CHECKPOINTS)
@@ -472,7 +479,7 @@ def validate_tunic_production() -> None:
     neutral_front = generated / "cloth-simulation-draped-front-neutral.png"
     if not neutral_front.is_file() or not neutral_front.stat().st_size:
         raise SystemExit("tunic-production: missing neutral front fit-review image")
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
 
     validate_png_capture(
         neutral_front,
