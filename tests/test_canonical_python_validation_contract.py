@@ -378,6 +378,20 @@ def test_tunic_manifest_gate_preserves_the_legacy_metrics_contract() -> None:
         vars(validate_manifests)["_validate_realtime_metrics"](legacy_metrics)
 
 
+def test_tunic_manifest_validator_uses_test_support_screenshot_validation() -> None:
+    """Keep the Tunic manifest validator on the tests-only image helper."""
+    source = (ROOT / "tools" / "ci" / "validate_manifests.py").read_text(
+        encoding="utf-8"
+    )
+    assert "from tools.ci.repository_paths import add_repository_root" in source
+    assert "from repository_paths import add_repository_root" in source
+    assert "add_repository_root(__file__)" in source
+    assert source.index("add_repository_root(__file__)") < source.index(
+        "from tests.support.visual_capture_validation import validate_png_capture"
+    )
+    assert "from freecad_cloth.common.VisualCaptureValidation" not in source
+
+
 def test_production_tunic_manifest_does_not_require_realtime_metrics(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
