@@ -543,9 +543,16 @@ def test_score_reports_causal_stage_order_consistency(dataset: JsonObject) -> No
     response["verdict"] = "reject"
     assert score_response(truth, response)["causal_order_consistent"] is True
 
-    # Unknown stage order is valid only when the overall conclusion is explicitly uncertain.
+    # An unlocalized technical failure still rejects, while an uncertain outcome stays uncertain.
     response["first_failed_stage"] = "unknown"
-    response["technical_status"] = "uncertain"
+    response["technical_status"] = "fail"
     response["visual_quality_status"] = "not_assessed"
+    response["verdict"] = "reject"
+    assert score_response(truth, response)["causal_order_consistent"] is True
+
+    response["technical_status"] = "uncertain"
     response["verdict"] = "uncertain"
     assert score_response(truth, response)["causal_order_consistent"] is True
+
+    response["technical_status"] = "pass"
+    assert score_response(truth, response)["causal_order_consistent"] is False
