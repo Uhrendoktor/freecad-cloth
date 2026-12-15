@@ -1097,6 +1097,7 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert "waistband_top_vertices_xy = circumscribed_section_vertices(" in source
     assert "skirt_bottom_vertices_xy = circumscribed_section_vertices(" in source
     assert "_make_ring_from_sections(" in source
+    assert "def _make_ring(" not in source
     assert "band_profile_offsets = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0)" in source
     assert "section_keys.update(" in source
     assert "section_keys.add(int(round(hip_z)))" in source
