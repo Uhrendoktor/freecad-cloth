@@ -1085,6 +1085,7 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     ).read_text(encoding="utf-8")
     assert 'waist = _landmark_world(avatar, "waist")' in source
     assert "waistband_top_z = waist_z" in source
+    assert "WAISTBAND_HEIGHT_MM = 40.0" in source
     assert "waistband_bottom_z = waistband_top_z - WAISTBAND_HEIGHT_MM" in source
     assert "skirt_top_z = waistband_bottom_z" in source
     assert "hip_section_points = section_samples[int(round(hip_z))]" in source
@@ -1102,7 +1103,7 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert "skirt_bottom_vertices_xy = circumscribed_section_vertices(" in source
     assert "_make_ring_from_sections(" in source
     assert "def _make_ring(" not in source
-    assert "band_profile_offsets = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0)" in source
+    assert "float(WAISTBAND_HEIGHT_MM * index / 5.0) for index in range(6)" in source
     assert "section_keys.update(" in source
     assert "section_keys.add(int(round(hip_z)))" in source
     assert "minimum_profile_clearance_mm < SKIRT_BODY_CLEARANCE_MM - 1e-6" in source
