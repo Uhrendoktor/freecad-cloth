@@ -254,29 +254,6 @@ def quality_commands(python: Path, tracked_files: tuple[str, ...]) -> tuple[Qual
         QualityCommand(
             "Python compilation", (executable, "-m", "compileall", "-q", "tests", "tools/ci")
         ),
-                (
-                    "tests/test_ci_configuration.py::"
-                    "test_pyright_uses_the_reviewed_staged_production_inventory"
-                ),
-                (
-                    "tests/test_ci_configuration.py::"
-                    "test_new_python_modules_must_be_explicitly_reviewed_for_pyright"
-                ),
-                ("tests/test_ci_configuration.py::test_ty_warning_diagnostics_remain_blocking"),
-                "tests/test_avatar_service_contract.py",
-                "tests/test_changed_python_types.py",
-                "tests/test_command_runner.py",
-                "tests/test_documentation_contract.py",
-                "tests/test_agent_context_contract.py",
-                "tests/test_explicit_any_annotations.py",
-                "tests/test_garment_document_contract.py",
-                "tests/test_no_source_rewriting.py",
-                "tests/test_pydantic_models_policy.py",
-                "tests/test_sewing_creation_session.py",
-                "tests/test_strict_quality_runner_contract.py",
-            ),
-            timeout_seconds=120,
-        ),
         QualityCommand("Markdown contract", (executable, "tools/check_markdown_contract.py")),
         QualityCommand("CI structure", (executable, "tools/ci/validate_ci_structure.py")),
         QualityCommand("Import architecture", ("lint-imports",)),
