@@ -10,14 +10,14 @@ import pytest
 from pydantic import ValidationError
 
 from freecad_cloth.common.MeshValidation import nearest_target_clearance, validate_mesh
+from tests.support.visual_capture_models import PngCaptureMetrics, PngCaptureOptions
+
 from freecad_cloth.common.ValidationModels import (
     ArcLengthSamplingInput,
     CorrespondenceAnalysisInput,
     MeshArrays,
     MeshHealthMetrics,
     NormalizedRange,
-    PngCaptureMetrics,
-    PngCaptureOptions,
     RectangleDimensions,
     SeamAllowanceOptions,
     TriangulationOptions,
