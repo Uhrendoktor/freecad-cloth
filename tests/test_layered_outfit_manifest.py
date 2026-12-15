@@ -10,8 +10,8 @@ from PIL import Image, ImageDraw
 from tools.ci.validate_layered_outfit import (
     EXPECTED_PIECES,
     EXPECTED_SEAMS,
-    RING_SEGMENT_COUNT,
     MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM,
+    RING_SEGMENT_COUNT,
     validate_manifest,
 )
 
