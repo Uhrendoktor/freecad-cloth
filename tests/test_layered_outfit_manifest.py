@@ -578,6 +578,14 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "WAISTBAND_REST_SHAPE_EASE_MM = 20.0" in source
     assert "MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM = 200.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
+    assert "particle_piece_by_index: dict[int, str] = {}" in source
+    assert "one native cloth particle is mapped to multiple PatternPieces" in source
+    assert "native contact telemetry does not map every cloth particle to one PatternPiece" in source
+    assert "native_body_contact_snapshot(backend, particle_piece_by_index)" in source
+    assert '"native-body-contact-piece-step=%d %s"' in source
+    assert '"contact_count": 0' in source
+    assert '"unique_particle_count": int(summary["unique_particle_count"])' in source
+    assert '"mean_absolute_tangent_speed_mm_s": float(' in source
     assert "skirt_assembly_pieces =" in source
     assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 20.0" in source
     assert "rest-shape ease did not survive save/reload" in source
