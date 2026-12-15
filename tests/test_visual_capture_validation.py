@@ -12,8 +12,8 @@ from hypothesis import strategies as st
 from PIL import Image
 from pydantic import ValidationError
 
-from freecad_cloth.common.ValidationModels import PngCaptureMetrics
-from freecad_cloth.common.VisualCaptureValidation import (
+from tests.support.visual_capture_validation import (
+    PngCaptureMetrics,
     png_has_visible_content,
     validate_png_capture,
 )
