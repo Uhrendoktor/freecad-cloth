@@ -1,8 +1,8 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """FreeCAD/Xvfb acceptance for a multi-piece, two-layer garment ensemble.
 
-The fixture constructs a shaped two-panel sleeveless shirt shell and a four-panel
-A-line skirt. A four-panel waistband is sewn into the skirt. Native Sketcher
+The fixture constructs a shaped two-panel sleeveless shirt shell and a twelve-facet
+A-line skirt with a matching faceted waistband. Native Sketcher
 profiles, semantic seams, independent garment groups, free drape and
 solver particle contacts are checked in one saved FreeCAD document.
 """
@@ -1851,7 +1851,7 @@ def run_acceptance() -> None:
             str(seam.SeamId)
             for seam in (shirt_seams + skirt_seams + waistband_seams + waistband_join_seams)
         }:
-            raise RuntimeError("solver stitch provenance does not match the authored sixteen seams")
+            raise RuntimeError("solver stitch provenance does not match the authored seam inventory")
         expected_skirt_waistband_seams = {str(seam.SeamId) for seam in waistband_join_seams}
         skirt_waistband_stitch_pair_counts = {
             seam_id: len(base.seam_stitch_pairs[seam_id])
