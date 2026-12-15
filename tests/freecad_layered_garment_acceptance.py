@@ -1009,6 +1009,142 @@ def _vertical_layer_interface_record(
     }
 
 
+def _log_initial_ring_surface_clearance(
+    backend: PositionBasedDynamicsBackend,
+    panel_indices: Mapping[str, Sequence[int]],
+    panel_piece_names: Mapping[str, str],
+) -> None:
+    """Compare every skirt/waistband facet with the exact body shell before stepping.
+
+    The native collision contact snapshots show which facets receive support after
+    simulation starts, but do not distinguish bad authored standoff from later
+    solver migration. This read-only audit measures the initial surface distance,
+    signed interior state, and the body's existing per-particle clearance projection.
+    The hypothetical projection receives copied positions and never changes solver
+    state, geometry, material settings, or acceptance thresholds.
+    """
+    import numpy as np
+
+    positions = np.asarray(backend.positions(), dtype=np.float64)
+    projector = getattr(backend, "_collision_projector", None)
+    if projector is None:
+        raise RuntimeError("initial ring surface audit requires the active body projector")
+    clearance_values = getattr(backend, "_body_clearance_by_particle_mm", None)
+    if clearance_values is None:
+        raise RuntimeError("initial ring surface audit requires per-particle body clearances")
+    clearances = np.asarray(clearance_values, dtype=np.float64)
+    if positions.ndim != 2 or positions.shape[1] != 3 or clearances.shape != (len(positions),):
+        raise RuntimeError("initial ring surface audit received inconsistent particle arrays")
+
+    expected_piece_names = {
+        *(f"Skirt_{index:02d}" for index in range(RING_SEGMENT_COUNT)),
+        *(f"Waistband_{index:02d}" for index in range(RING_SEGMENT_COUNT)),
+    }
+    panel_slices = []
+    panel_index_arrays = []
+    actual_piece_names = set()
+    cursor = 0
+    for panel_name, raw_indices in sorted(panel_indices.items()):
+        piece_name = str(panel_piece_names.get(panel_name, panel_name))
+        if not piece_name.startswith(("Skirt_", "Waistband_")):
+            continue
+        indices = np.asarray(tuple(int(value) for value in raw_indices), dtype=np.int64)
+        if (
+            indices.ndim != 1
+            or len(indices) == 0
+            or bool(np.any(indices < 0))
+            or bool(np.any(indices >= len(positions)))
+        ):
+            raise RuntimeError("initial ring surface audit found invalid particle indices: " + piece_name)
+        panel_slices.append((piece_name, cursor, cursor + len(indices)))
+        panel_index_arrays.append(indices)
+        actual_piece_names.add(piece_name)
+        cursor += len(indices)
+
+    if actual_piece_names != expected_piece_names or len(panel_slices) != len(expected_piece_names):
+        raise RuntimeError(
+            "initial ring surface audit has an incomplete PatternPiece inventory: "
+            + json.dumps(sorted(actual_piece_names))
+        )
+    all_indices = np.concatenate(panel_index_arrays)
+    if len(np.unique(all_indices)) != len(all_indices):
+        raise RuntimeError("initial ring surface audit found overlapping panel particle ranges")
+
+    ring_positions = positions[all_indices].copy()
+    ring_clearances = clearances[all_indices].copy()
+    inside = projector._inside_mask(ring_positions.copy())
+    projected_positions, projection_normals = projector.project(
+        ring_positions.copy(),
+        clearance_mm=ring_clearances.copy(),
+    )
+    if projected_positions.shape != ring_positions.shape or projection_normals.shape != ring_positions.shape:
+        raise RuntimeError("initial ring surface audit received malformed projector output")
+    projection_distance = np.linalg.norm(projected_positions - ring_positions, axis=1)
+    nearest_distance = np.empty(len(ring_positions), dtype=np.float64)
+    nearest_started = time.perf_counter()
+    for index, point in enumerate(ring_positions):
+        nearest_point, _normal = projector._nearest_surface_point(point)
+        nearest_distance[index] = float(np.linalg.norm(point - nearest_point))
+    _log(
+        "initial-ring-surface-nearest-finish particles=%d elapsed_ms=%.1f"
+        % (len(ring_positions), 1000.0 * (time.perf_counter() - nearest_started))
+    )
+    signed_distance = np.where(inside, -nearest_distance, nearest_distance)
+    clearance_deficit = ring_clearances - signed_distance
+
+    def _range_summary(values: object) -> dict[str, float]:
+        array = np.asarray(values, dtype=np.float64)
+        return {
+            "min_mm": round(float(np.min(array)), 4),
+            "mean_mm": round(float(np.mean(array)), 4),
+            "max_mm": round(float(np.max(array)), 4),
+        }
+
+    for piece_name, start, stop in panel_slices:
+        section = slice(start, stop)
+        piece_positions = ring_positions[section]
+        piece_inside = inside[section]
+        piece_deficit = clearance_deficit[section]
+        piece_projection = projection_distance[section]
+        sector_index = int(piece_name.rsplit("_", 1)[1])
+        sector_start_deg = -90.0 + sector_index * 360.0 / RING_SEGMENT_COUNT
+        record = {
+            "piece_name": piece_name,
+            "angular_interval_deg": [
+                round(sector_start_deg, 3),
+                round(sector_start_deg + 360.0 / RING_SEGMENT_COUNT, 3),
+            ],
+            "particle_count": int(stop - start),
+            "inside_particle_count": int(np.count_nonzero(piece_inside)),
+            "below_required_clearance_count": int(np.count_nonzero(piece_deficit > 1e-3)),
+            "projected_particle_count": int(np.count_nonzero(piece_projection > 1e-6)),
+            "unresolved_deficit_count": int(
+                np.count_nonzero((piece_deficit > 0.5) & (piece_projection <= 1e-6))
+            ),
+            "surface_distance_mm": _range_summary(nearest_distance[section]),
+            "signed_surface_distance_mm": _range_summary(signed_distance[section]),
+            "required_clearance_mm": _range_summary(ring_clearances[section]),
+            "clearance_deficit_mm": _range_summary(piece_deficit),
+            "projection_displacement_mm": _range_summary(piece_projection),
+            "bounds_mm": [
+                [
+                    round(float(np.min(piece_positions[:, axis])), 3),
+                    round(float(np.max(piece_positions[:, axis])), 3),
+                ]
+                for axis in range(3)
+            ],
+        }
+        _log("initial-ring-surface-clearance-piece=" + json.dumps(record, sort_keys=True))
+    _log(
+        "initial-ring-surface-clearance-finish pieces=%d particles=%d projected=%d"
+        % (
+            len(panel_slices),
+            len(ring_positions),
+            int(np.count_nonzero(projection_distance > 1e-6)),
+        )
+    )
+
+
 def run_acceptance() -> None:
     """Build, sew, simulate, save/reload and capture the faceted layered outfit."""
     from dataclasses import replace as replace_dataclass
@@ -1849,6 +1985,11 @@ def run_acceptance() -> None:
             raise RuntimeError(
                 "the solver output lost one or more persistent PatternPiece identities"
             )
+        _log_initial_ring_surface_clearance(
+            backend,
+            base.panel_indices,
+            base.panel_piece_names,
+        )
         if len(base.seam_stitch_pairs) != MINIMUM_SEAMS:
             raise RuntimeError(
                 "expected %d exact solver seam groups, got %d"
