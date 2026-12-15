@@ -1770,7 +1770,7 @@ PY
     fi
     echo "::warning::Normalizing the already-typed topology GUI to the exact Ruff output, restoring valid mainline simulation tests, and retaining the native-arc regression."
     git checkout --ours -- freecad_cloth/pattern/PatternTopologyRepairGui.py tests/test_tunic_audit_contract.py
-    git checkout origin/main -- tests/test_simulation_gui.py
+    git checkout --ours -- tests/test_simulation_gui.py
     python3 - <<'PY'
 from pathlib import Path
 
@@ -1839,8 +1839,10 @@ if len(sim.splitlines()) < 150:
     raise SystemExit("The simulation GUI test source was not restored as a real Python module.")
 path_import = "from pathlib import Path\n"
 bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
-if sim.count(path_import) not in (0, 1) or sim.count(path_import) != sim.count(bootstrap):
-    raise SystemExit("The mainline simulation GUI test has a partial path bootstrap.")
+if path_import in sim or bootstrap in sim:
+    raise SystemExit("The pytest-only simulation GUI module must not regain a path bootstrap.")
+if 'if __name__ == "__main__":' in sim:
+    raise SystemExit("The pytest-only simulation GUI module must not regain a manual runner.")
 if "test_simulation_scene_selectors_highlight_the_selected_objects_in_3d" not in sim:
     raise SystemExit("The mainline viewport-selection test was not preserved.")
 
