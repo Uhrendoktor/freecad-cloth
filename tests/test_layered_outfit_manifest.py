@@ -1120,3 +1120,20 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert '"waistband_body_clearance_x_mm": waistband_x_clearance_mm' in source
     assert '"waistband_body_clearance_y_mm": waistband_y_clearance_mm' in source
     assert "MINIMUM_WAISTBAND_BODY_STANDOFF_MM" not in source
+
+def test_layered_outfit_logs_read_only_initial_ring_clearance_by_piece() -> None:
+    """The native fit audit distinguishes initial body standoff from later slip."""
+    source = (
+        Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
+    ).read_text(encoding="utf-8")
+    assert "def _log_initial_ring_surface_clearance(" in source
+    assert "backend._body_clearance_by_particle_mm" in source
+    assert "projector._inside_mask(ring_positions.copy())" in source
+    assert (
+        "projector.project(" in source
+        and "ring_positions.copy()" in source
+        and "clearance_mm=ring_clearances.copy()" in source
+    )
+    assert '"initial-ring-surface-clearance-piece="' in source
+    assert '"unresolved_deficit_count"' in source
+    assert "_log_initial_ring_surface_clearance(" in source
