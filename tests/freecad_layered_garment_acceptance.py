@@ -1130,10 +1130,10 @@ def run_acceptance() -> None:
         hip_max_y = max(float(vertex[1]) for vertex in hip_slice)
         waist_half_depth = 0.5 * (hip_max_y - hip_min_y)
         radius_y = max(100.0, waist_half_depth + SKIRT_BODY_CLEARANCE_MM)
-        # Place the lower band edge 40 mm below the hip reference, matching the
-        # previously validated contact geometry. The band still spans the measured
-        # hip section and reaches 60 mm above it at the upper edge.
-        skirt_top_z = hip_z - 40.0
+        # Anchor the skirt and waistband at the measured hip plane. The previous
+        # lower placement left little sustained mannequin contact, so the complete
+        # 100 mm band now spans the hip-to-waist section used for its fitted profile.
+        skirt_top_z = hip_z
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
