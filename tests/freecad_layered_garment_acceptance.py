@@ -87,7 +87,7 @@ SKIRT_BODY_CLEARANCE_MM = 6.0
 SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0
 WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1
-WAISTBAND_HEIGHT_MM = 40.0
+WAISTBAND_BOTTOM_ABOVE_HIP_MM = 0.0
 SKIRT_REST_SHAPE_EASE_MM = 8.0
 WAISTBAND_REST_SHAPE_EASE_MM = 20.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
@@ -1247,11 +1247,14 @@ def run_acceptance() -> None:
         hip_max_y = max(float(vertex[1]) for vertex in hip_slice)
         waist_half_depth = 0.5 * (hip_max_y - hip_min_y)
         radius_y = max(100.0, waist_half_depth + SKIRT_BODY_CLEARANCE_MM)
-        # Place the waistband between the measured high hip and natural waist.
-        # The hip remains below the band as the retaining anatomical flare; the
-        # original 6 mm shell floor still governs each support facet.
+        # Extend the waistband/yoke from the measured hip landmark to the natural
+        # waist. The lower ring then overlaps the measured hip bulge, providing an
+        # anatomical stop while retaining the same per-facet body-clearance floor.
         waistband_top_z = waist_z
-        waistband_bottom_z = waistband_top_z - WAISTBAND_HEIGHT_MM
+        waistband_bottom_z = hip_z + WAISTBAND_BOTTOM_ABOVE_HIP_MM
+        waistband_height = waistband_top_z - waistband_bottom_z
+        if not math.isfinite(waistband_height) or waistband_height <= 0.0:
+            raise RuntimeError("measured hip-to-waist yoke height must be positive and finite")
         skirt_top_z = waistband_bottom_z
 
         # Sample both the hip retaining section and six heights throughout the
@@ -1260,7 +1263,7 @@ def run_acceptance() -> None:
         section_measurements = {}
         section_samples = {}
         section_reference_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0)
-        band_profile_offsets = tuple(float(WAISTBAND_HEIGHT_MM * index / 5.0) for index in range(6))
+        band_profile_offsets = tuple(float(waistband_height * index / 5.0) for index in range(6))
         section_keys = {int(round(hip_z + offset)) for offset in section_reference_offsets}
         section_keys.update(
             int(round(waistband_bottom_z + offset)) for offset in band_profile_offsets
@@ -1355,7 +1358,7 @@ def run_acceptance() -> None:
             records: list[JsonObject] = []
             minimum_clearance = math.inf
             for section_z_mm, _metrics, section_points in band_profile_sections:
-                fraction = (section_z_mm - waistband_bottom_z) / WAISTBAND_HEIGHT_MM
+                fraction = (section_z_mm - waistband_bottom_z) / waistband_height
                 facet_clearances = []
                 for facet_index in range(RING_SEGMENT_COUNT):
                     normal_angle = -0.5 * math.pi + (facet_index + 0.5) * angle_step
@@ -1440,6 +1443,8 @@ def run_acceptance() -> None:
                     "measured_section_offsets_mm": list(band_profile_offsets),
                     "section_clearance_mm": waistband_section_clearance_mm,
                     "profile_correction_mm": profile_correction_mm,
+                    "waistband_height_mm": waistband_height,
+                    "hip_overlap_mm": hip_z - waistband_bottom_z,
                     "minimum_profile_clearance_mm": minimum_profile_clearance_mm,
                 },
                 sort_keys=True,
@@ -1705,7 +1710,6 @@ def run_acceptance() -> None:
         skirt_seams = _sew_ring(doc, "Skirt", skirt)
 
         waistband_bottom_z = skirt_top_z
-        waistband_height = WAISTBAND_HEIGHT_MM
         waistband = _make_ring_from_sections(
             doc,
             "Waistband",

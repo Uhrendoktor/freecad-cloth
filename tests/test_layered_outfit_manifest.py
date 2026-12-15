@@ -609,7 +609,9 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1" in source
     assert 'waist = _landmark_world(avatar, "waist")' in source
     assert "waistband_top_z = waist_z" in source
-    assert "waistband_bottom_z = waistband_top_z - WAISTBAND_HEIGHT_MM" in source
+    assert "WAISTBAND_BOTTOM_ABOVE_HIP_MM = 0.0" in source
+    assert "waistband_bottom_z = hip_z + WAISTBAND_BOTTOM_ABOVE_HIP_MM" in source
+    assert "waistband_height = waistband_top_z - waistband_bottom_z" in source
     assert "skirt_top_z = waistband_bottom_z" in source
     assert "SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0" in source
     assert "save-reload-inter-cloth-config=passed groups=%d clearance_mm=%.3f " in source
@@ -1079,7 +1081,7 @@ def test_validator_rejects_non_positive_rest_shape_ease(tmp_path: Path) -> None:
 
 
 def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> None:
-    """The waistband is positioned between the measured high hip and natural waist."""
+    """The waistband/yoke overlaps the measured hip and reaches the natural waist."""
     source = (
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
@@ -1103,7 +1105,8 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert "skirt_bottom_vertices_xy = circumscribed_section_vertices(" in source
     assert "_make_ring_from_sections(" in source
     assert "def _make_ring(" not in source
-    assert "float(WAISTBAND_HEIGHT_MM * index / 5.0) for index in range(6)" in source
+    assert "float(waistband_height * index / 5.0) for index in range(6)" in source
+    assert "(section_z_mm - waistband_bottom_z) / waistband_height" in source
     assert "section_keys.update(" in source
     assert "section_keys.add(int(round(hip_z)))" in source
     assert "minimum_profile_clearance_mm < SKIRT_BODY_CLEARANCE_MM - 1e-6" in source
