@@ -90,7 +90,9 @@ def test_avatar_ladder_screenshot_path_is_fail_closed() -> None:
         "Avatar ladder checkpoints must use the shared screenshot validator."
     )
     expected_helper_fragments = (
-        "from freecad_cloth.common.VisualCaptureValidation import png_has_visible_content",
+        "if __package__:",
+        "from .visual_capture_validation import png_has_visible_content",
+        "from support.visual_capture_validation import png_has_visible_content",
         "png_has_visible_content(",
         "minimum_pixels=128",
         "view.redraw()",

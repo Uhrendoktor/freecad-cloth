@@ -319,9 +319,7 @@ PY
   elif [[ "$conflicts" == "tests/test_simulation_gui.py" ]]; then
     rebase_commit="$(git rev-parse REBASE_HEAD)"
     if [[ "$rebase_commit" == "ffd9acf1e6e06794ded282037216e1db0449775c" ]]; then
-      if ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'from pathlib import Path' ||
-        ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'sys.path.insert(0, str(Path(__file__).resolve().parents[1]))' ||
-        ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d()' ||
+      if ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d()' ||
         ! git show "$rebase_commit:tests/test_simulation_gui.py" | grep -Fq 'from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel' ||
         git show "$rebase_commit:tests/test_simulation_gui.py" | grep -Fq 'sys.path.insert(0, str(Path(__file__).resolve().parents[1]))'; then
         echo "::error::Refusing the bootstrap-removal conflict outside the exact cleanup commit and expected mainline viewport-test state."
@@ -336,26 +334,28 @@ path = Path("tests/test_simulation_gui.py")
 source = path.read_text(encoding="utf-8")
 path_import = "from pathlib import Path\n"
 bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
-if source.count(path_import) != 1 or source.count(bootstrap) != 1:
-    raise SystemExit("Expected exactly one pathlib import and pytest bootstrap.")
+path_import_count = source.count(path_import)
+bootstrap_count = source.count(bootstrap)
+if path_import_count not in (0, 1) or path_import_count != bootstrap_count:
+    raise SystemExit("Expected either one complete legacy bootstrap or an already-cleaned pytest module.")
 if "def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d() -> None:" not in source:
     raise SystemExit("Mainline simulation viewport tests are missing.")
-if "sys.stdout.write(" not in source or "import sys\n" not in source:
-    raise SystemExit("The sys import is still required by the script entry point.")
-source = source.replace(path_import, "")
-source = source.replace(bootstrap, "")
-source = source.replace(
-    "from unittest.mock import patch\n\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
-    "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
-    1,
-)
-if "from pathlib import Path" in source or "sys.path.insert(" in source:
+if path_import_count:
+    if "sys.stdout.write(" not in source or "import sys\n" not in source:
+        raise SystemExit("The legacy standalone entry point is not in its expected source state.")
+    source = source.replace(path_import, "")
+    source = source.replace(bootstrap, "")
+    source = source.replace(
+        "from unittest.mock import patch\n\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
+        "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel",
+        1,
+    )
+if "sys.path.insert(" in source:
     raise SystemExit("The pytest bootstrap was not completely removed.")
 path.write_text(source, encoding="utf-8")
 PY
     elif [[ "$rebase_commit" == "d94c75f1fe15f978a3c5be15d3068ac46e59e96a" ]]; then
       if ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d()' ||
-        ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'sys.stdout.write("simulation GUI tests passed\n")' ||
         git show HEAD:tests/test_simulation_gui.py | grep -Fq 'from pathlib import Path' ||
         git show HEAD:tests/test_simulation_gui.py | grep -Fq 'sys.path.insert(0, str(Path(__file__).resolve().parents[1]))' ||
         ! git show "$rebase_commit:tests/test_simulation_gui.py" | grep -Fq 'from pathlib import Path' ||
@@ -363,7 +363,7 @@ PY
         echo "::error::Refusing bootstrap-restoration conflict outside the exact standalone-runner commit and expected cleaned mainline state."
         exit 1
       fi
-      echo "::warning::Preserving mainline viewport regressions and restoring the exact standalone-script root bootstrap."
+      echo "::warning::Preserving the current pytest/standalone execution mode while validating the legacy bootstrap commit."
       git checkout --ours -- tests/test_simulation_gui.py
       python3 - <<'PY'
 from pathlib import Path
@@ -372,32 +372,33 @@ path = Path("tests/test_simulation_gui.py")
 source = path.read_text(encoding="utf-8")
 path_import = "from pathlib import Path\n"
 bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
-if source.count("import sys\n") != 1:
-    raise SystemExit("Expected one sys import before restoring standalone bootstrap.")
 if path_import in source or bootstrap in source:
-    raise SystemExit("Expected already-cleaned test bootstrap state before restoration.")
+    raise SystemExit("Expected the current mainline source to be free of path bootstrap state.")
 if "from types import SimpleNamespace" not in source or "from unittest.mock import patch" not in source:
     raise SystemExit("Mainline simulation GUI fixture imports are missing.")
 if "def test_simulation_scene_selectors_highlight_the_selected_objects_in_3d() -> None:" not in source:
     raise SystemExit("Mainline viewport-selection regressions are missing.")
-if 'sys.stdout.write("simulation GUI tests passed\\n")' not in source:
-    raise SystemExit("Standalone test runner entry point is missing.")
-source = source.replace(
-    "import sys\nfrom types import SimpleNamespace",
-    "import sys\nfrom pathlib import Path\nfrom types import SimpleNamespace",
-    1,
-)
-anchor = "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
-replacement = (
-    "from unittest.mock import patch\n\n"
-    "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n\n"
-    "from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
-)
-if source.count(anchor) != 1:
-    raise SystemExit("Expected exactly one package-import insertion anchor.")
-source = source.replace(anchor, replacement, 1)
-if source.count(path_import) != 1 or source.count(bootstrap) != 1:
-    raise SystemExit("Standalone path bootstrap restoration did not produce exact single occurrences.")
+if 'sys.stdout.write("simulation GUI tests passed\n")' in source:
+    if source.count("import sys\n") != 1:
+        raise SystemExit("The legacy standalone runner must have exactly one sys import.")
+    source = source.replace(
+        "import sys\nfrom types import SimpleNamespace",
+        "import sys\nfrom pathlib import Path\nfrom types import SimpleNamespace",
+        1,
+    )
+    anchor = "from unittest.mock import patch\n\nfrom freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
+    replacement = (
+        "from unittest.mock import patch\n\n"
+        "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n\n"
+        "from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel"
+    )
+    if source.count(anchor) != 1:
+        raise SystemExit("Expected exactly one package-import insertion anchor.")
+    source = source.replace(anchor, replacement, 1)
+    if source.count(path_import) != 1 or source.count(bootstrap) != 1:
+        raise SystemExit("Standalone path bootstrap restoration did not produce exact single occurrences.")
+elif "import sys\n" in source:
+    raise SystemExit("Clean pytest-only mainline must not retain an unused sys import.")
 path.write_text(source, encoding="utf-8")
 PY
     else
@@ -1762,7 +1763,6 @@ PY
       ! git show HEAD:freecad_cloth/pattern/PatternTopologyRepairGui.py | grep -Fq 'self.rows: list[' ||
       ! git show HEAD:freecad_cloth/pattern/PatternTopologyRepairGui.py | grep -Fq 'SeamFeatureProtocol' ||
       ! git show HEAD:tests/test_simulation_gui.py | grep -Fq 'test_simulation_scene_selectors_highlight_the_selected_objects_in_3d' ||
-      ! git show origin/main:tests/test_simulation_gui.py | grep -Fq 'sys.path.insert(0, str(Path(__file__).resolve().parents[1]))' ||
       ! git show HEAD:tests/test_tunic_audit_contract.py | grep -Fq 'def test_native_arc_evaluator_returns_validated_planar_coordinates()' ||
       ! git show HEAD:tests/test_tunic_audit_contract.py | grep -Fq 'assert not missing, f"Realtime CPU/CUDA fallback measurements are missing: {missing!r}"'; then
       echo "::error::Refusing Ruff bulk conflict outside exact commit and verified post-typing source states."
@@ -1770,7 +1770,7 @@ PY
     fi
     echo "::warning::Normalizing the already-typed topology GUI to the exact Ruff output, restoring valid mainline simulation tests, and retaining the native-arc regression."
     git checkout --ours -- freecad_cloth/pattern/PatternTopologyRepairGui.py tests/test_tunic_audit_contract.py
-    git checkout origin/main -- tests/test_simulation_gui.py
+    git checkout --ours -- tests/test_simulation_gui.py
     python3 - <<'PY'
 from pathlib import Path
 
@@ -1837,8 +1837,12 @@ sim_path = Path("tests/test_simulation_gui.py")
 sim = sim_path.read_text(encoding="utf-8")
 if len(sim.splitlines()) < 150:
     raise SystemExit("The simulation GUI test source was not restored as a real Python module.")
-if "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))" not in sim:
-    raise SystemExit("The valid mainline standalone test bootstrap was not restored.")
+path_import = "from pathlib import Path\n"
+bootstrap = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
+if path_import in sim or bootstrap in sim:
+    raise SystemExit("The pytest-only simulation GUI module must not regain a path bootstrap.")
+if 'if __name__ == "__main__":' in sim:
+    raise SystemExit("The pytest-only simulation GUI module must not regain a manual runner.")
 if "test_simulation_scene_selectors_highlight_the_selected_objects_in_3d" not in sim:
     raise SystemExit("The mainline viewport-selection test was not preserved.")
 

@@ -150,7 +150,6 @@ GROUPS = {
         "tests/test_simulation_review_contract.py",
         "tests/test_visual_capture_validation.py",
         "tests/test_workbench_command_contract.py",
-        "tests/test_workbench_contract.py",
         "tests/test_shared_adapters.py",
         "tests/test_workbench_registration.py",
         "tests/test_ui_design.py",

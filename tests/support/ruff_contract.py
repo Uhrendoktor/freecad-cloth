@@ -6,7 +6,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from tests.support.assertions import require
+from .assertions import require
 
 
 def assert_reviewed_ruff_policy(project_file: Path) -> None:

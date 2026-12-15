@@ -1,8 +1,4 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.pattern.PatternMarks import add_mark
 
@@ -45,9 +41,3 @@ def test_add_mark_rejects_invalid_position():
     else:
         msg = "invalid mark position should fail"
         raise AssertionError(msg)
-
-
-if __name__ == "__main__":
-    test_add_mark_persists_semantic_reference()
-    test_add_mark_rejects_invalid_position()
-    print("Pattern mark tests passed")

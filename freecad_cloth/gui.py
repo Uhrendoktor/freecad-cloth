@@ -1,8 +1,8 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Shared GUI registration primitives.
 
-This module intentionally imports FreeCAD lazily so packaging/build metadata and
-non-GUI tests can import the package outside a FreeCAD process.
+The optional FreeCAD GUI import is guarded so packaging/build metadata and
+headless tests can import the package outside a FreeCAD process.
 """
 
 import importlib
@@ -138,20 +138,7 @@ class ClothWorkbenchBase(_WORKBENCH_BASE):
         """
         return list(dict.fromkeys(str(command) for command in commands if str(command)))
 
-    # Compatibility alias for historical callers; new code should use the public name.
-    @staticmethod
-    def _normalize_commands(commands: Iterable[_CommandIdentifier]) -> list[str]:
-        """Normalize command identifiers using the established public helper.
-
-        Args:
-            commands: Arbitrary command identifiers to normalize.
-
-        Returns:
-            Unique, non-empty string command names in their original order.
-        """
-        return ClothWorkbenchBase.normalize_commands(commands)
-
-    def _register_groups(
+    def register(
         self,
         groups: Iterable[tuple[str | None, Iterable[_CommandIdentifier]]],
         toolbar_name: str | None = None,
@@ -193,21 +180,6 @@ class ClothWorkbenchBase(_WORKBENCH_BASE):
                 add_toolbar(group_name, commands)
         for group_name, commands in normalized:
             add_menu([self.MenuText, group_name], commands)
-
-    def register(
-        self,
-        groups: Iterable[tuple[str | None, Iterable[_CommandIdentifier]]],
-        toolbar_name: str | None = None,
-        toolbar_commands: Iterable[_CommandIdentifier] | None = None,
-    ) -> None:
-        """Register menu and toolbar commands for this workbench.
-
-        Args:
-            groups: Ordered pairs of group labels and command identifiers.
-            toolbar_name: Optional name for a single toolbar containing all commands.
-            toolbar_commands: Optional command subset to use when a named toolbar is set.
-        """
-        self._register_groups(groups, toolbar_name=toolbar_name, toolbar_commands=toolbar_commands)
 
     def get_resources(self) -> dict[str, str]:
         """Return the menu label, tooltip and icon fields consumed by FreeCAD.
