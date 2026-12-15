@@ -773,7 +773,7 @@ def configure_diagnostic_cube_target(
 
 def screenshot(view, path):
     """Capture a fixed-size diagnostic PNG and reject blank or missing artifacts."""
-    from freecad_cloth.common.VisualCaptureValidation import png_has_visible_content
+    from tests.support.visual_capture_validation import png_has_visible_content
 
     path.parent.mkdir(parents=True, exist_ok=True)
     view.setCameraType("Orthographic")
