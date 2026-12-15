@@ -2191,8 +2191,7 @@ def run_acceptance() -> None:
                         + repr(stationary_skirt_panels)
                     )
                 displaced_panels = [
-                    "%s=%.3fmm"
-                    % (record["piece_name"], float(record["mean_displacement_mm"]))
+                    "%s=%.3fmm" % (record["piece_name"], float(record["mean_displacement_mm"]))
                     for record in panel_motion_records
                     if record["role"] in {"skirt_body", "waistband"}
                     and float(record["mean_displacement_mm"])
