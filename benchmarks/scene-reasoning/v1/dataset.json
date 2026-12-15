@@ -81,7 +81,7 @@
     },
     "body_penetration_vs_intercloth_clearance_failure": {
       "status": "not_seeded",
-      "note": "The seed has no body-penetration counterfactual paired with inter-cloth clearance failure."
+      "note": "No matched body-penetration case is paired with an inter-cloth-clearance failure. Two unmatched layered-outfit failures are retained as supplementary evidence (body penetration, and step-60 skirt retention with per-piece contact telemetry), but neither has a final CAD manifest/FCStd or a balanced inter-cloth-only counterfactual; the family remains not_seeded."
     },
     "valid_drape_topology_seams_and_fit_measurements": {
       "status": "partial",
@@ -1173,6 +1173,356 @@
         "fit_assessment": "not_assessed"
       },
       "exclusion_reason": "Not eligible for the matched images-only / scene-map-only / combined comparison because the native manifest and final FCStd are absent. Do not synthesize a complete scene map from the report."
+    },
+    {
+      "case_id": "layered-outfit-step60-body-penetration-unmatched",
+      "family": "body_penetration_failure",
+      "matched_case": false,
+      "scene_map_status": "missing",
+      "description": "Layered-outfit native drape run fails the step-60 mannequin-containment gate: three particles remain inside the target. The step-60 body-penetration capture, exit-copy diagnostic, progress/run logs and scene-understanding report are retained. The final layered-outfit manifest and saved FCStd are absent, so no complete scene map or save/reload claim is made.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "4d74c2f6c22bcfece81febe825275f73f56986ab",
+        "workflow": "PR and merge validation",
+        "workflow_run_id": 49386619984,
+        "workflow_attempt": 1,
+        "artifact_name": "layered-outfit-acceptance",
+        "artifact_id": 16807187525,
+        "artifact_sha256": "705943abb6f0f2eeb00e7751826ed94c8ad7c733cafe361f21f8a9008e077993",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "ground_truth": {
+        "first_failed_stage": "drape",
+        "failed_stage": "drape",
+        "failed_invariant": "body_penetration",
+        "technical_status": "fail",
+        "visual_quality_status": "not_assessed",
+        "verdict": "uncertain",
+        "inside_particle_count": 3,
+        "minimum_unsigned_clearance_mm": 0.16506710138593755,
+        "inside_particle_pieces": [
+          "Skirt_left",
+          "Waistband_front",
+          "Waistband_left"
+        ],
+        "maximum_semantic_seam_gap_mm": 5.113888390158226,
+        "seam_acceptance_limit_mm": 12,
+        "intercloth_projection": {
+          "step_5": {
+            "contact_count": 0,
+            "corrected_particle_count": 0,
+            "remaining_contact_count": 0
+          },
+          "step_15": {
+            "contact_count": 0,
+            "corrected_particle_count": 0,
+            "remaining_contact_count": 0
+          },
+          "step_60": {
+            "contact_count": 0,
+            "corrected_particle_count": 0,
+            "remaining_contact_count": 0
+          }
+        },
+        "native_body_contacts_step_60": {
+          "total": 486,
+          "shirt": 317,
+          "skirt_and_waistband": 169,
+          "skirt_normal_impulse_sum": 386.7966685312095,
+          "skirt_mean_absolute_tangential_speed_mm_s": 357.412028758596,
+          "skirt_maximum_absolute_tangential_speed_mm_s": 3079.0781855834352
+        },
+        "final_manifest": "missing",
+        "saved_fcstd": "missing",
+        "save_reload": "not_observed",
+        "final_six_view_acceptance": "not_observed",
+        "note": "The body-exit-copy-trial.json contains a diagnostic copy's candidate exits; those changes were not applied to the production solve. Zero inter-cloth projection counts do not supply the missing matched inter-cloth-only failure counterfactual. This observation is supplementary only."
+      },
+      "assets": [
+        {
+          "path": "layered-outfit/body-exit-copy-trial.json",
+          "kind": "report",
+          "sha256": "7f1daea46cfe5d51f9492bdb779dafdad9f92bf880c1746c02154f88c6e1f085",
+          "size_bytes": 6446
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-front.png",
+          "kind": "image",
+          "sha256": "a547cc5a9b89b3ecf136595584cd98ab6ad231c763b79d75f899412a352e51d0",
+          "size_bytes": 49379
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-rear.png",
+          "kind": "image",
+          "sha256": "027215f710ec18ae69e466fdf10a7ead8c404a515d00779a67f6e7625b5fc037",
+          "size_bytes": 50626
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-right.png",
+          "kind": "image",
+          "sha256": "2ad2be3899e53f8319aae6a1df18c2a5fac0c530db3f926020f48972984422f7",
+          "size_bytes": 30993
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-front.png",
+          "kind": "image",
+          "sha256": "6353a62c77f7dd79a68e8ceef2344ffbea1d1ebc209305643496b53f442a62cf",
+          "size_bytes": 37821
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-rear.png",
+          "kind": "image",
+          "sha256": "9e8bc8b8d9212d64b0fff82b7bd1a701ced246aeb9cc05e828e16c40f343bd0c",
+          "size_bytes": 34952
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-right.png",
+          "kind": "image",
+          "sha256": "aaa89177495ae920bb1d5e169a2efbe0bb71ce3dbf4b744f6e9d5c379225609c",
+          "size_bytes": 28795
+        },
+        {
+          "path": "layered-outfit/layered-outfit-progress.log",
+          "kind": "log",
+          "sha256": "e1095f5ece128aa28046e471ac0aad7e781f3c4de3462cc3b4a2968c0aab4b9c",
+          "size_bytes": 84337
+        },
+        {
+          "path": "layered-outfit/layered-outfit-run.log",
+          "kind": "log",
+          "sha256": "0e1346b9c25c6ce3109ec5a684adfa067448931f1a8fcd3bbc33a03aab88a1b3",
+          "size_bytes": 573981
+        },
+        {
+          "path": "layered-outfit/runtime-diagnostics.log",
+          "kind": "log",
+          "sha256": "6b3bb207cc046db114a85f2e0694cebd494e2000b57ec683defd40351a4def49",
+          "size_bytes": 1360
+        },
+        {
+          "path": "layered-outfit/scene-understanding.json",
+          "kind": "report",
+          "sha256": "6630151afbb78a00e8b99d13b39f4313b3509bbb95b9c761fea92f9efa3faa3c",
+          "size_bytes": 5194
+        },
+        {
+          "path": "layered-outfit/scene-understanding.md",
+          "kind": "report",
+          "sha256": "152b9d853ae144aca2b9a5668d3ab56315194e02b941239071969e72000ef60c",
+          "size_bytes": 3463
+        },
+        {
+          "path": "layered-outfit/scene-understanding.svg",
+          "kind": "report",
+          "sha256": "0e2b635da63a20c97b79053b28c3c5009d89d5b84cc247e8463c0898f6dfcfda",
+          "size_bytes": 484
+        },
+        {
+          "path": "layered-outfit/step-000-axonometric.png",
+          "kind": "image",
+          "sha256": "c78a8a3ce1a05c6cf5b7b04cbcca2224d094769500a51a229a2b64528ec8a3fb",
+          "size_bytes": 32164
+        },
+        {
+          "path": "layered-outfit/step-005-axonometric.png",
+          "kind": "image",
+          "sha256": "84e7cef3a0adc9ff61a8203bee038c3c9d817d9ffb9d35bc20303123d8df2642",
+          "size_bytes": 42779
+        },
+        {
+          "path": "layered-outfit/step-015-axonometric.png",
+          "kind": "image",
+          "sha256": "4cc6d0d016ccb3588996fa18def2eb6cda4c65b1c910f7a972315aa3d7935719",
+          "size_bytes": 46572
+        },
+        {
+          "path": "layered-outfit/step-060-body-penetration.png",
+          "kind": "image",
+          "sha256": "d31f36f1ce242a177baddb2e5942d4b99b9d9192bae7b7e57c5c4f3b45857f35",
+          "size_bytes": 54645
+        }
+      ],
+      "exclusion_reason": "Not eligible for the matched images-only / scene-map-only / combined triplet because the final layered-outfit manifest and saved FCStd are absent. It is not paired with an inter-cloth-only failure, so it does not seed the body-penetration-vs-inter-cloth family."
+    },
+    {
+      "case_id": "layered-outfit-step60-retention-failure-per-piece-contacts-unmatched",
+      "family": "skirt_retention_failure_with_per_piece_contact_telemetry",
+      "matched_case": false,
+      "scene_map_status": "missing",
+      "description": "Twelve-facet pin-free layered outfit appears fitted at step 15, but all 24 skirt/waistband panels exceed the 200 mm step-60 retention limit. Per-PatternPiece native mannequin-contact telemetry is retained for steps 5, 15 and 60. The final manifest and FCStd are absent because the retention gate stops the run.",
+      "provenance": {
+        "repository": "Uhrendoktor/freecad-cloth",
+        "source_sha": "19ccb8286edb7e190135c155a283adff9a0b5144",
+        "workflow": "PR and merge validation",
+        "workflow_run_id": 49585234602,
+        "workflow_attempt": 1,
+        "artifact_name": "layered-outfit-acceptance",
+        "artifact_id": 16903390516,
+        "artifact_sha256": "9febef8c31fbb0f37f244ecb3f61454805a7253668a9f84caa03efcdf0ae1f3a",
+        "container_image": "ghcr.io/uhrendoktor/freecad-cloth/pbd-validation:071e5d3a1a8cb8c688d0a9cd088822c9",
+        "backend": "position-based-dynamics",
+        "model_version": "not_run"
+      },
+      "ground_truth": {
+        "first_failed_stage": "drape",
+        "failed_stage": "drape",
+        "failed_invariant": "skirt_and_waistband_retention",
+        "technical_status": "fail",
+        "visual_quality_status": "not_assessed",
+        "verdict": "uncertain",
+        "retention_limit_mm": 200,
+        "step_60_panel_count": 24,
+        "step_60_panels_over_limit": 24,
+        "step_60_mean_displacement_range_mm": {
+          "minimum": 523.795,
+          "maximum": 719.174
+        },
+        "step_5_contact_coverage": {
+          "skirt_and_waistband_panels_with_contacts": 8,
+          "total_panels": 24,
+          "contact_count": 156,
+          "normal_impulse_sum": 48.14516089411803
+        },
+        "step_15_contact_coverage": {
+          "skirt_and_waistband_panels_with_contacts": 17,
+          "total_panels": 24,
+          "contact_count": 558,
+          "normal_impulse_sum": 123.43802625299345
+        },
+        "step_60_contact_coverage": {
+          "skirt_panels_with_contacts": 8,
+          "waistband_panels_with_contacts": 6,
+          "panels_with_contacts": 14,
+          "total_panels": 24,
+          "panels_without_contacts": 10,
+          "contact_count": 700,
+          "normal_impulse_sum": 726.350847002707,
+          "mean_absolute_tangential_speed_mm_s": 371.0532428548375,
+          "maximum_absolute_tangential_speed_mm_s": 2282.9793575710537
+        },
+        "shirt_step_60_contact_summary": {
+          "contact_count": 298,
+          "normal_impulse_sum": 705.7217246343279,
+          "mean_absolute_tangential_speed_mm_s": 67.14027050781273
+        },
+        "intercloth_projection": {
+          "step_5": {
+            "contact_count": 0,
+            "corrected_particle_count": 0,
+            "remaining_contact_count": 0
+          },
+          "step_15": {
+            "contact_count": 0,
+            "corrected_particle_count": 0,
+            "remaining_contact_count": 0
+          },
+          "step_60": {
+            "contact_count": 0,
+            "corrected_particle_count": 0,
+            "remaining_contact_count": 0
+          }
+        },
+        "final_manifest": "missing",
+        "saved_fcstd": "missing",
+        "save_reload": "not_observed",
+        "final_six_view_acceptance": "not_observed",
+        "note": "The native contact helper samples the latest collision pass at each checkpoint; the snapshots do not establish continuous contact over the full interval. This record shows both uneven facet support and high tangential sliding, but does not localize seam/rest-shape force transfer."
+      },
+      "assets": [
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-front.png",
+          "kind": "image",
+          "sha256": "8416c246cb54173b5f147eaa81034dd44490d04f3219ee837f5a1edf41596041",
+          "size_bytes": 49801
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-rear.png",
+          "kind": "image",
+          "sha256": "e52de4066e9be9d924dc2dabea998c2f58bbd7b90eed34e722c28ce55974c302",
+          "size_bytes": 50780
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-shirt-only-right.png",
+          "kind": "image",
+          "sha256": "b76cc0639bc2677ac465973f294777fcc909273866e1247787b6d954aa64ad20",
+          "size_bytes": 31231
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-front.png",
+          "kind": "image",
+          "sha256": "bfbd82322902f9213c0128967507a0e3eab310dddeebc62e8961fad3fc1bd72b",
+          "size_bytes": 54955
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-rear.png",
+          "kind": "image",
+          "sha256": "48120ee0c7dcb0f7479110ddc3ceb18b7990b0e9234dd6d05d34e9d94f485aa6",
+          "size_bytes": 52109
+        },
+        {
+          "path": "layered-outfit/final-group-view/step-015-skirt-only-right.png",
+          "kind": "image",
+          "sha256": "65e8a0f2a9f55211af42c09ffbaf07fd14b2b8fe58f118c862f8dc6b8a0fbe8e",
+          "size_bytes": 35187
+        },
+        {
+          "path": "layered-outfit/layered-outfit-progress.log",
+          "kind": "log",
+          "sha256": "e2d16a37801a2f363ebcbcb2570d2c712fdf297f1a46ec3759d6147cfeb9ef73",
+          "size_bytes": 141876
+        },
+        {
+          "path": "layered-outfit/layered-outfit-run.log",
+          "kind": "log",
+          "sha256": "61836add39630cdc33192bc3cc1b1739be1c6b055ecfa9ca6db2120a74c740d1",
+          "size_bytes": 612023
+        },
+        {
+          "path": "layered-outfit/runtime-diagnostics.log",
+          "kind": "log",
+          "sha256": "6b3bb207cc046db114a85f2e0694cebd494e2000b57ec683defd40351a4def49",
+          "size_bytes": 1360
+        },
+        {
+          "path": "layered-outfit/scene-understanding.json",
+          "kind": "report",
+          "sha256": "f66bf815781ae2050369019a843bc02fefcf6d0e39d6020e45722bff69cf962b",
+          "size_bytes": 5554
+        },
+        {
+          "path": "layered-outfit/scene-understanding.md",
+          "kind": "report",
+          "sha256": "475b7d7349b025d7341c390552f6fc3a5395ac5e8debea472bab9ba03e063b72",
+          "size_bytes": 3310
+        },
+        {
+          "path": "layered-outfit/scene-understanding.svg",
+          "kind": "report",
+          "sha256": "0e2b635da63a20c97b79053b28c3c5009d89d5b84cc247e8463c0898f6dfcfda",
+          "size_bytes": 484
+        },
+        {
+          "path": "layered-outfit/step-000-axonometric.png",
+          "kind": "image",
+          "sha256": "953e3455ccaf368936438a7ddba244f3f72d93e80fb5cd58fc7e63d39d5941ae",
+          "size_bytes": 34680
+        },
+        {
+          "path": "layered-outfit/step-005-axonometric.png",
+          "kind": "image",
+          "sha256": "b365ad96257ebd7e480aa4357aa632cd245c58920b6edf5cc8c12f08b544e1f2",
+          "size_bytes": 54392
+        },
+        {
+          "path": "layered-outfit/step-015-axonometric.png",
+          "kind": "image",
+          "sha256": "f9dac551eb9fb21fcce2a8c5d99f77547a2611ecb59ca54d53df03728457a24d",
+          "size_bytes": 54434
+        }
+      ],
+      "exclusion_reason": "Not eligible for a matched triplet because the final layered-outfit manifest and saved FCStd were not produced. No complete scene map is available; this is supplementary failure evidence only and does not complete the body-penetration-vs-inter-cloth family."
     }
   ],
   "evaluation_protocol": {
