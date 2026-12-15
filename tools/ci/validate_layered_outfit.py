@@ -620,8 +620,14 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         and len(set(str(value) for value in piece_ids)) == EXPECTED_PIECES,
         "layered outfit must contain distinct native pattern pieces for every ring facet",
     )
-    _require(outfit.get("piece_count") == EXPECTED_PIECES, "manifest piece count does not match the ring topology")
-    _require(outfit.get("seam_count") == EXPECTED_SEAMS, "manifest seam count does not match the ring topology")
+    _require(
+        outfit.get("piece_count") == EXPECTED_PIECES,
+        "manifest piece count does not match the ring topology",
+    )
+    _require(
+        outfit.get("seam_count") == EXPECTED_SEAMS,
+        "manifest seam count does not match the ring topology",
+    )
     _require(isinstance(group_assignments, list), "garment group assignments are missing")
     _require(
         len(group_assignments) == EXPECTED_PIECES,
@@ -1024,7 +1030,8 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
             for role in ("shirt", "skirt_body", "waistband")
         }
         _require(
-            role_counts == {
+            role_counts
+            == {
                 "shirt": 2,
                 "skirt_body": RING_SEGMENT_COUNT,
                 "waistband": RING_SEGMENT_COUNT,
