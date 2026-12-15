@@ -657,6 +657,12 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "(shoulder_width + 40.0) / SHIRT_SHOULDER_EDGE_RATIO" in source
     assert "shirt_hem_width = max(480.0, shirt_panel_width + 10.0)" in source
     assert "CHECKPOINTS = (0, 5, 15, 60)" in source
+    assert "DIAGNOSTIC_STEPS = tuple(range(5, 61, 5))" in source
+    assert "for step in DIAGNOSTIC_STEPS:" in source
+    assert '"garment-panel-motion-increment-step=%d %s"' in source
+    assert '"seam-gap-delta-step=%d %s"' in source
+    assert "if is_acceptance_checkpoint:" in source
+    assert "if is_acceptance_checkpoint and max_seam_gap > seam_gap_limit:" in source
     assert "support_pin" not in source
     assert "backend.pin(" not in source
     assert 'evaluator = getattr(curve, "valueAt", None)' in source
