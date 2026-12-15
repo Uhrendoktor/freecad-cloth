@@ -89,9 +89,9 @@ def test_visual_capture_validation_and_png_schemas_are_test_only() -> None:
     support_models = (root / "tests" / "support" / "visual_capture_models.py").read_text(
         encoding="utf-8"
     )
-    support_validator = (
-        root / "tests" / "support" / "visual_capture_validation.py"
-    ).read_text(encoding="utf-8")
+    support_validator = (root / "tests" / "support" / "visual_capture_validation.py").read_text(
+        encoding="utf-8"
+    )
     require(
         condition=not runtime_validator.exists(),
         message="Screenshot validation must not ship in the workbench runtime package.",
