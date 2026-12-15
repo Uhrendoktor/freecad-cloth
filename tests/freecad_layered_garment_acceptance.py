@@ -357,54 +357,6 @@ def _make_ring_from_vertices(
     return pieces
 
 
-def _make_ring(
-    doc: App.Document,
-    garment_id: str,
-    radius_x_mm: float,
-    radius_y_mm: float,
-    bottom_z_mm: float,
-    height_mm: float,
-    center_x: float,
-    center_y: float,
-    *,
-    hem_flare_mm: float = 0.0,
-    top_radius_x_mm: float | None = None,
-    top_radius_y_mm: float | None = None,
-) -> dict[str, App.DocumentObject]:
-    """Create a faceted ring from measured bottom and top ellipses."""
-    flare = float(hem_flare_mm)
-    height = float(height_mm)
-    bottom_radius_x = float(radius_x_mm) + flare
-    bottom_radius_y = float(radius_y_mm) + flare
-    top_radius_x = float(radius_x_mm) if top_radius_x_mm is None else float(top_radius_x_mm)
-    top_radius_y = float(radius_y_mm) if top_radius_y_mm is None else float(top_radius_y_mm)
-    if not math.isfinite(flare) or flare < 0.0:
-        raise ValueError("hem flare must be finite and non-negative")
-    if not math.isfinite(height) or height <= 0.0:
-        raise ValueError("panel height must be positive and finite")
-    radii = (bottom_radius_x, bottom_radius_y, top_radius_x, top_radius_y)
-    if not all(math.isfinite(value) and value > 0.0 for value in radii):
-        raise ValueError("ring radii must be positive and finite")
-
-    def section_point(radius_x: float, radius_y: float, angle: float, z: float) -> App.Vector:
-        return App.Vector(
-            center_x + radius_x * math.cos(angle),
-            center_y + radius_y * math.sin(angle),
-            z,
-        )
-
-    bottom_vertices = []
-    top_vertices = []
-    angle_step = 2.0 * math.pi / RING_SEGMENT_COUNT
-    for index in range(RING_SEGMENT_COUNT):
-        angle = -0.5 * math.pi + index * angle_step
-        bottom_vertices.append(section_point(bottom_radius_x, bottom_radius_y, angle, bottom_z_mm))
-        top_vertices.append(
-            section_point(top_radius_x, top_radius_y, angle, bottom_z_mm + height)
-        )
-    return _make_ring_from_vertices(doc, garment_id, bottom_vertices, top_vertices)
-
-
 def _make_ring_from_sections(
     doc: App.Document,
     garment_id: str,
