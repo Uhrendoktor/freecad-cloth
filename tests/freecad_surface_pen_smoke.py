@@ -25,7 +25,7 @@ else:
     except ImportError:
         from PySide2 import QtWidgets
 
-from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+from tests.support.visual_capture_validation import validate_png_capture
 from freecad_cloth.pattern.SurfacePen import (
     SurfaceAnchor,
     SurfacePenController,
