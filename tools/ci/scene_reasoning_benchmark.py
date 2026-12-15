@@ -396,39 +396,60 @@ def validate_dataset(dataset: Mapping[str, JsonValue]) -> tuple[str, ...]:
 def verify_case_assets(
     dataset: Mapping[str, JsonValue], case_id: str, artifact_root: Path
 ) -> tuple[str, ...]:
-    """Verify every distinct matched-case asset against its SHA-256.
+    """Verify matched-triplet or supplementary assets against their SHA-256 digests.
 
     Args:
         dataset: Parsed benchmark dataset.
-        case_id: Frozen matched case identifier.
+        case_id: Frozen matched or supplementary case identifier.
         artifact_root: Directory containing the extracted artifact archive tree.
 
     Returns:
         Missing-asset or digest-mismatch diagnostics; empty when all files verify.
     """
-    cases = dataset.get("matched_cases", [])
-    case = next(
-        (item for item in cases if isinstance(item, Mapping) and item.get("case_id") == case_id),
+    matched_cases = dataset.get("matched_cases", [])
+    matched_case = next(
+        (
+            item
+            for item in matched_cases
+            if isinstance(item, Mapping) and item.get("case_id") == case_id
+        ),
         None,
     )
-    if case is None:
-        return (f"unknown matched case: {case_id}",)
-    conditions = case.get("evidence_conditions", {})
+    if matched_case is not None:
+        conditions = matched_case.get("evidence_conditions", {})
+        assets = [
+            asset
+            for condition_name in CONDITIONS
+            for asset in conditions.get(condition_name, {}).get("assets", [])
+        ]
+    else:
+        supplementary_cases = dataset.get("supplementary_cases", [])
+        supplementary_case = next(
+            (
+                item
+                for item in supplementary_cases
+                if isinstance(item, Mapping) and item.get("case_id") == case_id
+            ),
+            None,
+        )
+        if supplementary_case is None:
+            return (f"unknown benchmark case: {case_id}",)
+        assets = supplementary_case.get("assets", [])
+
     seen: set[tuple[str, str]] = set()
     errors: list[str] = []
-    for condition_name in CONDITIONS:
-        for asset in conditions.get(condition_name, {}).get("assets", []):
-            path_text = str(asset.get("path", ""))
-            expected = str(asset.get("sha256", ""))
-            key = (path_text, expected)
-            if key in seen:
-                continue
-            seen.add(key)
-            path = artifact_root / path_text
-            if not path.is_file():
-                errors.append(f"missing asset: {path_text}")
-            elif sha256_file(path) != expected:
-                errors.append(f"SHA-256 mismatch: {path_text}")
+    for asset in assets:
+        path_text = str(asset.get("path", ""))
+        expected = str(asset.get("sha256", ""))
+        key = (path_text, expected)
+        if key in seen:
+            continue
+        seen.add(key)
+        path = artifact_root / path_text
+        if not path.is_file():
+            errors.append(f"missing asset: {path_text}")
+        elif sha256_file(path) != expected:
+            errors.append(f"SHA-256 mismatch: {path_text}")
     return tuple(errors)
 
 
@@ -875,7 +896,7 @@ def _cli() -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("validate", help="validate benchmark schema and evidence matching")
     verify = subparsers.add_parser(
-        "verify-assets", help="check extracted artifact files against SHA-256"
+        "verify-assets", help="check matched or supplementary extracted assets against SHA-256"
     )
     verify.add_argument("--case-id", required=True)
     verify.add_argument("--artifact-root", type=Path, required=True)
