@@ -17,7 +17,7 @@ if __package__:
 else:
     from repository_paths import add_repository_root
 
-ROOT = add_repository_root(__file__)
+add_repository_root(__file__)
 
 CASES = {
     "avatar-pose": Path("artifacts/avatar-pose-mode.png"),
