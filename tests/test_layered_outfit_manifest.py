@@ -556,7 +556,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "skirt_assembly_pieces =" in source
     assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 20.0" in source
     assert "rest-shape ease did not survive save/reload" in source
-    assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.0" in source
+    assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1" in source
     assert "skirt_top_z = hip_z - 40.0" in source
     assert "waistband_bottom_z = skirt_top_z" in source
@@ -1017,7 +1017,7 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
     assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
-    assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.0" in source
+    assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1" in source
     assert "skirt_top_z = hip_z - 40.0" in source
     assert "scene.ParticleDistance = 20.0" in source
