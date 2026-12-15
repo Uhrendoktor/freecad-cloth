@@ -594,7 +594,9 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
     assert "particle_piece_by_index: dict[int, str] = {}" in source
     assert "one native cloth particle is mapped to multiple PatternPieces" in source
-    assert "native contact telemetry does not map every cloth particle to one PatternPiece" in source
+    assert (
+        "native contact telemetry does not map every cloth particle to one PatternPiece" in source
+    )
     assert "native_body_contact_snapshot(backend, particle_piece_by_index)" in source
     assert '"native-body-contact-piece-step=%d %s"' in source
     assert '"contact_count": 0' in source
