@@ -97,10 +97,7 @@ def test_visual_capture_validation_and_png_schemas_are_test_only() -> None:
         message="Screenshot validation must not ship in the workbench runtime package.",
     )
     require(
-        condition=(
-            "PngCaptureOptions" not in runtime_models
-            and "PngCaptureMetrics" not in runtime_models
-        ),
+        condition="PngCaptureOptions" not in runtime_models and "PngCaptureMetrics" not in runtime_models,
         message="PNG capture policy schemas must stay in test support.",
     )
     require(
@@ -111,7 +108,6 @@ def test_visual_capture_validation_and_png_schemas_are_test_only() -> None:
         ),
         message="Test support must own the Pillow validator and its policy schemas.",
     )
-
 
 
 def test_workbench_package_boundaries_exist() -> None:
