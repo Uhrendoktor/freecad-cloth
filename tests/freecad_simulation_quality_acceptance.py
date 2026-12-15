@@ -10,6 +10,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
+TESTS_DIR = Path(__file__).resolve().parent
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
+
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
@@ -99,7 +103,7 @@ def _capture_readiness_screen(path: str) -> dict[str, int]:
     if not pixmap.save(path):
         raise RuntimeError("failed to save Simulation Quality readiness screenshot")
 
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from support.visual_capture_validation import validate_png_capture
 
     return validate_png_capture(
         path,
