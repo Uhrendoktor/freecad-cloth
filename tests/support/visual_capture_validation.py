@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from PIL import Image
 
-from freecad_cloth.common.ValidationModels import PngCaptureMetrics, PngCaptureOptions
+from tests.support.visual_capture_models import PngCaptureMetrics, PngCaptureOptions
 
 if TYPE_CHECKING:
     from pathlib import Path
