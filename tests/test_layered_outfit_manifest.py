@@ -220,7 +220,7 @@ def _valid_artifact(root: Path) -> Path:
     ]
     rest_shape_ease_by_piece = ["%s|8.0" % piece_ids[index] for index in range(2, 10)]
     shared_outfit_scene_fields = {
-        "body_clearance_by_group_mm": {"shirt": 14.0, "skirt": 5.5},
+        "body_clearance_by_group_mm": {"shirt": 14.0, "skirt": 6.0},
         "rest_shape_ease_by_piece_mm": rest_shape_ease_by_piece,
         "mannequin_contact_friction_coefficient": 0.85,
         "shirt_armhole_endpoints": underarm_endpoints,
@@ -1024,7 +1024,7 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert "scene.BoundaryParticleDistance = 13.0" in source
     assert "boundary particle spacing did not survive save/reload" in source
     assert "MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12" in source
-    assert "SKIRT_BODY_CLEARANCE_MM = 5.5" in source
+    assert "SKIRT_BODY_CLEARANCE_MM = 6.0" in source
     assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source
     assert "SKIRT_HEM_EASE_MM" not in source
     assert "waist_half_depth + SKIRT_BODY_CLEARANCE_MM" in source
