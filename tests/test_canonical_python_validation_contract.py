@@ -380,9 +380,7 @@ def test_tunic_manifest_gate_preserves_the_legacy_metrics_contract() -> None:
 
 def test_tunic_manifest_validator_uses_test_support_screenshot_validation() -> None:
     """Keep the Tunic manifest validator on the tests-only image helper."""
-    source = (ROOT / "tools" / "ci" / "validate_manifests.py").read_text(
-        encoding="utf-8"
-    )
+    source = (ROOT / "tools" / "ci" / "validate_manifests.py").read_text(encoding="utf-8")
     assert "from tools.ci.repository_paths import add_repository_root" in source
     assert "from repository_paths import add_repository_root" in source
     assert "add_repository_root(__file__)" in source
