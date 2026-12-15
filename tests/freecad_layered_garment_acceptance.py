@@ -456,9 +456,7 @@ def _make_ring_from_sections(
             abs(float(top_right_delta.dot(normal_axis))),
         )
         if residual > 5.0:
-            raise RuntimeError(
-                "measured ring facet is not sufficiently planar: %.3f mm" % residual
-            )
+            raise RuntimeError("measured ring facet is not sufficiently planar: %.3f mm" % residual)
         if min(top_left_y, top_right_y) <= 0.0:
             raise RuntimeError("measured ring projection is not a positive Sketcher profile")
         placement = App.Placement(
@@ -1438,10 +1436,10 @@ def run_acceptance() -> None:
         def _profile_clearance_records(
             bottom_vertices: Sequence[Sequence[float]],
             top_vertices: Sequence[Sequence[float]],
-        ) -> tuple[float, list[dict[str, object]]]:
+        ) -> tuple[float, list[JsonObject]]:
             """Measure every support facet through the measured waistband heights."""
             angle_step = 2.0 * math.pi / RING_SEGMENT_COUNT
-            records: list[dict[str, object]] = []
+            records: list[JsonObject] = []
             minimum_clearance = math.inf
             for section_z_mm, _metrics, section_points in band_profile_sections:
                 fraction = (section_z_mm - waistband_bottom_z) / WAISTBAND_HEIGHT_MM
@@ -1472,18 +1470,14 @@ def run_acceptance() -> None:
                     {
                         "z_mm": float(section_z_mm),
                         "minimum_facet_clearance_mm": round(section_minimum, 4),
-                        "facet_clearances_mm": [
-                            round(value, 4) for value in facet_clearances
-                        ],
+                        "facet_clearances_mm": [round(value, 4) for value in facet_clearances],
                     }
                 )
             return minimum_clearance, records
 
-        minimum_profile_clearance_mm, waistband_profile_clearances = (
-            _profile_clearance_records(
-                waistband_bottom_vertices_xy,
-                waistband_top_vertices_xy,
-            )
+        minimum_profile_clearance_mm, waistband_profile_clearances = _profile_clearance_records(
+            waistband_bottom_vertices_xy,
+            waistband_top_vertices_xy,
         )
         profile_correction_mm = max(
             0.0,
@@ -1501,11 +1495,9 @@ def run_acceptance() -> None:
                 segment_count=RING_SEGMENT_COUNT,
                 clearance_mm=waistband_section_clearance_mm,
             )
-            minimum_profile_clearance_mm, waistband_profile_clearances = (
-                _profile_clearance_records(
-                    waistband_bottom_vertices_xy,
-                    waistband_top_vertices_xy,
-                )
+            minimum_profile_clearance_mm, waistband_profile_clearances = _profile_clearance_records(
+                waistband_bottom_vertices_xy,
+                waistband_top_vertices_xy,
             )
         if minimum_profile_clearance_mm < SKIRT_BODY_CLEARANCE_MM - 1e-6:
             raise RuntimeError(
@@ -1770,7 +1762,7 @@ def run_acceptance() -> None:
                         shirt_torso_back_y,
                     ],
                     "shirt_torso_sample_count": shirt_torso_sample_count,
-                    "skirt_radii_mm": [radius_x, radius_y],
+                    "hip_slice_reference_radii_mm": [radius_x, radius_y],
                     "hip_slice_center_y_mm": hip_center_y,
                     "skirt_center_y_mm": center_y,
                     "shoulder_width_mm": shoulder_width,

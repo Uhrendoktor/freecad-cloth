@@ -221,7 +221,6 @@ def test_panel_depth_profile_interpolates_hip_and_upper_torso_sections() -> None
     assert origin_y + slope * (1277.5 - 835.0) == pytest.approx(-113.0)
 
 
-
 def test_circumscribed_section_polygon_tracks_asymmetric_anatomy_with_clearance() -> None:
     """Every facet must enclose the measured section with the requested offset."""
     import math
@@ -246,12 +245,8 @@ def test_circumscribed_section_polygon_tracks_asymmetric_anatomy_with_clearance(
         normal_angle = -0.5 * math.pi + (facet_index + 0.5) * angle_step
         normal_x = math.cos(normal_angle)
         normal_y = math.sin(normal_angle)
-        section_support = max(
-            point[0] * normal_x + point[1] * normal_y for point in section
-        )
-        polygon_support = max(
-            point[0] * normal_x + point[1] * normal_y for point in vertices
-        )
+        section_support = max(point[0] * normal_x + point[1] * normal_y for point in section)
+        polygon_support = max(point[0] * normal_x + point[1] * normal_y for point in vertices)
         assert polygon_support - section_support == pytest.approx(6.0, abs=1e-8)
 
 

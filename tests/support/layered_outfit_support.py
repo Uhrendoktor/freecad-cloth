@@ -351,11 +351,7 @@ def circumscribed_section_vertices(
     Each facet is offset from the section's convex support line by the requested
     clearance, following asymmetric anatomy without an elliptical radius estimate.
     """
-    if (
-        isinstance(segment_count, bool)
-        or not isinstance(segment_count, int)
-        or segment_count < 3
-    ):
+    if isinstance(segment_count, bool) or not isinstance(segment_count, int) or segment_count < 3:
         raise ValueError("section polygon requires at least three facets")
     numeric = (float(clearance_mm), float(start_angle_rad))
     if not all(isfinite(value) for value in numeric) or clearance_mm < 0.0:
@@ -379,9 +375,7 @@ def circumscribed_section_vertices(
         normal_angle = start_angle_rad + (facet_index + 0.5) * angle_step
         normal_x = cos(normal_angle)
         normal_y = sin(normal_angle)
-        maximum_support = max(
-            x * normal_x + y * normal_y for x, y in checked_points
-        )
+        maximum_support = max(x * normal_x + y * normal_y for x, y in checked_points)
         support_offsets.append(maximum_support + float(clearance_mm))
 
     vertices: list[tuple[float, float]] = []
@@ -394,14 +388,8 @@ def circumscribed_section_vertices(
         determinant = sin(current_angle - previous_angle)
         if abs(determinant) <= 1e-12:
             raise ValueError("section polygon contains parallel adjacent support lines")
-        x = (
-            previous_support * sin(current_angle)
-            - sin(previous_angle) * current_support
-        ) / determinant
-        y = (
-            cos(previous_angle) * current_support
-            - previous_support * cos(current_angle)
-        ) / determinant
+        x = (previous_support * sin(current_angle) - sin(previous_angle) * current_support) / determinant
+        y = (cos(previous_angle) * current_support - previous_support * cos(current_angle)) / determinant
         if not isfinite(x) or not isfinite(y):
             raise ValueError("section polygon construction produced a non-finite vertex")
         vertices.append((float(x), float(y)))
