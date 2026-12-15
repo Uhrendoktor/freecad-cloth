@@ -87,7 +87,7 @@ SKIRT_BODY_CLEARANCE_MM = 6.0
 SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0
 WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1
-WAISTBAND_HEIGHT_MM = 100.0
+WAISTBAND_HEIGHT_MM = 40.0
 SKIRT_REST_SHAPE_EASE_MM = 8.0
 WAISTBAND_REST_SHAPE_EASE_MM = 20.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
@@ -1260,7 +1260,9 @@ def run_acceptance() -> None:
         section_measurements = {}
         section_samples = {}
         section_reference_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0)
-        band_profile_offsets = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0)
+        band_profile_offsets = tuple(
+            float(WAISTBAND_HEIGHT_MM * index / 5.0) for index in range(6)
+        )
         section_keys = {int(round(hip_z + offset)) for offset in section_reference_offsets}
         section_keys.update(
             int(round(waistband_bottom_z + offset)) for offset in band_profile_offsets
