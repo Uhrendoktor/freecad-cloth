@@ -25,13 +25,13 @@ else:
     except ImportError:
         from PySide2 import QtWidgets
 
-from tests.support.visual_capture_validation import validate_png_capture
 from freecad_cloth.pattern.SurfacePen import (
     SurfaceAnchor,
     SurfacePenController,
     SurfacePenTaskPanel,
     extract_surface_draft_to_pattern,
 )
+from tests.support.visual_capture_validation import validate_png_capture
 
 ARTIFACTS = Path("artifacts")
 ARTIFACTS.mkdir(parents=True, exist_ok=True)
