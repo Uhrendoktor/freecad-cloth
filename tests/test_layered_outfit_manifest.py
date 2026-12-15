@@ -607,8 +607,10 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "rest-shape ease did not survive save/reload" in source
     assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2" in source
     assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1" in source
-    assert "skirt_top_z = hip_z" in source
-    assert "waistband_bottom_z = skirt_top_z" in source
+    assert 'waist = _landmark_world(avatar, "waist")' in source
+    assert "waistband_top_z = waist_z" in source
+    assert "waistband_bottom_z = waistband_top_z - WAISTBAND_HEIGHT_MM" in source
+    assert "skirt_top_z = waistband_bottom_z" in source
     assert "SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0" in source
     assert "save-reload-inter-cloth-config=passed groups=%d clearance_mm=%.3f " in source
     assert "reloaded solver did not retain inter-garment contact activation" not in source
