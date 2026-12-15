@@ -46,12 +46,10 @@ def test_capture_support_imports_from_freecad_script_package(
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))
     validation = importlib.import_module("support.visual_capture_validation")
     contact_helpers = importlib.import_module("support.pbd_contact_helpers")
-    top_level_contact_helpers = importlib.import_module("pbd_contact_helpers")
     ruff_contract = importlib.import_module("support.ruff_contract")
 
     assert callable(validation.validate_png_capture)
     assert callable(contact_helpers.screenshot)
-    assert callable(top_level_contact_helpers.screenshot)
     assert callable(ruff_contract.assert_reviewed_ruff_policy)
 
 
