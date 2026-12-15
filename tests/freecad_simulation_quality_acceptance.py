@@ -92,7 +92,7 @@ def _capture_readiness_screen(path: str) -> dict[str, int]:
     if not pixmap.save(path):
         raise RuntimeError("failed to save Simulation Quality readiness screenshot")
 
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
 
     return validate_png_capture(
         path,
