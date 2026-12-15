@@ -79,7 +79,6 @@ def test_pillow_is_development_only_and_present_in_ci() -> None:
     )
 
 
-
 def test_visual_capture_validation_and_png_schemas_are_test_only() -> None:
     """Keep Pillow-backed screenshot code and its policy models out of runtime packages."""
     root = Path(__file__).resolve().parents[1]
