@@ -327,7 +327,7 @@ def _validate_scene_map(
 
     _require(
         isinstance(piece_records, list) and len(piece_records) == EXPECTED_PIECES,
-        "scene map needs ten panel geometry records",
+        "scene map panel geometry count does not match the outfit inventory",
     )
     pieces_by_id: dict[str, Mapping[str, JsonValue]] = {}
     for piece in piece_records:
@@ -618,10 +618,10 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(
         len(piece_ids) == EXPECTED_PIECES
         and len(set(str(value) for value in piece_ids)) == EXPECTED_PIECES,
-        "layered outfit must contain ten distinct native pattern pieces",
+        "layered outfit must contain distinct native pattern pieces for every ring facet",
     )
     _require(outfit.get("piece_count") == EXPECTED_PIECES, "manifest piece count does not match the ring topology")
-    _require(outfit.get("seam_count") == EXPECTED_SEAMS, "manifest seam count is not sixteen")
+    _require(outfit.get("seam_count") == EXPECTED_SEAMS, "manifest seam count does not match the ring topology")
     _require(isinstance(group_assignments, list), "garment group assignments are missing")
     _require(
         len(group_assignments) == EXPECTED_PIECES,
@@ -966,7 +966,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         panel_motion = checkpoint.get("panel_motion")
         _require(
             isinstance(panel_motion, list) and len(panel_motion) == EXPECTED_PIECES,
-            "checkpoint must report independent movement for all ten pattern panels",
+            "checkpoint must report independent movement for every pattern panel",
         )
         panel_motion_by_piece: dict[str, Mapping[str, JsonValue]] = {}
         for record in panel_motion:
@@ -976,7 +976,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
                 isinstance(piece_id, str)
                 and piece_id in piece_ids
                 and piece_id not in panel_motion_by_piece,
-                "panel motion records must identify ten unique pattern pieces",
+                "panel motion records must identify every unique pattern piece",
             )
             role = record.get("role")
             expected_group = (
