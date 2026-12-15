@@ -55,6 +55,7 @@ LOG = OUTPUT / "layered-outfit-progress.log"
 IMAGE_WIDTH = 960
 IMAGE_HEIGHT = 720
 CHECKPOINTS = (0, 5, 15, 60)
+DIAGNOSTIC_STEPS = tuple(range(5, 61, 5))
 SEAM_EDGE_A = 1
 SEAM_EDGE_B = 3
 SEAM_BOTTOM_EDGE = 0
@@ -2031,7 +2032,10 @@ def run_acceptance() -> None:
         images.append(motion)
         checkpoints = []
         contact_observed_so_far = False
-        for step in CHECKPOINTS[1:]:
+        previous_panel_positions = initial_panel_positions.copy()
+        previous_seam_max_gaps: dict[str, float] = {}
+        for step in DIAGNOSTIC_STEPS:
+            is_acceptance_checkpoint = step in CHECKPOINTS[1:]
             scene.Steps = int(step)
             _log("layered-outfit-step-start=%d" % step)
             started = time.perf_counter()
@@ -2213,11 +2217,17 @@ def run_acceptance() -> None:
                     )
             current_position_array = np.asarray(current_positions, dtype=np.float64)
             panel_motion_records = []
+            panel_motion_increment_records = []
             for spec in panel_motion_specs:
                 particle_indices = np.asarray(spec["particle_indices"], dtype=np.int64)
                 displacements = np.linalg.norm(
                     current_position_array[particle_indices]
                     - initial_panel_positions[particle_indices],
+                    axis=1,
+                )
+                step_displacements = np.linalg.norm(
+                    current_position_array[particle_indices]
+                    - previous_panel_positions[particle_indices],
                     axis=1,
                 )
                 panel_motion_records.append(
@@ -2235,10 +2245,30 @@ def run_acceptance() -> None:
                         "moved_particle_count_5mm": int(np.count_nonzero(displacements >= 5.0)),
                     }
                 )
+                panel_motion_increment_records.append(
+                    {
+                        "piece_name": spec["piece_name"],
+                        "particle_count": int(len(particle_indices)),
+                        "mean_incremental_displacement_mm": float(
+                            np.mean(step_displacements)
+                        ),
+                        "maximum_incremental_displacement_mm": float(
+                            np.max(step_displacements)
+                        ),
+                        "rms_incremental_displacement_mm": float(
+                            np.sqrt(np.mean(np.square(step_displacements)))
+                        ),
+                    }
+                )
             _log(
                 "garment-panel-motion-step=%d %s"
                 % (step, json.dumps(panel_motion_records, sort_keys=True))
             )
+            _log(
+                "garment-panel-motion-increment-step=%d %s"
+                % (step, json.dumps(panel_motion_increment_records, sort_keys=True))
+            )
+            previous_panel_positions = current_position_array.copy()
             if step == CHECKPOINTS[-1]:
                 stationary_skirt_panels = [
                     str(record["piece_name"])
@@ -2274,22 +2304,44 @@ def run_acceptance() -> None:
             contact_observed_so_far = contact_observed_so_far or (
                 contact_count > 0 and corrected_particle_count > 0
             )
-            if int(scene.InterClothRemainingContactCount) > 0:
-                raise RuntimeError(
-                    "residual inter-garment edge/triangle pairs remain below clearance at step %d"
-                    % step
-                )
-            if float(scene.InterClothResidualPenetration) > MAXIMUM_RESIDUAL_PENETRATION_MM:
-                raise RuntimeError(
-                    "inter-cloth residual penetration %.3f mm exceeds %.3f mm at step %d"
-                    % (
-                        float(scene.InterClothResidualPenetration),
-                        MAXIMUM_RESIDUAL_PENETRATION_MM,
-                        step,
+            if is_acceptance_checkpoint:
+                if int(scene.InterClothRemainingContactCount) > 0:
+                    raise RuntimeError(
+                        "residual inter-garment edge/triangle pairs remain below clearance at step %d"
+                        % step
                     )
-                )
+                if (
+                    float(scene.InterClothResidualPenetration)
+                    > MAXIMUM_RESIDUAL_PENETRATION_MM
+                ):
+                    raise RuntimeError(
+                        "inter-cloth residual penetration %.3f mm exceeds %.3f mm at step %d"
+                        % (
+                            float(scene.InterClothResidualPenetration),
+                            MAXIMUM_RESIDUAL_PENETRATION_MM,
+                            step,
+                        )
+                    )
             seam_metrics = _seam_measurements(backend, base.seam_stitch_pairs, seam_objects)
             _log("seam-metrics-step=%d %s" % (step, json.dumps(seam_metrics, sort_keys=True)))
+            current_seam_max_gaps = {
+                str(item["seam_id"]): float(item["maximum_gap_mm"]) for item in seam_metrics
+            }
+            seam_gap_delta_records = [
+                {
+                    "seam_id": seam_id,
+                    "previous_maximum_gap_mm": previous_seam_max_gaps[seam_id],
+                    "current_maximum_gap_mm": current_gap,
+                    "maximum_gap_delta_mm": current_gap - previous_seam_max_gaps[seam_id],
+                }
+                for seam_id, current_gap in sorted(current_seam_max_gaps.items())
+                if seam_id in previous_seam_max_gaps
+            ]
+            _log(
+                "seam-gap-delta-step=%d %s"
+                % (step, json.dumps(seam_gap_delta_records, sort_keys=True))
+            )
+            previous_seam_max_gaps = current_seam_max_gaps
             max_seam_gap = max(
                 (float(item["maximum_gap_mm"]) for item in seam_metrics),
                 default=0.0,
@@ -2302,36 +2354,41 @@ def run_acceptance() -> None:
                 "final_checkpoint=%s"
                 % (step, max_seam_gap, seam_gap_limit, step == CHECKPOINTS[-1])
             )
-            if max_seam_gap > seam_gap_limit:
+            if is_acceptance_checkpoint and max_seam_gap > seam_gap_limit:
                 raise RuntimeError(
                     "authored multi-panel seams diverged to %.3f mm "
                     "(limit %.3f mm) at step %d" % (max_seam_gap, seam_gap_limit, step)
                 )
-            body_metrics = _body_clearance(scene, backend)
-            if int(body_metrics["inside_particle_count"]) > 0:
-                _save_png(
-                    view,
-                    OUTPUT / ("step-%03d-body-penetration.png" % step),
-                    view.viewAxonometric,
-                    "layered outfit body-penetration diagnostic at step %d" % step,
-                )
-                _log(
-                    "body-clearance-checkpoint=%d metrics=%s"
-                    % (step, json.dumps(body_metrics, sort_keys=True))
-                )
-                raise RuntimeError(
-                    "draped garment penetrated the mannequin at step %d: %d particles"
-                    % (step, int(body_metrics["inside_particle_count"]))
-                )
-            if float(body_metrics["minimum_unsigned_clearance_mm"]) < MINIMUM_BODY_CLEARANCE_MM:
-                raise RuntimeError(
-                    "mannequin clearance %.3f mm is below %.3f mm at step %d"
-                    % (
-                        float(body_metrics["minimum_unsigned_clearance_mm"]),
-                        MINIMUM_BODY_CLEARANCE_MM,
-                        step,
+            body_metrics: JsonObject | None = None
+            if is_acceptance_checkpoint:
+                body_metrics = _body_clearance(scene, backend)
+                if int(body_metrics["inside_particle_count"]) > 0:
+                    _save_png(
+                        view,
+                        OUTPUT / ("step-%03d-body-penetration.png" % step),
+                        view.viewAxonometric,
+                        "layered outfit body-penetration diagnostic at step %d" % step,
                     )
-                )
+                    _log(
+                        "body-clearance-checkpoint=%d metrics=%s"
+                        % (step, json.dumps(body_metrics, sort_keys=True))
+                    )
+                    raise RuntimeError(
+                        "draped garment penetrated the mannequin at step %d: %d particles"
+                        % (step, int(body_metrics["inside_particle_count"]))
+                    )
+                if (
+                    float(body_metrics["minimum_unsigned_clearance_mm"])
+                    < MINIMUM_BODY_CLEARANCE_MM
+                ):
+                    raise RuntimeError(
+                        "mannequin clearance %.3f mm is below %.3f mm at step %d"
+                        % (
+                            float(body_metrics["minimum_unsigned_clearance_mm"]),
+                            MINIMUM_BODY_CLEARANCE_MM,
+                            step,
+                        )
+                    )
             panel_objects, panel_group_by_name = _apply_garment_group_colors(
                 scene,
                 base,
@@ -2344,7 +2401,7 @@ def run_acceptance() -> None:
                     OUTPUT / "final-six-view",
                     int(step),
                 )
-            else:
+            elif is_acceptance_checkpoint:
                 if step == 15:
                     checkpoint_images.extend(
                         _capture_garment_group_views(
@@ -2364,39 +2421,53 @@ def run_acceptance() -> None:
                     )
                 )
             images.extend(checkpoint_images)
-            checkpoint = {
-                "step": int(step),
-                "elapsed_ms": round(elapsed_ms, 3),
-                "finite": bool(scene.FiniteState),
-                "contact_count": contact_count,
-                "corrected_particle_count": corrected_particle_count,
-                "contact_observed_so_far": contact_observed_so_far,
-                "pin_count": 0,
-                "remaining_contact_count": int(scene.InterClothRemainingContactCount),
-                "max_penetration_before_mm": float(scene.InterClothMaxPenetration),
-                "residual_penetration_mm": float(scene.InterClothResidualPenetration),
-                "max_seam_gap_mm": max_seam_gap,
-                "body": body_metrics,
-                "shirt_fit": shirt_fit_metrics,
-                "panel_motion": panel_motion_records,
-                "seams": seam_metrics,
-                "images": checkpoint_images,
-            }
-            checkpoints.append(checkpoint)
-            _log(
-                "checkpoint=%d particles=%d contacts=%d corrected=%d residual_mm=%.4f "
-                "seam_gap_mm=%.4f body_clearance_mm=%.4f elapsed_ms=%.1f"
-                % (
-                    step,
-                    int(scene.ParticleCount),
-                    int(scene.InterClothContactCount),
-                    int(scene.InterClothCorrectedParticleCount),
-                    float(scene.InterClothResidualPenetration),
-                    max_seam_gap,
-                    float(body_metrics["minimum_unsigned_clearance_mm"]),
-                    elapsed_ms,
+            if is_acceptance_checkpoint:
+                assert body_metrics is not None
+                checkpoint = {
+                    "step": int(step),
+                    "elapsed_ms": round(elapsed_ms, 3),
+                    "finite": bool(scene.FiniteState),
+                    "contact_count": contact_count,
+                    "corrected_particle_count": corrected_particle_count,
+                    "contact_observed_so_far": contact_observed_so_far,
+                    "pin_count": 0,
+                    "remaining_contact_count": int(scene.InterClothRemainingContactCount),
+                    "max_penetration_before_mm": float(scene.InterClothMaxPenetration),
+                    "residual_penetration_mm": float(scene.InterClothResidualPenetration),
+                    "max_seam_gap_mm": max_seam_gap,
+                    "body": body_metrics,
+                    "shirt_fit": shirt_fit_metrics,
+                    "panel_motion": panel_motion_records,
+                    "seams": seam_metrics,
+                    "images": checkpoint_images,
+                }
+                checkpoints.append(checkpoint)
+                _log(
+                    "checkpoint=%d particles=%d contacts=%d corrected=%d residual_mm=%.4f "
+                    "seam_gap_mm=%.4f body_clearance_mm=%.4f elapsed_ms=%.1f"
+                    % (
+                        step,
+                        int(scene.ParticleCount),
+                        int(scene.InterClothContactCount),
+                        int(scene.InterClothCorrectedParticleCount),
+                        float(scene.InterClothResidualPenetration),
+                        max_seam_gap,
+                        float(body_metrics["minimum_unsigned_clearance_mm"]),
+                        elapsed_ms,
+                    )
                 )
-            )
+            else:
+                _log(
+                    "diagnostic-sample=%d particles=%d contact_count=%d "
+                    "seam_gap_mm=%.4f elapsed_ms=%.1f"
+                    % (
+                        step,
+                        int(scene.ParticleCount),
+                        int(len(piece_contacts.get("group_summaries", {}))),
+                        max_seam_gap,
+                        elapsed_ms,
+                    )
+                )
 
         expected_groups = tuple(str(value) for value in scene.GarmentGroups)
         if len(set(expected_groups)) != MINIMUM_PIECES:
