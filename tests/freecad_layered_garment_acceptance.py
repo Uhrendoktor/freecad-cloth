@@ -76,6 +76,7 @@ SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 20.0
 SHIRT_SHOULDER_EDGE_RATIO = 0.88
 LAYERED_OUTFIT_FABRIC_FRICTION = 0.85
 MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 6
+MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM = 200.0
 SKIRT_WAISTBAND_STITCH_SAMPLES = 32
 INTER_GARMENT_CLEARANCE_MM = 8.0
 SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
@@ -86,6 +87,7 @@ WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1
 WAISTBAND_HEIGHT_MM = 100.0
 SKIRT_REST_SHAPE_EASE_MM = 8.0
+WAISTBAND_REST_SHAPE_EASE_MM = 12.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
 MINIMUM_WAISTBAND_SECTION_SAMPLES = 20
 SHIRT_NECKLINE_RATIO = 0.60
@@ -1771,13 +1773,20 @@ def run_acceptance() -> None:
             "shirt|%.1f" % SHIRT_BODY_CLEARANCE_MM,
             "skirt|%.1f" % SKIRT_BODY_CLEARANCE_MM,
         ]
-        # Keep all skirt/waistband current vertices at the measured, collision-safe
-        # world placement while prestraining the complete eight-panel skirt assembly.
-        # The same bounded 8 mm rest ease now reaches the flared skirt body as well
-        # as the waistband, rather than concentrating prestrain in the narrow band.
+        # Keep all authored vertices at the measured collision-safe placement. A
+        # slightly snugger waistband rest shape tests whether firmer hip engagement
+        # arrests the observed downward slip without changing solver or friction inputs.
         skirt_assembly_pieces = skirt_pieces + waistband_pieces
+        waistband_piece_ids = {str(piece.PieceId) for piece in waistband_pieces}
         scene.GarmentRestShapeEaseByPiece = [
-            "%s|%.1f" % (piece.PieceId, SKIRT_REST_SHAPE_EASE_MM) for piece in skirt_assembly_pieces
+            "%s|%.1f"
+            % (
+                piece.PieceId,
+                WAISTBAND_REST_SHAPE_EASE_MM
+                if str(piece.PieceId) in waistband_piece_ids
+                else SKIRT_REST_SHAPE_EASE_MM,
+            )
+            for piece in skirt_assembly_pieces
         ]
         _log(
             "skirt-assembly-rest-shape-ease-mm="
@@ -2181,6 +2190,19 @@ def run_acceptance() -> None:
                         "skirt panels did not move under the PBD simulation: "
                         + repr(stationary_skirt_panels)
                     )
+                displaced_panels = [
+                    "%s=%.3fmm"
+                    % (record["piece_name"], float(record["mean_displacement_mm"]))
+                    for record in panel_motion_records
+                    if record["role"] in {"skirt_body", "waistband"}
+                    and float(record["mean_displacement_mm"])
+                    > MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM
+                ]
+                if displaced_panels:
+                    raise RuntimeError(
+                        "skirt body/waistband panels moved outside the mannequin-retention "
+                        "envelope: " + repr(displaced_panels)
+                    )
             assert_unpinned(
                 scene, "step %d" % step, log=_log, backend=backend, example="layered outfit"
             )
@@ -2503,7 +2525,7 @@ def run_acceptance() -> None:
         _log("manifest-build-start")
         manifest = {
             "schema": "freecad-cloth.layered-outfit",
-            "schema_version": 6,
+            "schema_version": 8,
             "provenance": {
                 "commit_sha": os.environ.get("CLOTH_HEAD_SHA", ""),
                 "document": save_path.name,
