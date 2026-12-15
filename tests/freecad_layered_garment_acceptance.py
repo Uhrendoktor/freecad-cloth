@@ -1302,7 +1302,9 @@ def run_acceptance() -> None:
         waist_z = float(waist.z)
         shoulder_z = 0.5 * (float(shoulder_left.z) + float(shoulder_right.z))
         if waist_z <= hip_z:
-            raise RuntimeError("authoritative mannequin waist landmark must be above its hip landmark")
+            raise RuntimeError(
+                "authoritative mannequin waist landmark must be above its hip landmark"
+            )
         torso_x_limit = 0.60 * shoulder_width
         skirt_bottom_z = hip_z - 520.0
         body_depth_samples = [
@@ -1365,7 +1367,6 @@ def run_acceptance() -> None:
             int(round(waistband_bottom_z + offset)) for offset in band_profile_offsets
         )
         section_keys.add(int(round(hip_z)))
-        section_offsets = tuple(round(key - hip_z, 3) for key in sorted(section_keys))
         for section_key in sorted(section_keys):
             section_z_mm = float(section_key)
             section_vertices = sample_surface_cross_section(
