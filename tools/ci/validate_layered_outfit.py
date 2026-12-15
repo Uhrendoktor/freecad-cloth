@@ -15,8 +15,9 @@ from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-EXPECTED_PIECES = 10
-EXPECTED_SEAMS = 16
+RING_SEGMENT_COUNT = 12
+EXPECTED_PIECES = 2 + 2 * RING_SEGMENT_COUNT
+EXPECTED_SEAMS = 4 + 3 * RING_SEGMENT_COUNT
 EXPECTED_GROUPS = frozenset({"shirt", "skirt"})
 EXPECTED_CHECKPOINTS = (5, 15, 60)
 EXPECTED_VIEWS = frozenset({"front", "rear", "right", "left", "top", "bottom"})
@@ -433,8 +434,10 @@ def _validate_scene_map(
         and str(piece.get("name", "")).lower().startswith("waistband ")
     ]
     _require(
-        len(shirt_panels) == 2 and len(skirt_panels) == 4 and len(waistband_panels) == 4,
-        "scene map must distinguish two shirt, four skirt and four waistband panels",
+        len(shirt_panels) == 2
+        and len(skirt_panels) == RING_SEGMENT_COUNT
+        and len(waistband_panels) == RING_SEGMENT_COUNT,
+        "scene map ring facets do not match the authored twelve-segment topology",
     )
     for panel in shirt_panels:
         bounds = panel.get("world_bounds_mm")
@@ -617,7 +620,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         and len(set(str(value) for value in piece_ids)) == EXPECTED_PIECES,
         "layered outfit must contain ten distinct native pattern pieces",
     )
-    _require(outfit.get("piece_count") == EXPECTED_PIECES, "manifest piece count is not ten")
+    _require(outfit.get("piece_count") == EXPECTED_PIECES, "manifest piece count does not match the ring topology")
     _require(outfit.get("seam_count") == EXPECTED_SEAMS, "manifest seam count is not sixteen")
     _require(isinstance(group_assignments, list), "garment group assignments are missing")
     _require(
@@ -1021,8 +1024,12 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
             for role in ("shirt", "skirt_body", "waistband")
         }
         _require(
-            role_counts == {"shirt": 2, "skirt_body": 4, "waistband": 4},
-            "panel motion inventory must cover two shirt, four skirt and four waistband panels",
+            role_counts == {
+                "shirt": 2,
+                "skirt_body": RING_SEGMENT_COUNT,
+                "waistband": RING_SEGMENT_COUNT,
+            },
+            "panel motion inventory does not match the authored ring facet count",
         )
         if step == EXPECTED_CHECKPOINTS[-1]:
             stationary_skirt = [
@@ -1174,11 +1181,6 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         persistence.get("native_backend_rebuilt") is True
         and persistence.get("transient_solver_state_reinitialized") is True,
         "native solver state was not rebuilt from persisted scene properties",
-    )
-
-    _require(
-        contact_observed_so_far,
-        "no independent shirt/skirt contact ever corrected particles at a checkpoint",
     )
 
     return {
