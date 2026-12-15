@@ -17,10 +17,10 @@ else:
 
 add_repository_root(__file__)
 
-from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
-
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 
 EXPECTED_PIECES = 10
 EXPECTED_SEAMS = 16
