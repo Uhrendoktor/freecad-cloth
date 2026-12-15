@@ -290,56 +290,23 @@ def _make_tunic_piece(
     return piece
 
 
-def _make_ring(
+def _make_ring_from_vertices(
     doc: App.Document,
     garment_id: str,
-    radius_x_mm: float,
-    radius_y_mm: float,
-    bottom_z_mm: float,
-    height_mm: float,
-    center_x: float,
-    center_y: float,
-    *,
-    hem_flare_mm: float = 0.0,
-    top_radius_x_mm: float | None = None,
-    top_radius_y_mm: float | None = None,
+    bottom_vertices: Sequence[App.Vector],
+    top_vertices: Sequence[App.Vector],
 ) -> dict[str, App.DocumentObject]:
-    """Create a twelve-facet ring from measured bottom and top ellipses.
-
-    Each narrow panel is a planar Sketcher trapezoid. Its world-space corners
-    follow the same angular samples on both section ellipses, so the sewn ring
-    tracks the mannequin more closely than four broad tangent planes.
-    """
-    flare = float(hem_flare_mm)
-    height = float(height_mm)
-    bottom_radius_x = float(radius_x_mm) + flare
-    bottom_radius_y = float(radius_y_mm) + flare
-    top_radius_x = float(radius_x_mm) if top_radius_x_mm is None else float(top_radius_x_mm)
-    top_radius_y = float(radius_y_mm) if top_radius_y_mm is None else float(top_radius_y_mm)
-    if not math.isfinite(flare) or flare < 0.0:
-        raise ValueError("hem flare must be finite and non-negative")
-    if not math.isfinite(height) or height <= 0.0:
-        raise ValueError("panel height must be positive and finite")
-    radii = (bottom_radius_x, bottom_radius_y, top_radius_x, top_radius_y)
-    if not all(math.isfinite(value) and value > 0.0 for value in radii):
-        raise ValueError("ring radii must be positive and finite")
-
-    def section_point(radius_x: float, radius_y: float, angle: float, z: float) -> App.Vector:
-        return App.Vector(
-            center_x + radius_x * math.cos(angle),
-            center_y + radius_y * math.sin(angle),
-            z,
-        )
+    """Build Sketcher ring facets from matching ordered section vertices."""
+    if len(bottom_vertices) != RING_SEGMENT_COUNT or len(top_vertices) != RING_SEGMENT_COUNT:
+        raise ValueError("ring sections must match the configured facet count")
 
     pieces: dict[str, App.DocumentObject] = {}
-    angle_step = 2.0 * math.pi / RING_SEGMENT_COUNT
     for index in range(RING_SEGMENT_COUNT):
-        angle_start = -0.5 * math.pi + index * angle_step
-        angle_end = angle_start + angle_step
-        bottom_start = section_point(bottom_radius_x, bottom_radius_y, angle_start, bottom_z_mm)
-        bottom_end = section_point(bottom_radius_x, bottom_radius_y, angle_end, bottom_z_mm)
-        top_start = section_point(top_radius_x, top_radius_y, angle_start, bottom_z_mm + height)
-        top_end = section_point(top_radius_x, top_radius_y, angle_end, bottom_z_mm + height)
+        next_index = (index + 1) % RING_SEGMENT_COUNT
+        bottom_start = bottom_vertices[index]
+        bottom_end = bottom_vertices[next_index]
+        top_start = top_vertices[index]
+        top_end = top_vertices[next_index]
 
         bottom_edge = bottom_end - bottom_start
         bottom_width = float(bottom_edge.Length)
@@ -378,8 +345,7 @@ def _make_ring(
             (top_right_x, top_right_y),
             (top_left_x, top_left_y),
         )
-        key = "segment_%02d" % index
-        pieces[key] = _make_piece(
+        pieces["segment_%02d" % index] = _make_piece(
             doc,
             garment_id + "-%02d" % index,
             bottom_width,
@@ -388,8 +354,55 @@ def _make_ring(
             0.0,
             outline_points=profile,
         )
-
     return pieces
+
+
+def _make_ring(
+    doc: App.Document,
+    garment_id: str,
+    radius_x_mm: float,
+    radius_y_mm: float,
+    bottom_z_mm: float,
+    height_mm: float,
+    center_x: float,
+    center_y: float,
+    *,
+    hem_flare_mm: float = 0.0,
+    top_radius_x_mm: float | None = None,
+    top_radius_y_mm: float | None = None,
+) -> dict[str, App.DocumentObject]:
+    """Create a faceted ring from measured bottom and top ellipses."""
+    flare = float(hem_flare_mm)
+    height = float(height_mm)
+    bottom_radius_x = float(radius_x_mm) + flare
+    bottom_radius_y = float(radius_y_mm) + flare
+    top_radius_x = float(radius_x_mm) if top_radius_x_mm is None else float(top_radius_x_mm)
+    top_radius_y = float(radius_y_mm) if top_radius_y_mm is None else float(top_radius_y_mm)
+    if not math.isfinite(flare) or flare < 0.0:
+        raise ValueError("hem flare must be finite and non-negative")
+    if not math.isfinite(height) or height <= 0.0:
+        raise ValueError("panel height must be positive and finite")
+    radii = (bottom_radius_x, bottom_radius_y, top_radius_x, top_radius_y)
+    if not all(math.isfinite(value) and value > 0.0 for value in radii):
+        raise ValueError("ring radii must be positive and finite")
+
+    def section_point(radius_x: float, radius_y: float, angle: float, z: float) -> App.Vector:
+        return App.Vector(
+            center_x + radius_x * math.cos(angle),
+            center_y + radius_y * math.sin(angle),
+            z,
+        )
+
+    bottom_vertices = []
+    top_vertices = []
+    angle_step = 2.0 * math.pi / RING_SEGMENT_COUNT
+    for index in range(RING_SEGMENT_COUNT):
+        angle = -0.5 * math.pi + index * angle_step
+        bottom_vertices.append(section_point(bottom_radius_x, bottom_radius_y, angle, bottom_z_mm))
+        top_vertices.append(
+            section_point(top_radius_x, top_radius_y, angle, bottom_z_mm + height)
+        )
+    return _make_ring_from_vertices(doc, garment_id, bottom_vertices, top_vertices)
 
 
 def _make_ring_from_sections(
@@ -400,7 +413,7 @@ def _make_ring_from_sections(
     top_vertices_xy: Sequence[Sequence[float]],
     top_z_mm: float,
 ) -> dict[str, App.DocumentObject]:
-    """Create planar ring panels between two measured support-polygon sections."""
+    """Create ring panels between measured support-polygon sections."""
     if len(bottom_vertices_xy) != RING_SEGMENT_COUNT or len(top_vertices_xy) != RING_SEGMENT_COUNT:
         raise ValueError("measured ring sections must match the configured facet count")
     if not math.isfinite(float(bottom_z_mm)) or not math.isfinite(float(top_z_mm)):
@@ -408,79 +421,15 @@ def _make_ring_from_sections(
     if float(top_z_mm) <= float(bottom_z_mm):
         raise ValueError("measured ring top must be above its bottom")
 
-    pieces: dict[str, App.DocumentObject] = {}
-    for index in range(RING_SEGMENT_COUNT):
-        next_index = (index + 1) % RING_SEGMENT_COUNT
-        bottom_start = App.Vector(
-            float(bottom_vertices_xy[index][0]),
-            float(bottom_vertices_xy[index][1]),
-            float(bottom_z_mm),
-        )
-        bottom_end = App.Vector(
-            float(bottom_vertices_xy[next_index][0]),
-            float(bottom_vertices_xy[next_index][1]),
-            float(bottom_z_mm),
-        )
-        top_start = App.Vector(
-            float(top_vertices_xy[index][0]),
-            float(top_vertices_xy[index][1]),
-            float(top_z_mm),
-        )
-        top_end = App.Vector(
-            float(top_vertices_xy[next_index][0]),
-            float(top_vertices_xy[next_index][1]),
-            float(top_z_mm),
-        )
-
-        bottom_edge = bottom_end - bottom_start
-        bottom_width = float(bottom_edge.Length)
-        if not math.isfinite(bottom_width) or bottom_width <= 0.0:
-            raise RuntimeError("measured ring facet has an invalid bottom boundary")
-        x_axis = bottom_edge / bottom_width
-        top_left_delta = top_start - bottom_start
-        top_right_delta = top_end - bottom_start
-        top_left_x = float(top_left_delta.dot(x_axis))
-        top_right_x = float(top_right_delta.dot(x_axis))
-        top_left_vertical = top_left_delta - x_axis * top_left_x
-        top_right_vertical = top_right_delta - x_axis * top_right_x
-        vertical_axis = top_left_vertical + top_right_vertical
-        vertical_length = float(vertical_axis.Length)
-        if not math.isfinite(vertical_length) or vertical_length <= 0.0:
-            raise RuntimeError("measured ring facet has an invalid top boundary")
-        y_axis = vertical_axis / vertical_length
-        normal_axis = x_axis.cross(y_axis)
-        top_left_y = float(top_left_delta.dot(y_axis))
-        top_right_y = float(top_right_delta.dot(y_axis))
-        residual = max(
-            abs(float(top_left_delta.dot(normal_axis))),
-            abs(float(top_right_delta.dot(normal_axis))),
-        )
-        if residual > 5.0:
-            raise RuntimeError("measured ring facet is not sufficiently planar: %.3f mm" % residual)
-        if min(top_left_y, top_right_y) <= 0.0:
-            raise RuntimeError("measured ring projection is not a positive Sketcher profile")
-        placement = App.Placement(
-            bottom_start,
-            App.Rotation(x_axis, y_axis, normal_axis, "ZXY"),
-        )
-        profile = (
-            (0.0, 0.0),
-            (bottom_width, 0.0),
-            (top_right_x, top_right_y),
-            (top_left_x, top_left_y),
-        )
-        key = "segment_%02d" % index
-        pieces[key] = _make_piece(
-            doc,
-            garment_id + "-%02d" % index,
-            bottom_width,
-            max(top_left_y, top_right_y),
-            placement,
-            0.0,
-            outline_points=profile,
-        )
-    return pieces
-
+    bottom_vertices = [
+        App.Vector(float(point[0]), float(point[1]), float(bottom_z_mm))
+        for point in bottom_vertices_xy
+    ]
+    top_vertices = [
+        App.Vector(float(point[0]), float(point[1]), float(top_z_mm))
+        for point in top_vertices_xy
+    ]
+    return _make_ring_from_vertices(doc, garment_id, bottom_vertices, top_vertices)
 
 def _edge_id(piece: App.DocumentObject, index: int) -> str:
     """Return one persistent semantic boundary ID from its source Sketcher profile."""
