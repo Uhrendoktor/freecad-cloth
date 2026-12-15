@@ -2366,16 +2366,18 @@ def run_acceptance() -> None:
             panel_motion_increment_records = []
             for spec in panel_motion_specs:
                 particle_indices = np.asarray(spec["particle_indices"], dtype=np.int64)
-                displacements = np.linalg.norm(
-                    current_position_array[particle_indices]
-                    - initial_panel_positions[particle_indices],
-                    axis=1,
-                )
-                step_displacements = np.linalg.norm(
-                    current_position_array[particle_indices]
-                    - previous_panel_positions[particle_indices],
-                    axis=1,
-                )
+                panel_current_positions = current_position_array[particle_indices]
+                panel_initial_positions = initial_panel_positions[particle_indices]
+                panel_previous_positions = previous_panel_positions[particle_indices]
+                displacement_vectors = panel_current_positions - panel_initial_positions
+                incremental_vectors = panel_current_positions - panel_previous_positions
+                displacements = np.linalg.norm(displacement_vectors, axis=1)
+                step_displacements = np.linalg.norm(incremental_vectors, axis=1)
+                initial_centroid = np.mean(panel_initial_positions, axis=0)
+                previous_centroid = np.mean(panel_previous_positions, axis=0)
+                current_centroid = np.mean(panel_current_positions, axis=0)
+                panel_bounds_min = np.min(panel_current_positions, axis=0)
+                panel_bounds_max = np.max(panel_current_positions, axis=0)
                 panel_motion_records.append(
                     {
                         "panel_name": spec["panel_name"],
@@ -2387,6 +2389,19 @@ def run_acceptance() -> None:
                         "maximum_displacement_mm": float(np.max(displacements)),
                         "mean_displacement_mm": float(np.mean(displacements)),
                         "rms_displacement_mm": float(np.sqrt(np.mean(np.square(displacements)))),
+                        "mean_absolute_axis_displacement_mm": [
+                            round(float(value), 4)
+                            for value in np.mean(np.abs(displacement_vectors), axis=0)
+                        ],
+                        "centroid_delta_world_mm": [
+                            round(float(value), 4) for value in current_centroid - initial_centroid
+                        ],
+                        "bounds_min_world_mm": [
+                            round(float(value), 4) for value in panel_bounds_min
+                        ],
+                        "bounds_max_world_mm": [
+                            round(float(value), 4) for value in panel_bounds_max
+                        ],
                         "moved_particle_count_1mm": int(np.count_nonzero(displacements >= 1.0)),
                         "moved_particle_count_5mm": int(np.count_nonzero(displacements >= 5.0)),
                     }
@@ -2400,6 +2415,13 @@ def run_acceptance() -> None:
                         "rms_incremental_displacement_mm": float(
                             np.sqrt(np.mean(np.square(step_displacements)))
                         ),
+                        "mean_absolute_axis_increment_mm": [
+                            round(float(value), 4)
+                            for value in np.mean(np.abs(incremental_vectors), axis=0)
+                        ],
+                        "centroid_increment_world_mm": [
+                            round(float(value), 4) for value in current_centroid - previous_centroid
+                        ],
                     }
                 )
             _log(
