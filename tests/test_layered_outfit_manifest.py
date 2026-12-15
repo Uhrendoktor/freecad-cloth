@@ -1017,8 +1017,8 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
     assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
-    assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 2.0" in source
-    assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0" in source
+    assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.0" in source
+    assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1" in source
     assert "skirt_top_z = hip_z - 40.0" in source
     assert "scene.ParticleDistance = 20.0" in source
     assert "scene.BoundaryParticleDistance = 13.0" in source
