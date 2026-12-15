@@ -1127,7 +1127,7 @@ def test_layered_outfit_logs_read_only_initial_ring_clearance_by_piece() -> None
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
     assert "def _log_initial_ring_surface_clearance(" in source
-    assert "backend._body_clearance_by_particle_mm" in source
+    assert '"_body_clearance_by_particle_mm"' in source
     assert "projector._inside_mask(ring_positions.copy())" in source
     assert (
         "projector.project(" in source
