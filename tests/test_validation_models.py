@@ -37,7 +37,6 @@ from freecad_cloth.sewing.SewingCorrespondence import (
     correspondence_samples,
 )
 from freecad_cloth.simulation.ClothSolver import ClothSystem, DistanceConstraint, Particle
-
 from tests.support.visual_capture_models import PngCaptureMetrics, PngCaptureOptions
 
 EXPECTED_CLEARANCE_MM = 2.0
