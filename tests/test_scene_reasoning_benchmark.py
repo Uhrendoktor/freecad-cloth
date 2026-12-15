@@ -498,3 +498,54 @@ def test_unknown_viewpoint_variant_is_rejected(dataset: JsonObject) -> None:
             "images_only",
             viewpoint_variant="invented-view",
         )
+
+
+def test_score_reports_causal_stage_order_consistency(dataset: JsonObject) -> None:
+    """Reject diagnoses that claim downstream review after an earlier technical failure."""
+    truth = dataset["matched_cases"][0]["ground_truth"]
+    response = {
+        key: copy.deepcopy(truth[key])
+        for key in (
+            "first_failed_stage",
+            "technical_status",
+            "visual_quality_status",
+            "verdict",
+            "piece_ids",
+            "edge_ids",
+            "landmark_ids",
+            "group_relations",
+            "coordinates_mm",
+            "metrics",
+            "cross_view_consistent",
+        )
+    }
+    response["claims"] = ["Technical metrics pass but the garment fit is rejected."]
+    response["unsupported_claims"] = []
+    response["rationale"] = "The technical and visual outcomes are reported separately."
+
+    # The existing metric-pass / visual-reject adjudication is causally consistent.
+    assert score_response(truth, response)["causal_order_consistent"] is True
+
+    # An earlier technical failure cannot also claim a completed visual rejection.
+    response["first_failed_stage"] = "pattern_topology"
+    assert score_response(truth, response)["causal_order_consistent"] is False
+
+    # An earlier technical failure is consistent when downstream visual review is not assessed.
+    response["technical_status"] = "fail"
+    response["visual_quality_status"] = "not_assessed"
+    response["verdict"] = "reject"
+    assert score_response(truth, response)["causal_order_consistent"] is True
+
+    # A fit-review rejection must follow a successful technical pipeline.
+    response["first_failed_stage"] = "fit_review"
+    response["technical_status"] = "pass"
+    response["visual_quality_status"] = "reject"
+    response["verdict"] = "reject"
+    assert score_response(truth, response)["causal_order_consistent"] is True
+
+    # Unknown stage order is valid only when the overall conclusion is explicitly uncertain.
+    response["first_failed_stage"] = "unknown"
+    response["technical_status"] = "uncertain"
+    response["visual_quality_status"] = "not_assessed"
+    response["verdict"] = "uncertain"
+    assert score_response(truth, response)["causal_order_consistent"] is True
