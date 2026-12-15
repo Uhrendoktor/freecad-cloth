@@ -1055,7 +1055,9 @@ def _log_initial_ring_surface_clearance(
             or bool(np.any(indices < 0))
             or bool(np.any(indices >= len(positions)))
         ):
-            raise RuntimeError("initial ring surface audit found invalid particle indices: " + piece_name)
+            raise RuntimeError(
+                "initial ring surface audit found invalid particle indices: " + piece_name
+            )
         panel_slices.append((piece_name, cursor, cursor + len(indices)))
         panel_index_arrays.append(indices)
         actual_piece_names.add(piece_name)
@@ -1077,7 +1079,10 @@ def _log_initial_ring_surface_clearance(
         ring_positions.copy(),
         clearance_mm=ring_clearances.copy(),
     )
-    if projected_positions.shape != ring_positions.shape or projection_normals.shape != ring_positions.shape:
+    if (
+        projected_positions.shape != ring_positions.shape
+        or projection_normals.shape != ring_positions.shape
+    ):
         raise RuntimeError("initial ring surface audit received malformed projector output")
     projection_distance = np.linalg.norm(projected_positions - ring_positions, axis=1)
     nearest_distance = np.empty(len(ring_positions), dtype=np.float64)
@@ -1092,7 +1097,7 @@ def _log_initial_ring_surface_clearance(
     signed_distance = np.where(inside, -nearest_distance, nearest_distance)
     clearance_deficit = ring_clearances - signed_distance
 
-    def _range_summary(values: object) -> dict[str, float]:
+    def _range_summary(values: np.ndarray) -> dict[str, float]:
         array = np.asarray(values, dtype=np.float64)
         return {
             "min_mm": round(float(np.min(array)), 4),
