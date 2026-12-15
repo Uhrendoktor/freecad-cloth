@@ -36,7 +36,7 @@ def test_pose_acceptance_waits_for_paint_before_screen_capture():
 
 def test_visual_capture_contract_uses_structural_validation_without_size_heuristic():
     source = (ROOT / "tests" / "freecad_visual_examples.py").read_text(encoding="utf-8")
-    validator = (ROOT / "freecad_cloth" / "common" / "VisualCaptureValidation.py").read_text(
+    validator = (ROOT / "tests" / "support" / "visual_capture_validation.py").read_text(
         encoding="utf-8"
     )
     assert "validate_png_capture" in source
