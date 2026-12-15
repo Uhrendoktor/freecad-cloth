@@ -121,7 +121,6 @@ def test_quality_command_inventory_includes_every_strict_gate() -> None:
             "Pre-commit zizmor",
             "Pre-commit yamllint",
             "Python documentation contract",
-            "Focused migration regression tests",
             "Ruff format",
             "Ruff lint",
         },
@@ -157,40 +156,9 @@ def test_quality_command_inventory_includes_every_strict_gate() -> None:
         ),
         message="Pydantic model boundary validation must remain enabled.",
     )
-    focused_regression_command = (
-        str(python),
-        "-m",
-        "pytest",
-        "-q",
-        "tests/test_avatar_arrangement_contract.py",
-        (
-            "tests/test_ci_configuration.py::"
-            "test_ruff_covers_every_tracked_python_file_without_auto_fixing"
-        ),
-        (
-            "tests/test_ci_configuration.py::"
-            "test_pyright_uses_the_reviewed_staged_production_inventory"
-        ),
-        (
-            "tests/test_ci_configuration.py::"
-            "test_new_python_modules_must_be_explicitly_reviewed_for_pyright"
-        ),
-        ("tests/test_ci_configuration.py::test_ty_warning_diagnostics_remain_blocking"),
-        "tests/test_avatar_service_contract.py",
-        "tests/test_changed_python_types.py",
-        "tests/test_command_runner.py",
-        "tests/test_documentation_contract.py",
-        "tests/test_agent_context_contract.py",
-        "tests/test_explicit_any_annotations.py",
-        "tests/test_garment_document_contract.py",
-        "tests/test_no_source_rewriting.py",
-        "tests/test_pydantic_models_policy.py",
-        "tests/test_sewing_creation_session.py",
-        "tests/test_strict_quality_runner_contract.py",
-    )
     require(
-        condition=focused_regression_command in arguments,
-        message="The focused migration regressions must run in the pinned quality environment.",
+        condition=not any(command[1:3] == ("-m", "pytest") for command in arguments),
+        message="Pytest modules must run only through the canonical Python validation groups.",
     )
     has_documentation_contract = any(
         "check_documentation_contract.py" in item for command in arguments for item in command
