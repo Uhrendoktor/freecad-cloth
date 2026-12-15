@@ -283,7 +283,7 @@ def _load_cloth_modules():
     site.addsitedir(str(ROOT))
 
     from freecad_cloth.common.MeshValidation import validate_mesh
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
     from freecad_cloth.pattern.PatternCommands import create_pattern_piece_from_selected_sketch
     from freecad_cloth.pattern.PatternGeometry import rectangle
     from freecad_cloth.simulation.DrapeCommands import set_drape_target_source
