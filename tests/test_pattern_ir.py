@@ -113,6 +113,7 @@ class LineSegment:
         self.StartPoint = _Point(*start)
         self.EndPoint = _Point(*end)
 
+
 type _NativeAttribute = Callable[[float], _Point] | Callable[[int], bool]
 
 
