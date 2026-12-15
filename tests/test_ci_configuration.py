@@ -257,7 +257,6 @@ def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
     assert "origin/main:tests/test_simulation_gui.py" not in multi_file_case
 
 
-
 def test_maintenance_cleanup_receives_github_cli_token() -> None:
     """The scheduled cleanup has the token needed for gh API reads and deletes."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(
