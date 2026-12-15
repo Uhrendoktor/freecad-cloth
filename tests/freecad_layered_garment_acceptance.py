@@ -350,16 +350,26 @@ def _make_ring(
         top_right_delta = top_end - bottom_start
         top_left_x = float(top_left_delta.dot(x_axis))
         top_right_x = float(top_right_delta.dot(x_axis))
-        vertical_delta = top_left_delta - x_axis * top_left_x
-        vertical_length = float(vertical_delta.Length)
+        top_left_vertical = top_left_delta - x_axis * top_left_x
+        top_right_vertical = top_right_delta - x_axis * top_right_x
+        vertical_axis = top_left_vertical + top_right_vertical
+        vertical_length = float(vertical_axis.Length)
         if not math.isfinite(vertical_length) or vertical_length <= 0.0:
             raise RuntimeError("ring facet has an invalid top boundary")
-        y_axis = vertical_delta / vertical_length
-        top_right_y = float(top_right_delta.dot(y_axis))
-        top_height = 0.5 * (vertical_length + top_right_y)
-        if not math.isfinite(top_height) or top_height <= 0.0:
-            raise RuntimeError("ring facet projection is not a positive Sketcher profile")
+        y_axis = vertical_axis / vertical_length
         normal_axis = x_axis.cross(y_axis)
+        top_left_y = float(top_left_delta.dot(y_axis))
+        top_right_y = float(top_right_delta.dot(y_axis))
+        residual = max(
+            abs(float(top_left_delta.dot(normal_axis))),
+            abs(float(top_right_delta.dot(normal_axis))),
+        )
+        if residual > 0.5:
+            raise RuntimeError(
+                "ring facet is not sufficiently planar: %.3f mm" % residual
+            )
+        if min(top_left_y, top_right_y) <= 0.0:
+            raise RuntimeError("ring facet projection is not a positive Sketcher profile")
         placement = App.Placement(
             bottom_start,
             App.Rotation(x_axis, y_axis, normal_axis, "ZXY"),
@@ -367,15 +377,15 @@ def _make_ring(
         profile = (
             (0.0, 0.0),
             (bottom_width, 0.0),
-            (top_right_x, top_height),
-            (top_left_x, top_height),
+            (top_right_x, top_right_y),
+            (top_left_x, top_left_y),
         )
         key = "segment_%02d" % index
         pieces[key] = _make_piece(
             doc,
             garment_id + "-%02d" % index,
             bottom_width,
-            top_height,
+            max(top_left_y, top_right_y),
             placement,
             0.0,
             outline_points=profile,
