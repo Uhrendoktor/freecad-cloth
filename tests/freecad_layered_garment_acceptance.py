@@ -2064,7 +2064,9 @@ def run_acceptance() -> None:
             if not isinstance(raw_piece_summaries, Mapping):
                 raise RuntimeError("native per-piece contact telemetry has an invalid summary map")
             expected_piece_names = {str(piece.Name) for piece in pieces}
-            unknown_piece_names = set(str(name) for name in raw_piece_summaries) - expected_piece_names
+            unknown_piece_names = (
+                set(str(name) for name in raw_piece_summaries) - expected_piece_names
+            )
             if unknown_piece_names:
                 raise RuntimeError(
                     "native per-piece contact telemetry references unknown PatternPieces: "
