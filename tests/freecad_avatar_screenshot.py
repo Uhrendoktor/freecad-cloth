@@ -396,7 +396,7 @@ def render_body_shape_gallery(doc, view, avatar, output, initial_profile_applied
     if output_path.stat().st_size < 20000:
         msg = "body-shape gallery is suspiciously small"
         raise RuntimeError(msg)
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
 
     metrics = validate_png_capture(
         output_path,
