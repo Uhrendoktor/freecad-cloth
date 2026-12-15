@@ -367,7 +367,9 @@ def test_unmatched_failure_observations_do_not_seed_body_vs_intercloth_family(
     )
     assert penetration["ground_truth"]["intercloth_projection"]["step_60"]["contact_count"] == 0
 
-    retention = supplementary["layered-outfit-step60-retention-failure-per-piece-contacts-unmatched"]
+    retention = supplementary[
+        "layered-outfit-step60-retention-failure-per-piece-contacts-unmatched"
+    ]
     assert retention["matched_case"] is False
     assert retention["scene_map_status"] == "missing"
     assert retention["provenance"]["workflow_run_id"] == 49585234602
@@ -404,8 +406,7 @@ def test_asset_verification_supports_supplementary_cases(
     )
     destination.unlink()
     assert any(
-        "missing asset" in error
-        for error in verify_case_assets(broken, case["case_id"], tmp_path)
+        "missing asset" in error for error in verify_case_assets(broken, case["case_id"], tmp_path)
     )
 
 
