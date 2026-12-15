@@ -80,10 +80,10 @@ SKIRT_WAISTBAND_STITCH_SAMPLES = 32
 INTER_GARMENT_CLEARANCE_MM = 8.0
 SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
-SKIRT_BODY_CLEARANCE_MM = 6.0
+SKIRT_BODY_CLEARANCE_MM = 5.5
 SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0
-WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 2.0
-WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 6.0
+WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.0
+WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1
 WAISTBAND_HEIGHT_MM = 100.0
 SKIRT_REST_SHAPE_EASE_MM = 8.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
@@ -1117,10 +1117,10 @@ def run_acceptance() -> None:
         # Waist dimensions must come from the hip slice itself. Using half
         # the shoulder width here turns the waistband into a broad rectangular
         # cage and places its side supports far outside the actual waist.
-        # Keep the authored skirt outside the measured hip section. The positive
-        # standoffs are world-space placement margins; prestrain is applied separately
-        # through native rest positions so it cannot make the initial shell intersect
-        # the mannequin.
+        # Keep the authored skirt outside the measured hip section but within the
+        # pinned PBD image's 6 mm native contact skin. The 5.5 mm body shell leaves
+        # a positive final-clearance margin while allowing real mannequin contacts
+        # to support the free skirt; rest-shape prestrain remains a separate input.
         radius_x = max(
             150.0,
             max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)
