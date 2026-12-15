@@ -345,6 +345,70 @@ def test_avatar_large_initial_seam_gap_is_retained_as_unmatched_evidence(
     )
 
 
+def test_unmatched_failure_observations_do_not_seed_body_vs_intercloth_family(
+    dataset: JsonObject,
+) -> None:
+    """Keep incomplete body-failure artifacts supplementary and coverage honestly unseeded."""
+    supplementary = {item["case_id"]: item for item in dataset["supplementary_cases"]}
+    penetration = supplementary["layered-outfit-step60-body-penetration-unmatched"]
+    assert penetration["matched_case"] is False
+    assert penetration["scene_map_status"] == "missing"
+    assert penetration["provenance"]["workflow_run_id"] == 49386619984
+    assert penetration["provenance"]["artifact_id"] == 16807187525
+    assert penetration["provenance"]["artifact_sha256"] == (
+        "705943abb6f0f2eeb00e7751826ed94c8ad7c733cafe361f21f8a9008e077993"
+    )
+    assert penetration["ground_truth"]["inside_particle_count"] == 3
+    assert penetration["ground_truth"]["minimum_unsigned_clearance_mm"] == pytest.approx(
+        0.16506710138593755
+    )
+    assert penetration["ground_truth"]["maximum_semantic_seam_gap_mm"] == pytest.approx(
+        5.113888390158226
+    )
+    assert penetration["ground_truth"]["intercloth_projection"]["step_60"]["contact_count"] == 0
+
+    retention = supplementary["layered-outfit-step60-retention-failure-per-piece-contacts-unmatched"]
+    assert retention["matched_case"] is False
+    assert retention["scene_map_status"] == "missing"
+    assert retention["provenance"]["workflow_run_id"] == 49585234602
+    assert retention["provenance"]["artifact_id"] == 16903390516
+    assert retention["ground_truth"]["step_60_panels_over_limit"] == 24
+    assert retention["ground_truth"]["step_60_contact_coverage"]["panels_with_contacts"] == 14
+    assert retention["ground_truth"]["step_60_contact_coverage"]["panels_without_contacts"] == 10
+    assert (
+        dataset["case_family_coverage"]["body_penetration_vs_intercloth_clearance_failure"][
+            "status"
+        ]
+        == "not_seeded"
+    )
+
+
+def test_asset_verification_supports_supplementary_cases(
+    dataset: JsonObject, tmp_path: Path
+) -> None:
+    """Verify unmatched diagnostic assets without allowing them into matched scoring."""
+    broken = copy.deepcopy(dataset)
+    case = broken["supplementary_cases"][-1]
+    content = b"immutable-supplementary-diagnostic"
+    asset_path = "supplementary/retention-diagnostic.log"
+    asset_sha = hashlib.sha256(content).hexdigest()
+    case["assets"] = [{"path": asset_path, "kind": "log", "sha256": asset_sha}]
+    destination = tmp_path / asset_path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(content)
+    assert verify_case_assets(broken, case["case_id"], tmp_path) == ()
+    destination.write_bytes(b"modified")
+    assert any(
+        "SHA-256 mismatch" in error
+        for error in verify_case_assets(broken, case["case_id"], tmp_path)
+    )
+    destination.unlink()
+    assert any(
+        "missing asset" in error
+        for error in verify_case_assets(broken, case["case_id"], tmp_path)
+    )
+
+
 def test_layered_group_contact_correction_case_is_matched_but_family_remains_partial(
     dataset: JsonObject,
 ) -> None:
