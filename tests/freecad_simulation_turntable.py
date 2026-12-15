@@ -30,7 +30,7 @@ import contextlib
 import pathlib
 
 from freecad_cloth.common.MeshValidation import validate_mesh
-from freecad_cloth.common.VisualCaptureValidation import png_has_visible_content
+from tests.support.visual_capture_validation import png_has_visible_content
 from freecad_cloth.simulation.DrapeVisualSanity import (
     inspect_drape,
     maximum_box_penetration,
