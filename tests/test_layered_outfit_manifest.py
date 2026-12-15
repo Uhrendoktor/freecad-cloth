@@ -1138,3 +1138,7 @@ def test_layered_outfit_logs_read_only_initial_ring_clearance_by_piece() -> None
     assert '"initial-ring-surface-clearance-piece="' in source
     assert '"unresolved_deficit_count"' in source
     assert "_log_initial_ring_surface_clearance(" in source
+    assert '"centroid_delta_world_mm"' in source
+    assert '"centroid_increment_world_mm"' in source
+    assert '"mean_absolute_axis_displacement_mm"' in source
+    assert '"bounds_min_world_mm"' in source
