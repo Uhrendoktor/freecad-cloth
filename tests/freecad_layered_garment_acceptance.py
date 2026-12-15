@@ -80,7 +80,7 @@ SKIRT_WAISTBAND_STITCH_SAMPLES = 32
 INTER_GARMENT_CLEARANCE_MM = 8.0
 SHIRT_WAISTBAND_INITIAL_Y_GAP_MM = 5.0
 SHIRT_BODY_CLEARANCE_MM = 14.0
-SKIRT_BODY_CLEARANCE_MM = 5.5
+SKIRT_BODY_CLEARANCE_MM = 6.0
 SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0
 WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 0.0
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1
@@ -1118,8 +1118,8 @@ def run_acceptance() -> None:
         # the shoulder width here turns the waistband into a broad rectangular
         # cage and places its side supports far outside the actual waist.
         # Keep the authored skirt outside the measured hip section but within the
-        # pinned PBD image's 6 mm native contact skin. The 5.5 mm body shell leaves
-        # a positive final-clearance margin while allowing real mannequin contacts
+        # pinned PBD image's 6 mm native contact skin. The unchanged 6 mm body shell
+        # preserves the initial/final clearance gate while allowing native contacts
         # to support the free skirt; rest-shape prestrain remains a separate input.
         radius_x = max(
             150.0,
