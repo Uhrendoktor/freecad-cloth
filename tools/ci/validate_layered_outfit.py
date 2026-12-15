@@ -10,14 +10,14 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
-
 if __package__:
     from tools.ci.repository_paths import add_repository_root
 else:
     from repository_paths import add_repository_root
 
-ROOT = add_repository_root(__file__)
+add_repository_root(__file__)
+
+from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
