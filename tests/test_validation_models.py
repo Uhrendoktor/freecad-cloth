@@ -10,8 +10,6 @@ import pytest
 from pydantic import ValidationError
 
 from freecad_cloth.common.MeshValidation import nearest_target_clearance, validate_mesh
-from tests.support.visual_capture_models import PngCaptureMetrics, PngCaptureOptions
-
 from freecad_cloth.common.ValidationModels import (
     ArcLengthSamplingInput,
     CorrespondenceAnalysisInput,
@@ -38,6 +36,8 @@ from freecad_cloth.sewing.SewingCorrespondence import (
     arc_length_vertex_indices,
     correspondence_samples,
 )
+
+from tests.support.visual_capture_models import PngCaptureMetrics, PngCaptureOptions
 from freecad_cloth.simulation.ClothSolver import ClothSystem, DistanceConstraint, Particle
 
 EXPECTED_CLEARANCE_MM = 2.0
