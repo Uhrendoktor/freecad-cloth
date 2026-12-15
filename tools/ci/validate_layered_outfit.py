@@ -10,10 +10,17 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
+if __package__:
+    from tools.ci.repository_paths import add_repository_root
+else:
+    from repository_paths import add_repository_root
+
+add_repository_root(__file__)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 
 RING_SEGMENT_COUNT = 12
 EXPECTED_PIECES = 2 + 2 * RING_SEGMENT_COUNT
@@ -1066,7 +1073,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
                 % displaced_skirt,
             )
 
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
 
     image_paths: dict[str, Path] = {}
     for raw_image in images:
