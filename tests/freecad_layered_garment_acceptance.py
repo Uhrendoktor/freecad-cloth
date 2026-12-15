@@ -1287,6 +1287,7 @@ def run_acceptance() -> None:
         shoulder_left = _landmark_world(avatar, "shoulder_left")
         shoulder_right = _landmark_world(avatar, "shoulder_right")
         hip = _landmark_world(avatar, "hip")
+        waist = _landmark_world(avatar, "waist")
         _log("mannequin-landmarks-resolved")
         center_x = 0.5 * (float(shoulder_left.x) + float(shoulder_right.x))
         shoulder_width = abs(float(shoulder_right.x) - float(shoulder_left.x))
@@ -1298,7 +1299,10 @@ def run_acceptance() -> None:
         body_surface = collision_surface(avatar, 1.0, 5.0)
         _log("mannequin-collision-surface-built")
         hip_z = float(hip.z)
+        waist_z = float(waist.z)
         shoulder_z = 0.5 * (float(shoulder_left.z) + float(shoulder_right.z))
+        if waist_z <= hip_z:
+            raise RuntimeError("authoritative mannequin waist landmark must be above its hip landmark")
         torso_x_limit = 0.60 * shoulder_width
         skirt_bottom_z = hip_z - 520.0
         body_depth_samples = [
@@ -1340,28 +1344,37 @@ def run_acceptance() -> None:
         hip_max_y = max(float(vertex[1]) for vertex in hip_slice)
         waist_half_depth = 0.5 * (hip_max_y - hip_min_y)
         radius_y = max(100.0, waist_half_depth + SKIRT_BODY_CLEARANCE_MM)
-        # Keep the waistband across the measured hip-to-waist section. Its twelve
-        # narrow facets follow the curved torso without lowering the 6 mm shell floor.
-        skirt_top_z = hip_z - 40.0
-        waistband_bottom_z = skirt_top_z
-        waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
+        # Place the waistband between the measured high hip and natural waist.
+        # The hip remains below the band as the retaining anatomical flare; the
+        # original 6 mm shell floor still governs each support facet.
+        waistband_top_z = waist_z
+        waistband_bottom_z = waistband_top_z - WAISTBAND_HEIGHT_MM
+        skirt_top_z = waistband_bottom_z
 
-        # Sample the actual mannequin cross-section throughout the whole band.
-        # A single ellipse from global X/Y extremes can intersect an asymmetric torso
-        # while leaving other facets too far away to provide meaningful body contact.
+        # Sample both the hip retaining section and six heights throughout the
+        # waist-positioned band. Every section uses triangle/plane intersections
+        # from the exact active collision mesh, not a global ellipse approximation.
         section_measurements = {}
         section_samples = {}
-        section_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0)
-        for section_offset_mm in section_offsets:
-            section_z_mm = hip_z + section_offset_mm
+        section_reference_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0)
+        band_profile_offsets = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0)
+        section_keys = {
+            int(round(hip_z + offset)) for offset in section_reference_offsets
+        }
+        section_keys.update(
+            int(round(waistband_bottom_z + offset)) for offset in band_profile_offsets
+        )
+        section_keys.add(int(round(hip_z)))
+        section_offsets = tuple(round(key - hip_z, 3) for key in sorted(section_keys))
+        for section_key in sorted(section_keys):
+            section_z_mm = float(section_key)
             section_vertices = sample_surface_cross_section(
                 body_surface.vertices,
                 body_surface.triangles,
                 center_x_mm=center_x,
                 center_z_mm=section_z_mm,
                 half_width_mm=torso_x_limit,
-            )
-            if section_vertices:
+            )            if section_vertices:
                 section_xs = [float(vertex[0]) - center_x for vertex in section_vertices]
                 section_ys = [float(vertex[1]) for vertex in section_vertices]
                 section_zs = [float(vertex[2]) for vertex in section_vertices]
@@ -1387,12 +1400,11 @@ def run_acceptance() -> None:
                 )
             )
 
-        band_profile_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0)
         band_profile_sections = tuple(
             (
-                hip_z + offset,
-                section_measurements[int(round(hip_z + offset))],
-                section_samples[int(round(hip_z + offset))],
+                float(int(round(waistband_bottom_z + offset))),
+                section_measurements[int(round(waistband_bottom_z + offset))],
+                section_samples[int(round(waistband_bottom_z + offset))],
             )
             for offset in band_profile_offsets
         )
@@ -1721,6 +1733,7 @@ def run_acceptance() -> None:
                             float(shoulder_right.z),
                         ],
                         "hip": [float(hip.x), float(hip.y), float(hip.z)],
+                        "waist": [float(waist.x), float(waist.y), float(waist.z)],
                     },
                     "avatar_placement_base_mm": [
                         float(placement_base.x),
@@ -1774,8 +1787,9 @@ def run_acceptance() -> None:
         )
 
         skirt_bottom_z = hip_z - 520.0
+        hip_section_points = section_samples[int(round(hip_z))]
         skirt_bottom_vertices_xy = circumscribed_section_vertices(
-            bottom_section_points,
+            hip_section_points,
             segment_count=RING_SEGMENT_COUNT,
             clearance_mm=waistband_section_clearance_mm + SKIRT_HEM_FLARE_MM,
         )
