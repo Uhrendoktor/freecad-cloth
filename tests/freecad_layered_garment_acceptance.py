@@ -2113,10 +2113,10 @@ def run_acceptance() -> None:
         # The faceted solver keeps 20 mm interior triangles. Twelve narrower
         # skirt/waistband joins retain the same aggregate stitch density.
         scene.ParticleDistance = 20.0
-        scene.BoundaryParticleDistance = 13.0
-        # The 260-439 mm skirt/waistband joins need dense correspondence. The
-        # sampler selects existing boundary particles, so 32 requests the full
-        # available edge resolution rather than the previous eight-pair cap.
+        # The narrowest measured support-polygon joins need at least six distinct
+        # particles. Refine only semantic boundaries; interior triangle spacing
+        # stays at 20 mm, and the unchanged six-pair acceptance gate remains active.
+        scene.BoundaryParticleDistance = 10.0
         scene.StitchSamples = SKIRT_WAISTBAND_STITCH_SAMPLES
         # Ten interlocked pattern panels need more than the six-iteration
         # smoke setting to keep authored XPBD seam joins within the 12 mm

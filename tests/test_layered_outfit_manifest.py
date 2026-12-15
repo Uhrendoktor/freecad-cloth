@@ -1075,50 +1075,43 @@ def test_validator_rejects_non_positive_rest_shape_ease(tmp_path: Path) -> None:
 
 
 def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> None:
-    """The pin-free band follows the hip-to-waist profile and is stopped by the hips."""
+    """The pin-free band follows measured mannequin sections with unchanged standoff."""
     source = (
         Path(__file__).resolve().parents[1] / "tests" / "freecad_layered_garment_acceptance.py"
     ).read_text(encoding="utf-8")
     assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
     assert "WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2" in source
-    assert "WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1" in source
-    assert "skirt_top_z = hip_z" in source
+    assert "skirt_top_z = hip_z - 40.0" in source
+    assert "waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM" in source
     assert "scene.ParticleDistance = 20.0" in source
-    assert "scene.BoundaryParticleDistance = 13.0" in source
+    assert "scene.BoundaryParticleDistance = 10.0" in source
     assert "boundary particle spacing did not survive save/reload" in source
     assert "MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 6" in source
     assert "SKIRT_BODY_CLEARANCE_MM = 6.0" in source
-    assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source
-    assert "SKIRT_HEM_EASE_MM" not in source
     assert "waist_half_depth + SKIRT_BODY_CLEARANCE_MM" in source
-    assert 'float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm' in source
-    assert 'float(top_section["x_radius_mm"]) + waistband_x_clearance_mm' in source
-    assert "if min(x_clearance, y_clearance) < SKIRT_BODY_CLEARANCE_MM:" in source
+    assert "circumscribed_section_vertices(" in source
+    assert "waistband_bottom_vertices_xy = circumscribed_section_vertices(" in source
+    assert "waistband_top_vertices_xy = circumscribed_section_vertices(" in source
+    assert "skirt_bottom_vertices_xy = circumscribed_section_vertices(" in source
+    assert "_make_ring_from_sections(" in source
+    assert "bottom_vertices_xy" in source and "top_vertices_xy" in source
+    assert "band_profile_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0)" in source
+    assert "section_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0)" in source
+    assert "waistband_section_clearance_mm = (" in source
+    assert "profile_correction_mm = max(" in source
+    assert "waistband_section_clearance_mm += profile_correction_mm" in source
+    assert "minimum_profile_clearance_mm < SKIRT_BODY_CLEARANCE_MM - 1e-6" in source
+    assert '"minimum_profile_clearance_mm": minimum_profile_clearance_mm' in source
+    assert '"facet_clearances_mm": [round(value, 4) for value in facet_clearances]' in source
     assert '"layered-avatar-cross-section "' in source
     assert "sample_surface_cross_section(" in source
     assert "body_surface.triangles" in source
     assert "MINIMUM_WAISTBAND_SECTION_SAMPLES = 20" in source
-    assert (
-        'int(bottom_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES' in source
-    )
-    assert 'int(top_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES' in source
     assert '"sampling_method": "triangle-plane-intersection"' in source
-    assert "section_measurements[int(round(section_z_mm))] = section_metrics" in source
-    assert "waistband_bottom_radius_x_mm = (" in source
-    assert "waistband_bottom_radius_y_mm = (" in source
-    assert "waistband_top_radius_x_mm = (" in source
-    assert "waistband_top_radius_y_mm = (" in source
-    assert "for section_z_mm, section in band_profile_sections" in source
-    assert "fraction = (section_z_mm - waistband_bottom_z) / WAISTBAND_HEIGHT_MM" in source
-    assert "top_radius_x_mm=waistband_bottom_radius_x_mm" in source
-    assert "top_radius_y_mm=waistband_bottom_radius_y_mm" in source
-    assert "waistband_bottom_radius_x_mm" in source
-    assert "waistband_bottom_radius_y_mm" in source
-    assert "top_radius_x_mm=waistband_top_radius_x_mm" in source
-    assert "top_radius_y_mm=waistband_top_radius_y_mm" in source
-    assert "center_y = 0.5 * (" in source
-    assert '"waistband_body_clearance_x_mm": waistband_x_clearance_mm' in source
-    assert '"waistband_body_clearance_y_mm": waistband_y_clearance_mm' in source
+    assert "Waistband" in source and "Skirt" in source
+    assert "if min(x_clearance, y_clearance) < SKIRT_BODY_CLEARANCE_MM:" not in source
+    assert 'float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm' not in source
+    assert 'float(top_section["x_radius_mm"]) + waistband_x_clearance_mm' not in source
     assert "MINIMUM_WAISTBAND_BODY_STANDOFF_MM" not in source
 
 
