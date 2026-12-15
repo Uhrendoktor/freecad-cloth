@@ -478,7 +478,7 @@ def _save_png(
     label: str,
 ) -> JsonObject:
     """Capture a fixed orthographic view and verify its pixels independently."""
-    from tests.support.visual_capture_validation import validate_png_capture
+    from support.visual_capture_validation import validate_png_capture
 
     path.parent.mkdir(parents=True, exist_ok=True)
     view.setCameraType("Orthographic")
