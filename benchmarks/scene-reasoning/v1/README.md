@@ -8,6 +8,9 @@ This is an offline, artifact-only benchmark seed. It compares three evidence con
 
 The dataset currently contains **three matched triplets**: (1) a metric-pass / visual-quality-reject layered outfit, (2) a technically passing two-panel tunic whose fit heuristic returns `review_required`, and (3) a pin-free two-group contact-correction time series. The tunic remains an uncertain fit-review case, not a confirmed positive garment-fit result. The third case records eight independent-group contact pairs and five corrected particles at step 5, followed by the requested 8 mm hem clearance and zero residual contacts at steps 15/60; its visual fit is not independently adjudicated. Together these cases provide partial diagnostic coverage but do not complete the six required case families: four remain `not_seeded`, while garment-group contact-vs-clearance and valid-drape/topology/seam/fit-measurement remain `partial`; see `dataset.json`. The separate shoulder-seam divergence example remains supplementary because its final manifest and FCStd are missing. The benchmark status remains `seeded_partial_not_accepted`.
 
+The offline `score` command also emits `causal_order_consistent`. A technical failure at pattern construction, topology, sewing preview, initial placement or drape must not be reported alongside completed visual acceptance/rejection; visual fit review follows a passing technical pipeline. `first_failed_stage=none` remains valid for a technical pass with a separate visual rejection, as demonstrated by the first matched case. An `unknown` stage requires an explicitly uncertain verdict.
+
+
 ## Provenance retention
 
 The repository-wide completed-run cap preserves every workflow run referenced by
