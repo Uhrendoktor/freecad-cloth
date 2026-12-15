@@ -378,8 +378,7 @@ def _make_ring_from_sections(
         for point in bottom_vertices_xy
     ]
     top_vertices = [
-        App.Vector(float(point[0]), float(point[1]), float(top_z_mm))
-        for point in top_vertices_xy
+        App.Vector(float(point[0]), float(point[1]), float(top_z_mm)) for point in top_vertices_xy
     ]
     return _make_ring_from_vertices(doc, garment_id, bottom_vertices, top_vertices)
 

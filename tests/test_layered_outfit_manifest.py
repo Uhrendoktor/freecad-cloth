@@ -620,7 +620,9 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "shoulder_z - shirt_bottom_z + SHIRT_SHOULDER_HEADROOM_MM" in source
     assert "waistband_top_z - hem_bounds_min[2]" in source
     assert "waistband_top_z - panel_min[2]" in source
-    panel = source.split("def _make_tunic_piece(", 1)[1].split("\ndef _make_ring_from_vertices(", 1)[0]
+    panel = source.split("def _make_tunic_piece(", 1)[1].split(
+        "\ndef _make_ring_from_vertices(", 1
+    )[0]
     assert "scoop_depth = SHIRT_NECKLINE_SCOOP_RATIO * garment_height" in panel
     assert "if index == 2:" in panel
     assert "if index == 4:" in panel
