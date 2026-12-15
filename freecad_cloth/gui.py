@@ -1,8 +1,8 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Shared GUI registration primitives.
 
-This module intentionally imports FreeCAD lazily so packaging/build metadata and
-non-GUI tests can import the package outside a FreeCAD process.
+The optional FreeCAD GUI import is guarded so packaging/build metadata and
+headless tests can import the package outside a FreeCAD process.
 """
 
 import importlib
