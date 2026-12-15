@@ -58,7 +58,6 @@ def test_anny_avatar_runtime_is_a_required_project_dependency() -> None:
     )
 
 
-
 def test_pillow_is_development_only_and_present_in_ci() -> None:
     """Keep screenshot tooling out of runtime installs but available to CI."""
     root = Path(__file__).resolve().parents[1]
@@ -78,7 +77,6 @@ def test_pillow_is_development_only_and_present_in_ci() -> None:
         condition=(f'"{pillow}"' in dockerfile),
         message="The pinned CI image must retain Pillow for screenshot/evidence validation.",
     )
-
 
 
 def test_workbench_package_boundaries_exist() -> None:
