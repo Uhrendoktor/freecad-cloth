@@ -240,9 +240,9 @@ def test_timeout_contract_is_documented() -> None:
 
 def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
     """Keep historical conflict recovery compatible with the canonical pytest-only module."""
-    resolver = (
-        ROOT / "tools" / "ci" / "resolve_guarded_rebase_conflicts.sh"
-    ).read_text(encoding="utf-8")
+    resolver = (ROOT / "tools" / "ci" / "resolve_guarded_rebase_conflicts.sh").read_text(
+        encoding="utf-8"
+    )
     assert "path_import_count not in (0, 1)" in resolver
     assert "path_import_count != bootstrap_count" in resolver
     assert "sys.stdout.write(" in resolver
@@ -252,9 +252,7 @@ def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
     multi_file_start = resolver.index(
         'if [[ "$rebase_commit" != "99b9aa0e93e1a5e071a989c9b0a751dc2d8d6bbd" ]]'
     )
-    multi_file_end = resolver.index(
-        "if len(sim.splitlines()) < 150:", multi_file_start
-    )
+    multi_file_end = resolver.index("if len(sim.splitlines()) < 150:", multi_file_start)
     multi_file_case = resolver[multi_file_start:multi_file_end]
     assert "origin/main:tests/test_simulation_gui.py" not in multi_file_case
 
