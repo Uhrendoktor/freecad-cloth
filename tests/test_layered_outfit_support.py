@@ -5,6 +5,7 @@ import pytest
 
 from tests.support.layered_outfit_support import (
     boundary_bounds_mm,
+    circumscribed_section_vertices,
     envelope_panel_depth_origin_y,
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
@@ -218,3 +219,59 @@ def test_panel_depth_profile_interpolates_hip_and_upper_torso_sections() -> None
     assert origin_y == pytest.approx(-90.0 + slope * (835.0 - 920.0))
     assert origin_y + slope * (920.0 - 835.0) == pytest.approx(-90.0)
     assert origin_y + slope * (1277.5 - 835.0) == pytest.approx(-113.0)
+
+
+
+def test_circumscribed_section_polygon_tracks_asymmetric_anatomy_with_clearance() -> None:
+    """Every facet must enclose the measured section with the requested offset."""
+    import math
+
+    section = tuple(
+        (
+            18.0 + 80.0 * math.cos(2.0 * math.pi * index / 360.0),
+            -12.0 + 55.0 * math.sin(2.0 * math.pi * index / 360.0),
+            920.0,
+        )
+        for index in range(360)
+    ) + ((116.0, 7.0, 920.0),)
+    vertices = circumscribed_section_vertices(
+        section,
+        segment_count=12,
+        clearance_mm=6.0,
+    )
+
+    assert len(vertices) == 12
+    angle_step = 2.0 * math.pi / 12.0
+    for facet_index in range(12):
+        normal_angle = -0.5 * math.pi + (facet_index + 0.5) * angle_step
+        normal_x = math.cos(normal_angle)
+        normal_y = math.sin(normal_angle)
+        section_support = max(
+            point[0] * normal_x + point[1] * normal_y for point in section
+        )
+        polygon_support = max(
+            point[0] * normal_x + point[1] * normal_y for point in vertices
+        )
+        assert polygon_support - section_support == pytest.approx(6.0, abs=1e-8)
+
+
+def test_circumscribed_section_polygon_rejects_invalid_inputs() -> None:
+    """The measured-section envelope must not silently accept degenerate input."""
+    with pytest.raises(ValueError, match="at least three facets"):
+        circumscribed_section_vertices(
+            ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)),
+            segment_count=2,
+            clearance_mm=6.0,
+        )
+    with pytest.raises(ValueError, match="three distinct points"):
+        circumscribed_section_vertices(
+            ((0.0, 0.0), (0.0, 0.0), (0.0, 0.0)),
+            segment_count=12,
+            clearance_mm=6.0,
+        )
+    with pytest.raises(ValueError, match="clearance and angle"):
+        circumscribed_section_vertices(
+            ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)),
+            segment_count=12,
+            clearance_mm=-1.0,
+        )

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from math import isfinite
+from math import cos, isfinite, pi, sin
 
 
 def envelope_panel_depth_origin_y(
@@ -337,3 +337,72 @@ def panel_depth_profile_placement_y(
     slope = (float(support_y_mm) - float(reference_y_mm)) / delta_z
     origin_y = float(reference_y_mm) + slope * (float(panel_origin_z_mm) - float(reference_z_mm))
     return origin_y, slope
+
+
+def circumscribed_section_vertices(
+    points: Sequence[Sequence[float]],
+    *,
+    segment_count: int,
+    clearance_mm: float,
+    start_angle_rad: float = -0.5 * pi,
+) -> tuple[tuple[float, float], ...]:
+    """Build a circumscribed polygon around a measured horizontal body section.
+
+    Each facet is offset from the section's convex support line by the requested
+    clearance, following asymmetric anatomy without an elliptical radius estimate.
+    """
+    if (
+        isinstance(segment_count, bool)
+        or not isinstance(segment_count, int)
+        or segment_count < 3
+    ):
+        raise ValueError("section polygon requires at least three facets")
+    numeric = (float(clearance_mm), float(start_angle_rad))
+    if not all(isfinite(value) for value in numeric) or clearance_mm < 0.0:
+        raise ValueError(
+            "section polygon clearance and angle must be finite and clearance non-negative"
+        )
+    checked_points: list[tuple[float, float]] = []
+    for point in points:
+        if len(point) < 2:
+            raise ValueError("section polygon points must contain at least XY coordinates")
+        x, y = float(point[0]), float(point[1])
+        if not isfinite(x) or not isfinite(y):
+            raise ValueError("section polygon points must be finite")
+        checked_points.append((x, y))
+    if len(set(checked_points)) < 3:
+        raise ValueError("section polygon requires at least three distinct points")
+
+    angle_step = 2.0 * pi / float(segment_count)
+    support_offsets: list[float] = []
+    for facet_index in range(segment_count):
+        normal_angle = start_angle_rad + (facet_index + 0.5) * angle_step
+        normal_x = cos(normal_angle)
+        normal_y = sin(normal_angle)
+        maximum_support = max(
+            x * normal_x + y * normal_y for x, y in checked_points
+        )
+        support_offsets.append(maximum_support + float(clearance_mm))
+
+    vertices: list[tuple[float, float]] = []
+    for vertex_index in range(segment_count):
+        previous_facet = (vertex_index - 1) % segment_count
+        previous_angle = start_angle_rad + (previous_facet + 0.5) * angle_step
+        current_angle = start_angle_rad + (vertex_index + 0.5) * angle_step
+        previous_support = support_offsets[previous_facet]
+        current_support = support_offsets[vertex_index]
+        determinant = sin(current_angle - previous_angle)
+        if abs(determinant) <= 1e-12:
+            raise ValueError("section polygon contains parallel adjacent support lines")
+        x = (
+            previous_support * sin(current_angle)
+            - sin(previous_angle) * current_support
+        ) / determinant
+        y = (
+            cos(previous_angle) * current_support
+            - previous_support * cos(current_angle)
+        ) / determinant
+        if not isfinite(x) or not isfinite(y):
+            raise ValueError("section polygon construction produced a non-finite vertex")
+        vertices.append((float(x), float(y)))
+    return tuple(vertices)

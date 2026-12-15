@@ -33,6 +33,7 @@ from support.freecad_bootstrap import prepare_repository_root
 from support.freecad_pin_free import assert_unpinned
 from support.layered_outfit_support import (
     boundary_bounds_mm,
+    circumscribed_section_vertices,
     outer_shell_front_back_targets,
     panel_depth_profile_placement_y,
     sample_local_torso_depth,
@@ -367,6 +368,99 @@ def _make_ring(
             raise RuntimeError("ring facet is not sufficiently planar: %.3f mm" % residual)
         if min(top_left_y, top_right_y) <= 0.0:
             raise RuntimeError("ring facet projection is not a positive Sketcher profile")
+        placement = App.Placement(
+            bottom_start,
+            App.Rotation(x_axis, y_axis, normal_axis, "ZXY"),
+        )
+        profile = (
+            (0.0, 0.0),
+            (bottom_width, 0.0),
+            (top_right_x, top_right_y),
+            (top_left_x, top_left_y),
+        )
+        key = "segment_%02d" % index
+        pieces[key] = _make_piece(
+            doc,
+            garment_id + "-%02d" % index,
+            bottom_width,
+            max(top_left_y, top_right_y),
+            placement,
+            0.0,
+            outline_points=profile,
+        )
+
+    return pieces
+
+
+def _make_ring_from_sections(
+    doc: App.Document,
+    garment_id: str,
+    bottom_vertices_xy: Sequence[Sequence[float]],
+    bottom_z_mm: float,
+    top_vertices_xy: Sequence[Sequence[float]],
+    top_z_mm: float,
+) -> dict[str, App.DocumentObject]:
+    """Create planar ring panels between two measured support-polygon sections."""
+    if len(bottom_vertices_xy) != RING_SEGMENT_COUNT or len(top_vertices_xy) != RING_SEGMENT_COUNT:
+        raise ValueError("measured ring sections must match the configured facet count")
+    if not math.isfinite(float(bottom_z_mm)) or not math.isfinite(float(top_z_mm)):
+        raise ValueError("measured ring elevations must be finite")
+    if float(top_z_mm) <= float(bottom_z_mm):
+        raise ValueError("measured ring top must be above its bottom")
+
+    pieces: dict[str, App.DocumentObject] = {}
+    for index in range(RING_SEGMENT_COUNT):
+        next_index = (index + 1) % RING_SEGMENT_COUNT
+        bottom_start = App.Vector(
+            float(bottom_vertices_xy[index][0]),
+            float(bottom_vertices_xy[index][1]),
+            float(bottom_z_mm),
+        )
+        bottom_end = App.Vector(
+            float(bottom_vertices_xy[next_index][0]),
+            float(bottom_vertices_xy[next_index][1]),
+            float(bottom_z_mm),
+        )
+        top_start = App.Vector(
+            float(top_vertices_xy[index][0]),
+            float(top_vertices_xy[index][1]),
+            float(top_z_mm),
+        )
+        top_end = App.Vector(
+            float(top_vertices_xy[next_index][0]),
+            float(top_vertices_xy[next_index][1]),
+            float(top_z_mm),
+        )
+
+        bottom_edge = bottom_end - bottom_start
+        bottom_width = float(bottom_edge.Length)
+        if not math.isfinite(bottom_width) or bottom_width <= 0.0:
+            raise RuntimeError("measured ring facet has an invalid bottom boundary")
+        x_axis = bottom_edge / bottom_width
+        top_left_delta = top_start - bottom_start
+        top_right_delta = top_end - bottom_start
+        top_left_x = float(top_left_delta.dot(x_axis))
+        top_right_x = float(top_right_delta.dot(x_axis))
+        top_left_vertical = top_left_delta - x_axis * top_left_x
+        top_right_vertical = top_right_delta - x_axis * top_right_x
+        vertical_axis = top_left_vertical + top_right_vertical
+        vertical_length = float(vertical_axis.Length)
+        if not math.isfinite(vertical_length) or vertical_length <= 0.0:
+            raise RuntimeError("measured ring facet has an invalid top boundary")
+        y_axis = vertical_axis / vertical_length
+        normal_axis = x_axis.cross(y_axis)
+        top_left_y = float(top_left_delta.dot(y_axis))
+        top_right_y = float(top_right_delta.dot(y_axis))
+        residual = max(
+            abs(float(top_left_delta.dot(normal_axis))),
+            abs(float(top_right_delta.dot(normal_axis))),
+        )
+        if residual > 5.0:
+            raise RuntimeError(
+                "measured ring facet is not sufficiently planar: %.3f mm" % residual
+            )
+        if min(top_left_y, top_right_y) <= 0.0:
+            raise RuntimeError("measured ring projection is not a positive Sketcher profile")
         placement = App.Placement(
             bottom_start,
             App.Rotation(x_axis, y_axis, normal_axis, "ZXY"),
@@ -1254,10 +1348,13 @@ def run_acceptance() -> None:
         waistband_bottom_z = skirt_top_z
         waistband_top_z = waistband_bottom_z + WAISTBAND_HEIGHT_MM
 
-        # Measure the actual body at both band edges. The constant hip-radius band
-        # misses the narrower waist at its upper edge and lets the skirt slide down.
+        # Sample the actual mannequin cross-section throughout the whole band.
+        # A single ellipse from global X/Y extremes can intersect an asymmetric torso
+        # while leaving other facets too far away to provide meaningful body contact.
         section_measurements = {}
-        for section_offset_mm in (-40.0, 0.0, 40.0, 60.0, 80.0, 100.0, 120.0):
+        section_samples = {}
+        section_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0)
+        for section_offset_mm in section_offsets:
             section_z_mm = hip_z + section_offset_mm
             section_vertices = sample_surface_cross_section(
                 body_surface.vertices,
@@ -1281,7 +1378,9 @@ def run_acceptance() -> None:
                 }
             else:
                 section_metrics = {"sample_count": 0}
-            section_measurements[int(round(section_z_mm))] = section_metrics
+            section_key = int(round(section_z_mm))
+            section_measurements[section_key] = section_metrics
+            section_samples[section_key] = tuple(section_vertices)
             _log(
                 "layered-avatar-cross-section "
                 + json.dumps(
@@ -1290,72 +1389,161 @@ def run_acceptance() -> None:
                 )
             )
 
-        bottom_section = section_measurements.get(int(round(waistband_bottom_z)), {})
-        top_section = section_measurements.get(int(round(waistband_top_z)), {})
-        if (
-            int(bottom_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES
-            or int(top_section.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES
-        ):
-            raise RuntimeError("waistband anatomical edge sections have too few body samples")
-        band_profile_sections = (
-            (waistband_bottom_z, bottom_section),
-            (hip_z + 40.0, section_measurements[int(round(hip_z + 40.0))]),
-            (hip_z + 60.0, section_measurements[int(round(hip_z + 60.0))]),
-            (hip_z + 80.0, section_measurements[int(round(hip_z + 80.0))]),
-            (waistband_top_z, top_section),
+        band_profile_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0)
+        band_profile_sections = tuple(
+            (
+                hip_z + offset,
+                section_measurements[int(round(hip_z + offset))],
+                section_samples[int(round(hip_z + offset))],
+            )
+            for offset in band_profile_offsets
         )
-        band_center_values = [float(section["y_center_mm"]) for _, section in band_profile_sections]
+        insufficient_sections = [
+            int(round(section_z_mm))
+            for section_z_mm, metrics, _points in band_profile_sections
+            if int(metrics.get("sample_count", 0)) < MINIMUM_WAISTBAND_SECTION_SAMPLES
+        ]
+        if insufficient_sections:
+            raise RuntimeError(
+                "waistband anatomical profile sections have too few body samples: "
+                + repr(insufficient_sections)
+            )
+        bottom_section = section_measurements[int(round(waistband_bottom_z))]
+        top_section = section_measurements[int(round(waistband_top_z))]
+        band_center_values = [
+            float(metrics["y_center_mm"]) for _, metrics, _points in band_profile_sections
+        ]
         center_y = 0.5 * (min(band_center_values) + max(band_center_values))
         band_center_half_range_mm = 0.5 * (max(band_center_values) - min(band_center_values))
-        waistband_x_clearance_mm = SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM
-        waistband_y_clearance_mm = (
-            SKIRT_BODY_CLEARANCE_MM
-            + band_center_half_range_mm
-            + WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM
-        )
-        waistband_bottom_radius_x_mm = (
-            float(bottom_section["x_radius_mm"]) + waistband_x_clearance_mm
-        ) / math.cos(math.pi / RING_SEGMENT_COUNT)
-        waistband_bottom_radius_y_mm = (
-            0.5 * (float(bottom_section["y_back_mm"]) - float(bottom_section["y_front_mm"]))
-            + waistband_y_clearance_mm
-        ) / math.cos(math.pi / RING_SEGMENT_COUNT)
-        waistband_top_radius_x_mm = (
-            float(top_section["x_radius_mm"]) + waistband_x_clearance_mm
-        ) / math.cos(math.pi / RING_SEGMENT_COUNT)
-        waistband_top_radius_y_mm = (
-            0.5 * (float(top_section["y_back_mm"]) - float(top_section["y_front_mm"]))
-            + waistband_y_clearance_mm
-        ) / math.cos(math.pi / RING_SEGMENT_COUNT)
 
-        waistband_profile_clearances = []
-        for section_z_mm, section in band_profile_sections:
-            fraction = (section_z_mm - waistband_bottom_z) / WAISTBAND_HEIGHT_MM
-            ring_radius_x = (
-                waistband_bottom_radius_x_mm
-                + fraction * (waistband_top_radius_x_mm - waistband_bottom_radius_x_mm)
-            ) * math.cos(math.pi / RING_SEGMENT_COUNT)
-            ring_radius_y = (
-                waistband_bottom_radius_y_mm
-                + fraction * (waistband_top_radius_y_mm - waistband_bottom_radius_y_mm)
-            ) * math.cos(math.pi / RING_SEGMENT_COUNT)
-            body_half_depth = 0.5 * (float(section["y_back_mm"]) - float(section["y_front_mm"]))
-            x_clearance = ring_radius_x - float(section["x_radius_mm"])
-            y_clearance = (
-                ring_radius_y - body_half_depth - abs(center_y - float(section["y_center_mm"]))
-            )
-            waistband_profile_clearances.append(
-                {
-                    "z_mm": float(section_z_mm),
-                    "x_clearance_mm": x_clearance,
-                    "y_clearance_mm": y_clearance,
-                }
-            )
-            if min(x_clearance, y_clearance) < SKIRT_BODY_CLEARANCE_MM:
-                raise RuntimeError(
-                    "waistband initial panel placement intersects the mannequin: "
-                    + json.dumps(waistband_profile_clearances, sort_keys=True)
+        # Build each 12-facet section from the measured mesh support lines. The
+        # placement margin stays above the unchanged six-millimetre body-clearance
+        # floor and follows the actual front/back and side profile.
+        waistband_section_clearance_mm = (
+            SKIRT_BODY_CLEARANCE_MM + WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM
+        )
+        bottom_section_points = section_samples[int(round(waistband_bottom_z))]
+        top_section_points = section_samples[int(round(waistband_top_z))]
+        waistband_bottom_vertices_xy = circumscribed_section_vertices(
+            bottom_section_points,
+            segment_count=RING_SEGMENT_COUNT,
+            clearance_mm=waistband_section_clearance_mm,
+        )
+        waistband_top_vertices_xy = circumscribed_section_vertices(
+            top_section_points,
+            segment_count=RING_SEGMENT_COUNT,
+            clearance_mm=waistband_section_clearance_mm,
+        )
+
+        def _profile_clearance_records(
+            bottom_vertices: Sequence[Sequence[float]],
+            top_vertices: Sequence[Sequence[float]],
+        ) -> tuple[float, list[dict[str, object]]]:
+            """Measure every support facet through the measured waistband heights."""
+            angle_step = 2.0 * math.pi / RING_SEGMENT_COUNT
+            records: list[dict[str, object]] = []
+            minimum_clearance = math.inf
+            for section_z_mm, _metrics, section_points in band_profile_sections:
+                fraction = (section_z_mm - waistband_bottom_z) / WAISTBAND_HEIGHT_MM
+                facet_clearances = []
+                for facet_index in range(RING_SEGMENT_COUNT):
+                    normal_angle = -0.5 * math.pi + (facet_index + 0.5) * angle_step
+                    normal_x = math.cos(normal_angle)
+                    normal_y = math.sin(normal_angle)
+                    bottom_support = max(
+                        float(point[0]) * normal_x + float(point[1]) * normal_y
+                        for point in bottom_vertices
+                    )
+                    top_support = max(
+                        float(point[0]) * normal_x + float(point[1]) * normal_y
+                        for point in top_vertices
+                    )
+                    body_support = max(
+                        float(point[0]) * normal_x + float(point[1]) * normal_y
+                        for point in section_points
+                    )
+                    interpolated_support = bottom_support + fraction * (
+                        top_support - bottom_support
+                    )
+                    facet_clearances.append(interpolated_support - body_support)
+                section_minimum = min(facet_clearances)
+                minimum_clearance = min(minimum_clearance, section_minimum)
+                records.append(
+                    {
+                        "z_mm": float(section_z_mm),
+                        "minimum_facet_clearance_mm": round(section_minimum, 4),
+                        "facet_clearances_mm": [
+                            round(value, 4) for value in facet_clearances
+                        ],
+                    }
                 )
+            return minimum_clearance, records
+
+        minimum_profile_clearance_mm, waistband_profile_clearances = (
+            _profile_clearance_records(
+                waistband_bottom_vertices_xy,
+                waistband_top_vertices_xy,
+            )
+        )
+        profile_correction_mm = max(
+            0.0,
+            SKIRT_BODY_CLEARANCE_MM - minimum_profile_clearance_mm,
+        )
+        if profile_correction_mm > 0.0:
+            waistband_section_clearance_mm += profile_correction_mm
+            waistband_bottom_vertices_xy = circumscribed_section_vertices(
+                bottom_section_points,
+                segment_count=RING_SEGMENT_COUNT,
+                clearance_mm=waistband_section_clearance_mm,
+            )
+            waistband_top_vertices_xy = circumscribed_section_vertices(
+                top_section_points,
+                segment_count=RING_SEGMENT_COUNT,
+                clearance_mm=waistband_section_clearance_mm,
+            )
+            minimum_profile_clearance_mm, waistband_profile_clearances = (
+                _profile_clearance_records(
+                    waistband_bottom_vertices_xy,
+                    waistband_top_vertices_xy,
+                )
+            )
+        if minimum_profile_clearance_mm < SKIRT_BODY_CLEARANCE_MM - 1e-6:
+            raise RuntimeError(
+                "measured waistband support polygon falls below the mannequin clearance: "
+                + json.dumps(waistband_profile_clearances, sort_keys=True)
+            )
+
+        waistband_bottom_radius_x_mm = max(
+            abs(float(point[0]) - center_x) for point in waistband_bottom_vertices_xy
+        )
+        waistband_bottom_radius_y_mm = max(
+            abs(float(point[1]) - center_y) for point in waistband_bottom_vertices_xy
+        )
+        waistband_top_radius_x_mm = max(
+            abs(float(point[0]) - center_x) for point in waistband_top_vertices_xy
+        )
+        waistband_top_radius_y_mm = max(
+            abs(float(point[1]) - center_y) for point in waistband_top_vertices_xy
+        )
+        waistband_x_clearance_mm = waistband_section_clearance_mm
+        waistband_y_clearance_mm = waistband_section_clearance_mm
+        _log(
+            "waistband-support-polygon "
+            + json.dumps(
+                {
+                    "facet_count": RING_SEGMENT_COUNT,
+                    "measured_section_offsets_mm": list(band_profile_offsets),
+                    "section_clearance_mm": waistband_section_clearance_mm,
+                    "profile_correction_mm": profile_correction_mm,
+                    "minimum_profile_clearance_mm": minimum_profile_clearance_mm,
+                },
+                sort_keys=True,
+            )
+        )
+        _log(
+            "waistband-support-profile-clearances "
+            + json.dumps(waistband_profile_clearances, sort_keys=True)
+        )
 
         # The unpinned shirt hem starts 25 mm above the waistband so gravity
         # can settle it toward the band without letting it slide into the skirt.
@@ -1404,8 +1592,8 @@ def run_acceptance() -> None:
         shirt_back_y = shirt_torso_back_y + shirt_clearance
         shirt_midplane_y = 0.5 * (shirt_front_y + shirt_back_y)
 
-        waistband_surface_front_y = center_y - waistband_top_radius_y_mm
-        waistband_surface_back_y = center_y + waistband_top_radius_y_mm
+        waistband_surface_front_y = min(float(point[1]) for point in waistband_top_vertices_xy)
+        waistband_surface_back_y = max(float(point[1]) for point in waistband_top_vertices_xy)
         shirt_hem_front_y, shirt_hem_back_y = outer_shell_front_back_targets(
             waistband_surface_front_y,
             waistband_surface_back_y,
@@ -1594,35 +1782,30 @@ def run_acceptance() -> None:
         )
 
         skirt_bottom_z = hip_z - 520.0
-        skirt_height = skirt_top_z - skirt_bottom_z
-        skirt = _make_ring(
+        skirt_bottom_vertices_xy = circumscribed_section_vertices(
+            bottom_section_points,
+            segment_count=RING_SEGMENT_COUNT,
+            clearance_mm=waistband_section_clearance_mm + SKIRT_HEM_FLARE_MM,
+        )
+        skirt = _make_ring_from_sections(
             doc,
             "Skirt",
-            radius_x,
-            radius_y,
+            skirt_bottom_vertices_xy,
             skirt_bottom_z,
-            skirt_height,
-            center_x,
-            center_y,
-            hem_flare_mm=SKIRT_HEM_FLARE_MM,
-            top_radius_x_mm=waistband_bottom_radius_x_mm,
-            top_radius_y_mm=waistband_bottom_radius_y_mm,
+            waistband_bottom_vertices_xy,
+            skirt_top_z,
         )
         skirt_seams = _sew_ring(doc, "Skirt", skirt)
 
         waistband_bottom_z = skirt_top_z
         waistband_height = WAISTBAND_HEIGHT_MM
-        waistband = _make_ring(
+        waistband = _make_ring_from_sections(
             doc,
             "Waistband",
-            waistband_bottom_radius_x_mm,
-            waistband_bottom_radius_y_mm,
+            waistband_bottom_vertices_xy,
             waistband_bottom_z,
-            waistband_height,
-            center_x,
-            center_y,
-            top_radius_x_mm=waistband_top_radius_x_mm,
-            top_radius_y_mm=waistband_top_radius_y_mm,
+            waistband_top_vertices_xy,
+            waistband_bottom_z + waistband_height,
         )
         waistband_seams = _sew_ring(doc, "Waistband", waistband)
         skirt_pieces = list(skirt.values())
