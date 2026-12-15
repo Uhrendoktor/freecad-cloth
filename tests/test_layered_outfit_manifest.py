@@ -575,6 +575,8 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
     assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
     assert "SKIRT_REST_SHAPE_EASE_MM = 8.0" in source
+    assert "WAISTBAND_REST_SHAPE_EASE_MM = 12.0" in source
+    assert "MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM = 200.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
     assert "skirt_assembly_pieces =" in source
     assert "SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 20.0" in source
@@ -1054,7 +1056,7 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert "scene.ParticleDistance = 20.0" in source
     assert "scene.BoundaryParticleDistance = 13.0" in source
     assert "boundary particle spacing did not survive save/reload" in source
-    assert "MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 12" in source
+    assert "MINIMUM_SKIRT_WAISTBAND_STITCH_PAIRS = 6" in source
     assert "SKIRT_BODY_CLEARANCE_MM = 6.0" in source
     assert "max(abs(float(vertex[0]) - center_x) for vertex in hip_slice)" in source
     assert "SKIRT_HEM_EASE_MM" not in source
