@@ -1374,7 +1374,8 @@ def run_acceptance() -> None:
                 center_x_mm=center_x,
                 center_z_mm=section_z_mm,
                 half_width_mm=torso_x_limit,
-            )            if section_vertices:
+            )
+            if section_vertices:
                 section_xs = [float(vertex[0]) - center_x for vertex in section_vertices]
                 section_ys = [float(vertex[1]) for vertex in section_vertices]
                 section_zs = [float(vertex[2]) for vertex in section_vertices]
