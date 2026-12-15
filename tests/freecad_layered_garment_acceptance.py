@@ -87,7 +87,7 @@ WAISTBAND_BODY_CLEARANCE_X_EXTRA_MM = 1.2
 WAISTBAND_BODY_CLEARANCE_Y_EXTRA_MM = 3.1
 WAISTBAND_HEIGHT_MM = 100.0
 SKIRT_REST_SHAPE_EASE_MM = 8.0
-WAISTBAND_REST_SHAPE_EASE_MM = 12.0
+WAISTBAND_REST_SHAPE_EASE_MM = 20.0
 # Exact triangle/plane sections yield fewer points than a Z-bucket of raw mesh vertices.
 MINIMUM_WAISTBAND_SECTION_SAMPLES = 20
 SHIRT_NECKLINE_RATIO = 0.60
@@ -1774,7 +1774,7 @@ def run_acceptance() -> None:
             "skirt|%.1f" % SKIRT_BODY_CLEARANCE_MM,
         ]
         # Keep all authored vertices at the measured collision-safe placement. A
-        # slightly snugger waistband rest shape tests whether firmer hip engagement
+        # stronger waistband negative ease tests whether firmer hip engagement
         # arrests the observed downward slip without changing solver or friction inputs.
         skirt_assembly_pieces = skirt_pieces + waistband_pieces
         waistband_piece_ids = {str(piece.PieceId) for piece in waistband_pieces}
