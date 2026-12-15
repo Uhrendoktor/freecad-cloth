@@ -575,7 +575,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
     assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
     assert "SKIRT_REST_SHAPE_EASE_MM = 8.0" in source
-    assert "WAISTBAND_REST_SHAPE_EASE_MM = 12.0" in source
+    assert "WAISTBAND_REST_SHAPE_EASE_MM = 20.0" in source
     assert "MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM = 200.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
     assert "skirt_assembly_pieces =" in source
@@ -1076,8 +1076,10 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert "section_measurements[int(round(section_z_mm))] = section_metrics" in source
     assert "waistband_bottom_radius_x_mm = (" in source
     assert "waistband_bottom_radius_y_mm = (" in source
-    assert "waistband_top_radius_x_mm = float(top_section" in source
+    assert "waistband_top_radius_x_mm = (" in source
     assert "waistband_top_radius_y_mm = (" in source
+    assert "for section_z_mm, section in band_profile_sections" in source
+    assert "fraction = (section_z_mm - waistband_bottom_z) / WAISTBAND_HEIGHT_MM" in source
     assert "top_radius_x_mm=waistband_bottom_radius_x_mm" in source
     assert "top_radius_y_mm=waistband_bottom_radius_y_mm" in source
     assert "waistband_bottom_radius_x_mm" in source
