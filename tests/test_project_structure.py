@@ -86,9 +86,9 @@ def test_visual_capture_validation_and_png_schemas_are_test_only() -> None:
         encoding="utf-8"
     )
     runtime_validator = root / "freecad_cloth" / "common" / "VisualCaptureValidation.py"
-    support_models = (
-        root / "tests" / "support" / "visual_capture_models.py"
-    ).read_text(encoding="utf-8")
+    support_models = (root / "tests" / "support" / "visual_capture_models.py").read_text(
+        encoding="utf-8"
+    )
     support_validator = (
         root / "tests" / "support" / "visual_capture_validation.py"
     ).read_text(encoding="utf-8")
