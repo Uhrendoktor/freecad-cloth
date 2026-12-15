@@ -8,6 +8,9 @@ import pytest
 from PIL import Image, ImageDraw
 
 from tools.ci.validate_layered_outfit import (
+    EXPECTED_PIECES,
+    EXPECTED_SEAMS,
+    RING_SEGMENT_COUNT,
     MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM,
     validate_manifest,
 )
@@ -29,7 +32,7 @@ def _write_png(path: Path, *, blank: bool = False) -> None:
 
 
 def _valid_artifact(root: Path) -> Path:
-    """Write a shaped two-panel shirt and four-panel skirt/waistband artifact."""
+    """Write a shaped shirt and faceted skirt/waistband artifact."""
     (root / "layered-outfit.FCStd").write_bytes(b"native-freecad-document-fixture")
     image_records = []
     image_inventory = (
@@ -63,31 +66,41 @@ def _valid_artifact(root: Path) -> Path:
             }
         )
 
-    piece_ids = ["piece-%02d" % index for index in range(10)]
+    piece_ids = ["piece-%02d" % index for index in range(EXPECTED_PIECES)]
     panel_names = (
         "Shirt Front",
         "Shirt Back",
-        "Skirt Front",
-        "Skirt Right",
-        "Skirt Back",
-        "Skirt Left",
-        "Waistband Front",
-        "Waistband Right",
-        "Waistband Back",
-        "Waistband Left",
+        *("Skirt Segment %02d" % index for index in range(RING_SEGMENT_COUNT)),
+        *("Waistband Segment %02d" % index for index in range(RING_SEGMENT_COUNT)),
     )
     assignments = [
         ("shirt" if index < 2 else "skirt") + "|" + piece_id
         for index, piece_id in enumerate(piece_ids)
     ]
+    skirt_start = 2
+    waistband_start = skirt_start + RING_SEGMENT_COUNT
     seam_edge_links = (
         (0, 1, 1, 1),
         (0, 3, 1, 3),
         (0, 5, 1, 5),
         (0, 7, 1, 7),
-        *((2 + index, 1, 2 + (index + 1) % 4, 3) for index in range(4)),
-        *((6 + index, 1, 6 + (index + 1) % 4, 3) for index in range(4)),
-        *((2 + index, 2, 6 + index, 0) for index in range(4)),
+        *(
+            (skirt_start + index, 1, skirt_start + (index + 1) % RING_SEGMENT_COUNT, 3)
+            for index in range(RING_SEGMENT_COUNT)
+        ),
+        *(
+            (
+                waistband_start + index,
+                1,
+                waistband_start + (index + 1) % RING_SEGMENT_COUNT,
+                3,
+            )
+            for index in range(RING_SEGMENT_COUNT)
+        ),
+        *(
+            (skirt_start + index, 2, waistband_start + index, 0)
+            for index in range(RING_SEGMENT_COUNT)
+        ),
     )
     seams = []
     for index, (piece_a_index, edge_a, piece_b_index, edge_b) in enumerate(seam_edge_links):
@@ -120,7 +133,13 @@ def _valid_artifact(root: Path) -> Path:
             "piece_id": piece_ids[index],
             "piece_name": panel_names[index],
             "garment_group": "shirt" if index < 2 else "skirt",
-            "role": "shirt" if index < 2 else "skirt_body" if index < 6 else "waistband",
+            "role": (
+                "shirt"
+                if index < 2
+                else "skirt_body"
+                if index < 2 + RING_SEGMENT_COUNT
+                else "waistband"
+            ),
             "particle_count": 50,
             "maximum_displacement_mm": 2.0,
             "mean_displacement_mm": 1.5,
@@ -128,7 +147,7 @@ def _valid_artifact(root: Path) -> Path:
             "moved_particle_count_1mm": 20,
             "moved_particle_count_5mm": 0,
         }
-        for index in range(10)
+        for index in range(EXPECTED_PIECES)
     ]
     checkpoints = [
         {
@@ -168,7 +187,11 @@ def _valid_artifact(root: Path) -> Path:
     for index, piece_id in enumerate(piece_ids):
         group_id = "shirt" if index < 2 else "skirt"
         world_min_z, world_max_z = (
-            (110.0, 250.0) if index < 2 else (0.0, 10.0) if index < 6 else (10.0, 110.0)
+            (110.0, 250.0)
+            if index < 2
+            else (0.0, 10.0)
+            if index < 2 + RING_SEGMENT_COUNT
+            else (10.0, 110.0)
         )
         edge_count = 8 if group_id == "shirt" else 4
         semantic_ids = [piece_id + ":e%d" % edge for edge in range(edge_count)]
@@ -315,8 +338,8 @@ def _valid_artifact(root: Path) -> Path:
             },
         },
         "outfit": {
-            "piece_count": 10,
-            "seam_count": 16,
+            "piece_count": EXPECTED_PIECES,
+            "seam_count": EXPECTED_SEAMS,
             "garment_group_count": 2,
             "piece_ids": piece_ids,
             "garment_groups": assignments,
@@ -483,13 +506,13 @@ def test_validator_accepts_complete_layered_outfit_artifacts(tmp_path: Path) -> 
 
     assert result == {
         "commit_sha": "a" * 40,
-        "pieces": 10,
-        "seams": 16,
+        "pieces": EXPECTED_PIECES,
+        "seams": EXPECTED_SEAMS,
         "garment_groups": 2,
         "scene_map": {
             "landmarks": 3,
-            "pieces": 10,
-            "seams": 16,
+            "pieces": EXPECTED_PIECES,
+            "seams": EXPECTED_SEAMS,
             "camera_views": 6,
             "body_clearance_groups": 2,
         },
@@ -524,7 +547,7 @@ def test_validator_accepts_bounded_free_drape_hem_compensation(tmp_path: Path) -
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     result = validate_manifest(manifest_path)
-    assert result["pieces"] == 10
+    assert result["pieces"] == EXPECTED_PIECES
 
 
 def test_validator_rejects_excessive_free_drape_hem_compensation(tmp_path: Path) -> None:
@@ -787,18 +810,26 @@ def test_validator_requires_pin_free_save_reload_evidence(tmp_path: Path) -> Non
         validate_manifest(manifest_path)
 
 
-def test_validator_rejects_no_contact_activation_during_the_run(tmp_path: Path) -> None:
-    """At least one checkpoint must show real contact-driven particle correction."""
+def test_validator_accepts_clear_layers_without_inter_garment_corrections(
+    tmp_path: Path,
+) -> None:
+    """Separated garments need no collision correction to satisfy their clearance contract."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for record in (manifest["outfit"], manifest["scene_map"]):
+        record["vertical_layer_interfaces"]["shirt_hem_z_mm"] = 130.0
+    for panel in manifest["scene_map"]["pieces"][:2]:
+        panel["local_to_world"]["translation_mm"][2] = 130.0
+        panel["world_bounds_mm"]["min"][2] = 130.0
+        panel["world_bounds_mm"]["max"][2] = 270.0
     for checkpoint in manifest["checkpoints"]:
         checkpoint["contact_count"] = 0
         checkpoint["corrected_particle_count"] = 0
         checkpoint["contact_observed_so_far"] = False
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="no independent shirt/skirt contact ever"):
-        validate_manifest(manifest_path)
+    result = validate_manifest(manifest_path)
+    assert result["pieces"] == EXPECTED_PIECES
 
 
 def test_validator_rejects_inconsistent_cumulative_contact_activation(tmp_path: Path) -> None:
@@ -976,7 +1007,7 @@ def test_validator_rejects_boundary_spacing_not_persisted(tmp_path: Path) -> Non
 
 
 def test_validator_rejects_rest_shape_ease_not_preserved_after_reload(tmp_path: Path) -> None:
-    """The saved FreeCAD document must retain the four waistband rest-shape controls."""
+    """The saved FreeCAD document must retain rest-shape ease for every skirt facet."""
     manifest_path = _valid_artifact(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["persistence"]["rest_shape_ease_by_piece_preserved"] = False
