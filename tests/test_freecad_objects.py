@@ -1,10 +1,10 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Native FreeCAD object contract tests for pattern and drape-target behavior."""
 
+import contextlib
 import math
 import os
 import tempfile
-import contextlib
 from pathlib import Path
 from types import SimpleNamespace
 
