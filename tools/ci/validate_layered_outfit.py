@@ -488,7 +488,7 @@ def _validate_scene_map(
 
     _require(
         isinstance(seam_records, list) and len(seam_records) == EXPECTED_SEAMS,
-        "scene map needs sixteen semantic sewing relations",
+        "scene map seam count does not match the ring topology",
     )
     seam_ids: set[str] = set()
     for seam in seam_records:
@@ -926,7 +926,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         seams = checkpoint.get("seams")
         _require(
             isinstance(seams, list) and len(seams) == EXPECTED_SEAMS,
-            "checkpoint does not contain all sixteen seam measurements at step %d" % step,
+            "checkpoint seam measurements do not match the ring topology at step %d" % step,
         )
         seam_ids = [str(record.get("seam_id", "")) for record in seams if isinstance(record, dict)]
         _require(
