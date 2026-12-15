@@ -26,6 +26,7 @@ from pydantic import (
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+
 def _finite_real(value: object) -> float:
     """Normalize a real number to float while rejecting booleans and non-finite values.
 
@@ -52,6 +53,7 @@ def _finite_real(value: object) -> float:
         raise ValueError(msg)
     return result
 
+
 def _pydantic_finite_real(value: Real) -> float:
     """Adapt strict numeric type errors to Pydantic's validation contract.
 
@@ -69,26 +71,31 @@ def _pydantic_finite_real(value: Real) -> float:
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
 
+
 type FiniteNumber = Annotated[float, BeforeValidator(_pydantic_finite_real)]
 type Point2D = tuple[FiniteNumber, FiniteNumber]
 type Point3D = tuple[FiniteNumber, FiniteNumber, FiniteNumber]
 type FinitePoint = tuple[FiniteNumber, ...]
 type Triangle = tuple[StrictInt, StrictInt, StrictInt]
 
+
 class InputModel(BaseModel):
     """Shared immutable policy for validation models."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, revalidate_instances="always")
+
 
 class FiniteScalar(InputModel):
     """A single finite real number."""
 
     value: FiniteNumber
 
+
 class SampleCount(InputModel):
     """A supported curve/correspondence sampling count."""
 
     count: StrictInt = Field(ge=2)
+
 
 class RectangleDimensions(InputModel):
     """Positive finite dimensions for a rectangular pattern."""
@@ -111,6 +118,7 @@ class RectangleDimensions(InputModel):
             raise ValueError(msg)
         return self
 
+
 class SeamAllowanceOptions(InputModel):
     """Validated seam offset and sampling count."""
 
@@ -132,6 +140,7 @@ class SeamAllowanceOptions(InputModel):
             raise ValueError(msg)
         return self
 
+
 class TriangulationOptions(InputModel):
     """Validated options passed to the Triangle library."""
 
@@ -152,6 +161,7 @@ class TriangulationOptions(InputModel):
             msg = "max_area must be positive and finite"
             raise ValueError(msg)
         return self
+
 
 class MeshArrays(InputModel):
     """Finite vertex coordinates and integer triangle connectivity."""
@@ -175,6 +185,7 @@ class MeshArrays(InputModel):
                 raise ValueError(msg)
         return self
 
+
 class NormalizedRange(InputModel):
     """A finite, non-empty interval contained in [0, 1]."""
 
@@ -195,6 +206,7 @@ class NormalizedRange(InputModel):
             msg = "seam parameter ranges must satisfy 0 <= start < end <= 1"
             raise ValueError(msg)
         return self
+
 
 class ArcLengthSamplingInput(InputModel):
     """Inputs to select existing vertices by physical arc length."""
@@ -228,6 +240,7 @@ class ArcLengthSamplingInput(InputModel):
         NormalizedRange(start=self.start, end=self.end)
         return self
 
+
 class CorrespondenceSamplesInput(InputModel):
     """Sample count, ranges, and orientation for seam correspondence."""
 
@@ -248,6 +261,7 @@ class CorrespondenceSamplesInput(InputModel):
         NormalizedRange(start=self.start_a, end=self.end_a)
         NormalizedRange(start=self.start_b, end=self.end_b)
         return self
+
 
 class CorrespondenceAnalysisInput(InputModel):
     """Validate lengths/tolerance, preserving invalid-range report semantics."""
@@ -279,6 +293,7 @@ class CorrespondenceAnalysisInput(InputModel):
             raise ValueError(msg)
         return self
 
+
 class ParticleInput(InputModel):
     """Finite solver particle state with a non-negative inverse mass."""
 
@@ -301,6 +316,7 @@ class ParticleInput(InputModel):
             msg = "inverse mass must be non-negative"
             raise ValueError(msg)
         return self
+
 
 class GridInput(InputModel):
     """Validate finite rectangular solver dimensions and integer resolution."""
@@ -325,6 +341,7 @@ class GridInput(InputModel):
             msg = "grid dimensions must be positive and finite"
             raise ValueError(msg)
         return self
+
 
 class DistanceConstraintInput(InputModel):
     """Finite distance-constraint values and exact non-negative particle indices."""
@@ -352,16 +369,19 @@ class DistanceConstraintInput(InputModel):
             raise ValueError(msg)
         return self
 
+
 class ParticlePairInput(InputModel):
     """Two strict non-negative particle indices."""
 
     a: StrictInt = Field(ge=0)
     b: StrictInt = Field(ge=0)
 
+
 class ParticleIndexInput(InputModel):
     """One strict non-negative particle index."""
 
     index: StrictInt = Field(ge=0)
+
 
 class TransformMatrixInput(InputModel):
     """Finite row-major 4x4 transform with a non-zero homogeneous scale."""
@@ -385,6 +405,7 @@ class TransformMatrixInput(InputModel):
             msg = "assembly transform has an invalid homogeneous scale"
             raise ValueError(msg)
         return self
+
 
 class CollisionSurfaceInput(InputModel):
     """Validate the finite geometry and topology passed to a collision solver."""
@@ -420,6 +441,7 @@ class CollisionSurfaceInput(InputModel):
                 raise ValueError(msg)
         return self
 
+
 class PBDStepInput(InputModel):
     """Validated timestep, iteration count, and gravity for one solver step."""
 
@@ -442,12 +464,14 @@ class PBDStepInput(InputModel):
             raise ValueError(msg)
         return self
 
+
 class PBDCollisionConfig(InputModel):
     """Validated environment settings for collision voxelization."""
 
     substeps: StrictInt = Field(ge=1)
     collision_tolerance_mm: FiniteNumber = Field(ge=0.0)
     collision_voxel_mm: FiniteNumber = Field(ge=2.0)
+
 
 class SimulationMeshQualityInput(InputModel):
     """Validate height and boundary spacing before simulation mesh generation."""
@@ -469,6 +493,7 @@ class SimulationMeshQualityInput(InputModel):
             msg = "particle_distance must be positive and finite"
             raise ValueError(msg)
         return self
+
 
 class PatternPieceInput(InputModel):
     """Validate the numeric boundary of a canonical 2D pattern piece."""
@@ -500,6 +525,51 @@ class PatternPieceInput(InputModel):
             msg = "seam allowance must be non-negative and finite"
             raise ValueError(msg)
         return self
+
+
+class PngCaptureOptions(InputModel):
+    """Validate screenshot dimensions and the pixel-content acceptance policy."""
+
+    expected_width: StrictInt | None = Field(default=None, ge=1)
+    expected_height: StrictInt | None = Field(default=None, ge=1)
+    minimum_pixels: StrictInt = Field(default=64, ge=0)
+    min_opaque_pixels: StrictInt = Field(default=64, ge=0)
+    min_distinct_rgb: StrictInt = Field(default=8, ge=0)
+    pixel_threshold: StrictInt = Field(default=250, ge=0, le=256)
+    require_all_channels_below: StrictBool = False
+
+
+class PngCaptureMetrics(InputModel):
+    """Pydantic-validated statistics extracted from a decoded PNG capture."""
+
+    width: StrictInt = Field(ge=1)
+    height: StrictInt = Field(ge=1)
+    opaque_pixels: StrictInt = Field(ge=0)
+    nonwhite_pixels: StrictInt = Field(ge=0)
+    distinct_rgb: StrictInt = Field(ge=0)
+
+    @model_validator(mode="after")
+    def pixel_counts_are_consistent(self) -> PngCaptureMetrics:
+        """Reject impossible image metrics before acceptance checks consume them.
+
+        Returns:
+            The same PNG metric model after pixel counts are checked for consistency.
+
+        Raises:
+            ValueError: If any pixel count exceeds the dimensions or other counts.
+        """
+        total_pixels = self.width * self.height
+        if self.opaque_pixels > total_pixels:
+            msg = "opaque pixel count exceeds image dimensions"
+            raise ValueError(msg)
+        if self.nonwhite_pixels > self.opaque_pixels:
+            msg = "visible pixel count exceeds opaque pixel count"
+            raise ValueError(msg)
+        if self.distinct_rgb > self.opaque_pixels:
+            msg = "distinct color count exceeds opaque pixel count"
+            raise ValueError(msg)
+        return self
+
 
 class MeshHealthMetrics(InputModel):
     """Validated diagnostics emitted by the canonical triangle-mesh library."""
@@ -542,9 +612,11 @@ class MeshHealthMetrics(InputModel):
             raise ValueError(msg)
         return self
 
+
 Point2DAdapter = TypeAdapter(Point2D)
 Points2DAdapter = TypeAdapter(tuple[Point2D, ...])
 Points3DAdapter = TypeAdapter(tuple[Point3D, ...])
+
 
 def validate_finite_number(value: object) -> float:
     """Return a finite real input as float, rejecting bool/string coercion.
@@ -557,6 +629,7 @@ def validate_finite_number(value: object) -> float:
     """
     return FiniteScalar(value=cast("FiniteNumber", value)).value
 
+
 def validate_point2d(value: object) -> Point2D:
     """Validate and normalize one two-dimensional point.
 
@@ -568,6 +641,7 @@ def validate_point2d(value: object) -> Point2D:
     """
     return Point2DAdapter.validate_python(value)
 
+
 def validate_points2d(values: Iterable[object]) -> tuple[Point2D, ...]:
     """Validate and normalize a sequence of two-dimensional points.
 
@@ -578,6 +652,7 @@ def validate_points2d(values: Iterable[object]) -> tuple[Point2D, ...]:
         An immutable tuple of finite two-dimensional points.
     """
     return Points2DAdapter.validate_python(values)
+
 
 def validate_points3d(values: Iterable[object]) -> tuple[Point3D, ...]:
     """Validate and normalize a sequence of three-dimensional points.
