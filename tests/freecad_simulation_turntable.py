@@ -30,7 +30,6 @@ import contextlib
 import pathlib
 
 from freecad_cloth.common.MeshValidation import validate_mesh
-from freecad_cloth.common.VisualCaptureValidation import png_has_visible_content
 from freecad_cloth.simulation.DrapeVisualSanity import (
     inspect_drape,
     maximum_box_penetration,
@@ -38,6 +37,7 @@ from freecad_cloth.simulation.DrapeVisualSanity import (
 )
 from tests.support.freecad_input import wait_for_gui_ready
 from tests.support.freecad_pin_free import assert_unpinned
+from tests.support.visual_capture_validation import png_has_visible_content
 
 # Keep the README turntable on the same geometry-appropriate collision path as
 # the standalone blanket acceptance when the target is generic FreeCAD geometry.
