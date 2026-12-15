@@ -2,14 +2,10 @@
 """Regression coverage for solver-neutral PatternIR and native Sketcher boundaries."""
 
 import math
-import sys
 from collections.abc import Callable, Sequence
-from pathlib import Path
 from typing import ClassVar, TypedDict
 
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.pattern.PatternGeometry import LineSegment as GeometryLineSegment
 from freecad_cloth.pattern.PatternGeometry import ParametricPattern, QuadraticBezier, rectangle
@@ -501,10 +497,3 @@ def test_unresolvable_string_reference_fails_closed() -> None:
     graph.add_seam(Seam("front", "missing", "back", 0, id="bad"))
     with pytest.raises(ValueError, match="unresolvable seam edge reference"):
         PatternIR.from_graph(graph)
-
-
-if __name__ == "__main__":
-    for name, fn in globals().copy().items():
-        if name.startswith("test_"):
-            fn()
-    sys.stdout.write("PatternIR tests passed\n")

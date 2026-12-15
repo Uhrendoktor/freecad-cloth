@@ -1,11 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-import sys
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.sewing.SewingCorrespondence import analyze_correspondence
 from freecad_cloth.sewing.SewingGui import (
@@ -96,7 +92,3 @@ class SewingGuiContractTests(unittest.TestCase):
             updates[-1],
             (panel.action_feedback, "Focus seam in the 3D view.", "info"),
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

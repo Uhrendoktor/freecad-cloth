@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,11 +13,8 @@ from hypothesis import strategies as st
 from PIL import Image
 from pydantic import ValidationError
 
-from freecad_cloth.common.ValidationModels import PngCaptureMetrics
-from freecad_cloth.common.VisualCaptureValidation import (
-    png_has_visible_content,
-    validate_png_capture,
-)
+from tests.support.visual_capture_models import PngCaptureMetrics
+from tests.support.visual_capture_validation import png_has_visible_content, validate_png_capture
 
 
 def _write_png(
@@ -39,6 +37,20 @@ def _write_png(
     image = Image.new(mode, (width, height))
     image.putdata(pixels)
     image.save(path, format="PNG")
+
+
+def test_capture_support_imports_from_freecad_script_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Load screenshot helpers using the top-level support package FreeCAD scripts use."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))
+    validation = importlib.import_module("support.visual_capture_validation")
+    contact_helpers = importlib.import_module("support.pbd_contact_helpers")
+    ruff_contract = importlib.import_module("support.ruff_contract")
+
+    assert callable(validation.validate_png_capture)
+    assert callable(contact_helpers.screenshot)
+    assert callable(ruff_contract.assert_reviewed_ruff_policy)
 
 
 def test_validate_png_capture_accepts_real_nonuniform_rgb(tmp_path: Path) -> None:

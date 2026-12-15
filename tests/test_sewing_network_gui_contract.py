@@ -1,9 +1,5 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-import sys
 import unittest
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.sewing import SewingNetworkCommands
 from freecad_cloth.sewing.SewingNetworkGui import (
@@ -47,7 +43,3 @@ class SewingNetworkGuiContractTests(unittest.TestCase):
         state = SewingNetworkCommands._NetworkTaskPanelState()
         state.set(sentinel)
         self.assertIs(SewingNetworkCommands.get_active_network_task_panel(state=state), sentinel)
-
-
-if __name__ == "__main__":
-    unittest.main()

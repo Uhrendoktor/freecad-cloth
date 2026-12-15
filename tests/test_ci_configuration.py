@@ -210,6 +210,10 @@ def test_ci_consumers_do_not_duplicate_the_application_timeout() -> None:
     assert "inputs.timeout-seconds" in action
     assert "FREECAD_APPLICATION_TIMEOUT_SECONDS=" in action
     assert 'default: "120"' in container_action
+    assert '[ "$timeout_seconds" -lt 1 ]' in container_action, (
+        "The container command must reject zero, which disables GNU timeout."
+    )
+    assert "timeout-seconds must be between 1 and 600" in container_action
     assert "configured_timeout_seconds()" in runner
 
 
@@ -225,6 +229,35 @@ def test_timeout_contract_is_documented() -> None:
     assert "freecad_application_timeout_seconds" in configuration, (
         'Expected "freecad_application_timeout_seconds" in configuration.'
     )
+    assert "per-invocation overrides" in configuration, (
+        "CI timeout documentation must describe scoped application overrides."
+    )
+    normalized_configuration = " ".join(configuration.split())
+    assert "600-second maximum" in normalized_configuration, (
+        "CI timeout documentation must match the validated runner limit."
+    )
+
+
+def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
+    """Keep historical conflict recovery compatible with the canonical pytest-only module."""
+    resolver = (ROOT / "tools" / "ci" / "resolve_guarded_rebase_conflicts.sh").read_text(
+        encoding="utf-8"
+    )
+    assert "path_import_count not in (0, 1)" in resolver
+    assert "path_import_count != bootstrap_count" in resolver
+    assert "sys.stdout.write(" in resolver
+    assert 'elif "import sys' in resolver
+    assert "if path_import in source or bootstrap in source:" in resolver
+
+    multi_file_start = resolver.index(
+        'if [[ "$rebase_commit" != "99b9aa0e93e1a5e071a989c9b0a751dc2d8d6bbd" ]]'
+    )
+    multi_file_end = resolver.index('path.write_text(tunic, encoding="utf-8")', multi_file_start)
+    multi_file_case = resolver[multi_file_start:multi_file_end]
+    assert "origin/main:tests/test_simulation_gui.py" not in multi_file_case
+    assert "git checkout --ours -- tests/test_simulation_gui.py" in multi_file_case
+    assert "if path_import in sim or bootstrap in sim:" in multi_file_case
+    assert 'if __name__ == "__main__"' in multi_file_case
 
 
 def test_maintenance_cleanup_receives_github_cli_token() -> None:

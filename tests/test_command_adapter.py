@@ -1,11 +1,6 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Regression tests for the shared headless-safe FreeCAD command adapter."""
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 from freecad_cloth.common.CommandAdapter import FunctionCommand, register_commands
 
 
@@ -51,10 +46,3 @@ def test_register_commands_is_headless_safe_and_registers_each_callable():
 
 def test_register_commands_ignores_gui_without_add_command():
     register_commands(object(), {"Unused": lambda: None})
-
-
-if __name__ == "__main__":
-    for name, fn in globals().copy().items():
-        if name.startswith("test_"):
-            fn()
-    print("command adapter tests passed")

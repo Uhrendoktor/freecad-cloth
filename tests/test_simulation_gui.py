@@ -1,12 +1,8 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Headless regression coverage for the simulation workbench task-panel contract."""
 
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from freecad_cloth.simulation.SimulationGui import SimulationTaskPanel
 from tests.support.assertions import require
@@ -207,10 +203,3 @@ def test_simulation_target_viewport_action_rejects_missing_source() -> None:
         condition=updates and updates[-1][1] == "warning",
         message="The missing-source state must be visible as a warning.",
     )
-
-
-if __name__ == "__main__":
-    for name, fn in globals().copy().items():
-        if name.startswith("test_"):
-            fn()
-    sys.stdout.write("simulation GUI tests passed\n")

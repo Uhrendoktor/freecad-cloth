@@ -1,12 +1,8 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Regression tests for sewing-network GUI validation and transaction behavior."""
 
-import sys
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Protocol
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 class _TaskPanelLabel:
@@ -830,12 +826,6 @@ def test_network_editor_can_focus_the_selected_seam_and_both_pieces_in_3d() -> N
     assert focus_calls == ["focus"]
     assert "seam-2" in panel.status.text
     assert panel.status.properties["clothState"] == "info"
-
-
-if __name__ == "__main__":
-    test_sewing_task_panel_accept_cannot_broaden_mismatch_with_legacy_tolerance()
-    test_sewing_task_panel_reject_preserves_persisted_relative_tolerance()
-    print("sewing GUI relative-tolerance regression passed")
 
 
 def test_network_editor_search_covers_both_sides_and_status() -> None:
