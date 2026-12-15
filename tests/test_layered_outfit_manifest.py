@@ -1121,6 +1121,7 @@ def test_layered_outfit_places_waistband_on_hip_with_measured_clearance() -> Non
     assert '"waistband_body_clearance_y_mm": waistband_y_clearance_mm' in source
     assert "MINIMUM_WAISTBAND_BODY_STANDOFF_MM" not in source
 
+
 def test_layered_outfit_logs_read_only_initial_ring_clearance_by_piece() -> None:
     """The native fit audit distinguishes initial body standoff from later slip."""
     source = (
