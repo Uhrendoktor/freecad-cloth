@@ -27,6 +27,13 @@ REQUIRED_CASE_FAMILIES = (
     "body_penetration_vs_intercloth_clearance_failure",
     "valid_drape_topology_seams_and_fit_measurements",
 )
+TECHNICAL_FAILURE_STAGES = (
+    "pattern_construction",
+    "pattern_topology",
+    "sewing_preview",
+    "initial_placement",
+    "drape",
+)
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
 type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
@@ -749,6 +756,47 @@ def _mapping_key_scores(
     }
 
 
+def _causal_order_consistent(response: Mapping[str, JsonValue]) -> bool:
+    """Check that the reported first-failure stage agrees with technical and visual verdicts.
+
+    Args:
+        response: A response mapping that has already passed answer-schema validation.
+
+    Returns:
+        True when stage, technical status, visual status, and overall verdict follow
+        the repository's technical-before-visual evaluation order.
+    """
+    stage = response.get("first_failed_stage")
+    technical_status = response.get("technical_status")
+    visual_status = response.get("visual_quality_status")
+    verdict = response.get("verdict")
+
+    if stage in TECHNICAL_FAILURE_STAGES:
+        return visual_status == "not_assessed" and (
+            (technical_status == "fail" and verdict == "reject")
+            or (technical_status == "uncertain" and verdict == "uncertain")
+        )
+    if stage == "fit_review":
+        return (
+            technical_status == "pass"
+            and (
+                (visual_status == "reject" and verdict == "reject")
+                or (visual_status == "not_assessed" and verdict == "uncertain")
+            )
+        )
+    if stage == "none":
+        return technical_status == "pass" and (
+            (visual_status == "accept" and verdict == "accept")
+            or (visual_status == "reject" and verdict == "reject")
+            or (visual_status == "not_assessed" and verdict == "uncertain")
+        )
+    return (
+        technical_status == "uncertain"
+        and visual_status == "not_assessed"
+        and verdict == "uncertain"
+    )
+
+
 def score_response(
     ground_truth: Mapping[str, JsonValue], response: Mapping[str, JsonValue]
 ) -> JsonObject:
@@ -857,6 +905,7 @@ def score_response(
     return {
         "first_failed_stage_exact": response.get("first_failed_stage")
         == ground_truth.get("first_failed_stage"),
+        "causal_order_consistent": _causal_order_consistent(response),
         "technical_status_exact": response.get("technical_status")
         == ground_truth.get("technical_status"),
         "visual_quality_status_exact": response.get("visual_quality_status")
