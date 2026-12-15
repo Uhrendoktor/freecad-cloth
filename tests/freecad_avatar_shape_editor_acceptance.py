@@ -272,7 +272,7 @@ def _capture_screen(path):
     if not pixmap.save(str(path)):
         msg = "could not save avatar shape-editor screenshot"
         raise RuntimeError(msg)
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
 
     return validate_png_capture(
         path,
