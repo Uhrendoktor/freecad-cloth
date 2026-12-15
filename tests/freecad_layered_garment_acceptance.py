@@ -431,6 +431,7 @@ def _make_ring_from_sections(
     ]
     return _make_ring_from_vertices(doc, garment_id, bottom_vertices, top_vertices)
 
+
 def _edge_id(piece: App.DocumentObject, index: int) -> str:
     """Return one persistent semantic boundary ID from its source Sketcher profile."""
     identifiers = tuple(str(value) for value in piece.Sketch.SemanticEdgeIds)
