@@ -2249,12 +2249,8 @@ def run_acceptance() -> None:
                     {
                         "piece_name": spec["piece_name"],
                         "particle_count": int(len(particle_indices)),
-                        "mean_incremental_displacement_mm": float(
-                            np.mean(step_displacements)
-                        ),
-                        "maximum_incremental_displacement_mm": float(
-                            np.max(step_displacements)
-                        ),
+                        "mean_incremental_displacement_mm": float(np.mean(step_displacements)),
+                        "maximum_incremental_displacement_mm": float(np.max(step_displacements)),
                         "rms_incremental_displacement_mm": float(
                             np.sqrt(np.mean(np.square(step_displacements)))
                         ),
@@ -2310,10 +2306,7 @@ def run_acceptance() -> None:
                         "residual inter-garment edge/triangle pairs remain below clearance at step %d"
                         % step
                     )
-                if (
-                    float(scene.InterClothResidualPenetration)
-                    > MAXIMUM_RESIDUAL_PENETRATION_MM
-                ):
+                if float(scene.InterClothResidualPenetration) > MAXIMUM_RESIDUAL_PENETRATION_MM:
                     raise RuntimeError(
                         "inter-cloth residual penetration %.3f mm exceeds %.3f mm at step %d"
                         % (
@@ -2377,10 +2370,7 @@ def run_acceptance() -> None:
                         "draped garment penetrated the mannequin at step %d: %d particles"
                         % (step, int(body_metrics["inside_particle_count"]))
                     )
-                if (
-                    float(body_metrics["minimum_unsigned_clearance_mm"])
-                    < MINIMUM_BODY_CLEARANCE_MM
-                ):
+                if float(body_metrics["minimum_unsigned_clearance_mm"]) < MINIMUM_BODY_CLEARANCE_MM:
                     raise RuntimeError(
                         "mannequin clearance %.3f mm is below %.3f mm at step %d"
                         % (
