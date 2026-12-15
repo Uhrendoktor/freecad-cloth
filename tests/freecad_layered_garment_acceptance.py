@@ -1961,17 +1961,29 @@ def run_acceptance() -> None:
         if len(panel_motion_specs) != MINIMUM_PIECES:
             raise RuntimeError("per-panel motion audit must resolve every garment panel")
         particle_group_by_index: dict[int, str] = {}
+        particle_piece_by_index: dict[int, str] = {}
         for spec in panel_motion_specs:
             for particle_index in spec["particle_indices"]:
-                previous_group = particle_group_by_index.get(int(particle_index))
+                particle_index = int(particle_index)
+                previous_group = particle_group_by_index.get(particle_index)
                 if previous_group is not None and previous_group != str(spec["garment_group"]):
                     raise RuntimeError(
                         "one native cloth particle is mapped to multiple garment groups"
                     )
-                particle_group_by_index[int(particle_index)] = str(spec["garment_group"])
+                particle_group_by_index[particle_index] = str(spec["garment_group"])
+                previous_piece = particle_piece_by_index.get(particle_index)
+                if previous_piece is not None and previous_piece != str(spec["piece_name"]):
+                    raise RuntimeError(
+                        "one native cloth particle is mapped to multiple PatternPieces"
+                    )
+                particle_piece_by_index[particle_index] = str(spec["piece_name"])
         if len(particle_group_by_index) != int(scene.ParticleCount):
             raise RuntimeError(
                 "native contact telemetry does not map every cloth particle to one garment group"
+            )
+        if len(particle_piece_by_index) != int(scene.ParticleCount):
+            raise RuntimeError(
+                "native contact telemetry does not map every cloth particle to one PatternPiece"
             )
         _log(
             "seam-stitch-index-map="
@@ -2041,6 +2053,56 @@ def run_acceptance() -> None:
             _log(
                 "native-body-contact-step=%d %s"
                 % (step, json.dumps(native_contacts, sort_keys=True))
+            )
+            piece_contacts = native_body_contact_snapshot(backend, particle_piece_by_index)
+            if piece_contacts.get("available") is not True:
+                raise RuntimeError(
+                    "native per-piece mannequin-contact telemetry is unavailable: "
+                    + str(piece_contacts.get("reason", "unknown native contact API failure"))
+                )
+            raw_piece_summaries = piece_contacts.get("group_summaries", {})
+            if not isinstance(raw_piece_summaries, Mapping):
+                raise RuntimeError("native per-piece contact telemetry has an invalid summary map")
+            expected_piece_names = {str(piece.Name) for piece in pieces}
+            unknown_piece_names = set(str(name) for name in raw_piece_summaries) - expected_piece_names
+            if unknown_piece_names:
+                raise RuntimeError(
+                    "native per-piece contact telemetry references unknown PatternPieces: "
+                    + json.dumps(sorted(unknown_piece_names))
+                )
+            piece_contact_records = {}
+            for piece in pieces:
+                piece_name = str(piece.Name)
+                summary = raw_piece_summaries.get(piece_name)
+                if summary is None:
+                    piece_contact_records[piece_name] = {
+                        "contact_count": 0,
+                        "unique_particle_count": 0,
+                        "normal_impulse_sum": 0.0,
+                        "maximum_normal_impulse": 0.0,
+                        "mean_absolute_tangent_speed_mm_s": 0.0,
+                        "maximum_absolute_tangent_speed_mm_s": 0.0,
+                    }
+                    continue
+                if not isinstance(summary, Mapping):
+                    raise RuntimeError(
+                        "native per-piece contact summary is malformed: " + piece_name
+                    )
+                piece_contact_records[piece_name] = {
+                    "contact_count": int(summary["contact_count"]),
+                    "unique_particle_count": int(summary["unique_particle_count"]),
+                    "normal_impulse_sum": float(summary["normal_impulse_sum"]),
+                    "maximum_normal_impulse": float(summary["maximum_normal_impulse"]),
+                    "mean_absolute_tangent_speed_mm_s": float(
+                        summary["mean_absolute_tangent_speed_mm_s"]
+                    ),
+                    "maximum_absolute_tangent_speed_mm_s": float(
+                        summary["maximum_absolute_tangent_speed_mm_s"]
+                    ),
+                }
+            _log(
+                "native-body-contact-piece-step=%d %s"
+                % (step, json.dumps(piece_contact_records, sort_keys=True))
             )
             before_body_projection = getattr(
                 backend,
