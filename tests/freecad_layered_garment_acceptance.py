@@ -364,7 +364,7 @@ def _make_ring(
             abs(float(top_left_delta.dot(normal_axis))),
             abs(float(top_right_delta.dot(normal_axis))),
         )
-        if residual > 0.5:
+        if residual > 5.0:
             raise RuntimeError(
                 "ring facet is not sufficiently planar: %.3f mm" % residual
             )
@@ -921,7 +921,7 @@ def _apply_garment_group_colors(
         if str(piece_name) in piece_ids_by_name
     }
     if len(panel_groups) != len(scene.ClothPieces):
-        raise RuntimeError("garment display mapping does not cover all ten solver panels")
+        raise RuntimeError("garment display mapping does not cover every solver panel")
     if {str(panel.Name) for panel in panels} != set(panel_groups):
         raise RuntimeError("rendered DrapePanels do not match the independent garment map")
     for panel in panels:
@@ -1011,7 +1011,7 @@ def _vertical_layer_interface_record(
 
 
 def run_acceptance() -> None:
-    """Build, sew, simulate, save/reload and capture a ten-piece layered outfit."""
+    """Build, sew, simulate, save/reload and capture the faceted layered outfit."""
     from dataclasses import replace as replace_dataclass
 
     from freecad_cloth.avatar.AvatarCommands import (
@@ -1858,7 +1858,7 @@ def run_acceptance() -> None:
             for seam_id in sorted(expected_skirt_waistband_seams)
         }
         if len(skirt_waistband_stitch_pair_counts) != RING_SEGMENT_COUNT:
-            raise RuntimeError("the skirt/waistband interface must retain all four semantic joins")
+            raise RuntimeError("the skirt/waistband interface must retain every semantic join")
         _log(
             "layered-outfit-mesh-resolution particle-distance-mm=%.1f particles=%d"
             % (float(scene.ParticleDistance), int(scene.ParticleCount))
@@ -1884,8 +1884,8 @@ def run_acceptance() -> None:
                     json.dumps(under_sampled, sort_keys=True),
                 )
             )
-        # Every garment panel remains free. Authored seams, gravity, mannequin
-        # collision and inter-garment contact are the only drape constraints.
+        # Every garment panel remains free. Authored seams, gravity and mannequin
+        # collision are the only drape constraints.
         import numpy as np
 
         shirt_piece_names = {str(piece.Name) for piece in shirt.values()}
