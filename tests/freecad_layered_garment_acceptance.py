@@ -1360,9 +1360,7 @@ def run_acceptance() -> None:
         section_samples = {}
         section_reference_offsets = (-40.0, -20.0, 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0)
         band_profile_offsets = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0)
-        section_keys = {
-            int(round(hip_z + offset)) for offset in section_reference_offsets
-        }
+        section_keys = {int(round(hip_z + offset)) for offset in section_reference_offsets}
         section_keys.update(
             int(round(waistband_bottom_z + offset)) for offset in band_profile_offsets
         )
