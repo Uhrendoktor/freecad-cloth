@@ -247,7 +247,7 @@ def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
     assert "path_import_count != bootstrap_count" in resolver
     assert "sys.stdout.write(" in resolver
     assert 'elif "import sys' in resolver
-    assert "sim.count(path_import) not in (0, 1)" in resolver
+    assert "if path_import in source or bootstrap in source:" in resolver
 
     multi_file_start = resolver.index(
         'if [[ "$rebase_commit" != "99b9aa0e93e1a5e071a989c9b0a751dc2d8d6bbd" ]]'
@@ -255,6 +255,9 @@ def test_guarded_rebase_accepts_pytest_only_simulation_gui_source() -> None:
     multi_file_end = resolver.index("if len(sim.splitlines()) < 150:", multi_file_start)
     multi_file_case = resolver[multi_file_start:multi_file_end]
     assert "origin/main:tests/test_simulation_gui.py" not in multi_file_case
+    assert "git checkout --ours -- tests/test_simulation_gui.py" in multi_file_case
+    assert "if path_import in sim or bootstrap in sim:" in multi_file_case
+    assert 'if __name__ == "__main__"' in multi_file_case
 
 
 def test_maintenance_cleanup_receives_github_cli_token() -> None:
