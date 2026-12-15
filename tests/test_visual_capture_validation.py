@@ -39,7 +39,9 @@ def _write_png(
     image.save(path, format="PNG")
 
 
-def test_capture_support_imports_from_freecad_script_package(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_capture_support_imports_from_freecad_script_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Load screenshot helpers using the top-level support package FreeCAD scripts use."""
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))
     validation = importlib.import_module("support.visual_capture_validation")
