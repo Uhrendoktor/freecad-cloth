@@ -384,7 +384,7 @@ def _capture_pose_screen(path, panel, view, *, camera: str = "three-quarter"):
         msg = "failed to save Pose Mode UI screenshot"
         raise RuntimeError(msg)
 
-    from freecad_cloth.common.VisualCaptureValidation import validate_png_capture
+    from tests.support.visual_capture_validation import validate_png_capture
 
     return validate_png_capture(
         path,
