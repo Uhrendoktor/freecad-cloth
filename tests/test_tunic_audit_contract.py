@@ -3,6 +3,7 @@
 
 from importlib import import_module
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 from freecad_cloth.shared.Collision import CollisionSurface
@@ -146,9 +147,16 @@ def test_tunic_fixture_uses_arrangement_points_and_unpinned_neckline() -> None:
     assert "boundary_index >= len(boundary_chains)" not in source, (
         'Contract failed: "boundary_index >= len(boundary_chains)...'
     )
-    assert "nearest_target_clearance" in source, (
-        'Contract failed: "nearest_target_clearance" in source'
+    assert "nearest_target_observation" in source, (
+        'Contract failed: "nearest_target_observation" in source'
     )
+    assert "tunic-step0-nearest-pair clearance-mm=" in source, (
+        'Contract failed: "tunic-step0-nearest-pair clearance-mm=" in source'
+    )
+    assert "envelope_panel_depth_origin_y(" in source, (
+        'Contract failed: "envelope_panel_depth_origin_y(" in source'
+    )
+    assert "depth_profile_samples" in source, 'Contract failed: "depth_profile_samples" in source'
     assert "step0-target-vertex-clearance-mm=" in source, (
         'Contract failed: "step0-target-vertex-clearance-mm=" in ...'
     )
@@ -325,6 +333,74 @@ def test_canonical_tunic_has_two_curved_open_armholes() -> None:
     assert 'front_edge_ids[6], back_edge_ids[6], "TunicLeftArmhole"' not in source, (
         "Contract failed: 'front_edge_ids[6], back_edge_ids[6], \"..."
     )
+
+
+def test_arc_helper_retries_opposite_normal_when_first_sweep_is_major() -> None:
+    """Select the valid inward minor arc when the first circle normal yields a major sweep."""
+    import math
+
+    class _FakeVector:
+        def __init__(self, x: float, y: float, z: float = 0.0) -> None:
+            self.x = float(x)
+            self.y = float(y)
+            self.z = float(z)
+
+    class _FakeCircle:
+        def __init__(self, center: _FakeVector, normal_z: float, radius: float) -> None:
+            self.center = center
+            self.normal_z = float(normal_z)
+            self.radius = float(radius)
+
+        def valueAt(self, parameter: float) -> _FakeVector:
+            return _FakeVector(
+                self.center.x + self.radius * math.cos(parameter),
+                self.center.y + self.normal_z * self.radius * math.sin(parameter),
+                self.center.z,
+            )
+
+        def value(self, parameter: float) -> _FakeVector:
+            return self.valueAt(parameter)
+
+    class _FakeArc:
+        def __init__(self, circle: _FakeCircle, start: float, end: float) -> None:
+            self.circle = circle
+            self.start = float(start)
+            self.end = float(end)
+
+        def valueAt(self, parameter: float) -> _FakeVector:
+            return self.circle.valueAt(parameter)
+
+        def value(self, parameter: float) -> _FakeVector:
+            return self.valueAt(parameter)
+
+    def _make_circle(
+        center: _FakeVector,
+        normal: _FakeVector,
+        radius: float,
+    ) -> _FakeCircle:
+        return _FakeCircle(center, normal.z, radius)
+
+    def _make_arc(circle: _FakeCircle, start: float, end: float) -> _FakeArc:
+        return _FakeArc(circle, start, end)
+
+    part_api = cast(
+        "ModuleType",
+        SimpleNamespace(Circle=_make_circle, ArcOfCircle=_make_arc),
+    )
+    app_api = cast("ModuleType", SimpleNamespace(Vector=_FakeVector))
+
+    start = _FakeVector(0.76, 0.0)
+    end = _FakeVector(0.94, 0.10)
+    midpoint = _FakeVector(0.82, 0.05)
+    helper = import_module("tests.support.freecad_arc_geometry")
+    arc = helper.arc_through_midpoint(part_api, app_api, start, end, midpoint)
+
+    assert isinstance(arc, _FakeArc)
+    assert arc.circle.normal_z == -1.0
+    assert 0.0 < arc.end - arc.start < math.pi
+    for expected, parameter in ((start, arc.start), (end, arc.end)):
+        actual = arc.valueAt(parameter)
+        assert math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-5
 
 
 def test_simulation_proxy_serializes_only_rebuildable_metadata() -> None:
@@ -504,8 +580,11 @@ def test_pbd_collision_sdf_resolution_and_tolerance_are_explicit() -> None:
         "    def reset(", maxsplit=1
     )[0]
     assert step_body.index("timestep.step(self._model)") < step_body.index(
-        'self._project_collision_positions(stage="pre-inter-cloth")'
+        "self._project_collision_positions("
     ), "Contract failed: native timestep must precede body projection inside step()."
+    assert "timestep_s=solver_dt" in step_body, (
+        "Contract failed: body projection must use the native timestep duration."
+    )
     assert "particles.setPosition(" in backend, (
         'Contract failed: "particles.setPosition(" in backend'
     )
@@ -781,6 +860,38 @@ def test_penetration_evidence_stays_on_numpy_path_in_freecad_host() -> None:
     )
 
 
+def test_tunic_shoulder_diagnostics_compare_mesh_and_pattern_in_world_space() -> None:
+    """Record both anatomical shoulder regions and authored shoulder endpoint frames."""
+    source = (ROOT / "tests" / "freecad_screenshot_source.py").read_text(encoding="utf-8")
+    assert '"tunic-shoulder-landmark-audit side=%s landmark-mm=%r samples=%d "' in source
+    assert '"tunic-authored-shoulder-world piece=%s side=%s "' in source
+    assert "world_point = piece.Placement.multVec(App.Vector(local_x, local_z, 0))" in source
+    expected_import_block = (
+        "if TUNIC_PRODUCTION_AUDIT:\n"
+        "            import math\n"
+        "\n"
+        "            from tests.support.layered_outfit_support import ("
+    )
+    assert expected_import_block in source
+    assert "sample_local_torso_depth(" in source
+    assert "panel_depth_profile_placement_y(" in source
+    placement = source.split("def target_relative_piece_placement(", 1)[1].split(
+        "    def make_piece(", 1
+    )[0]
+    assert "projected_x_min_mm = min(projected_target_xs)" in placement
+    assert "projected_x_max_mm = max(projected_target_xs)" in placement
+    assert "projected_half_width_mm = max(" in placement
+    assert "projected_half_width_mm + clearance" in placement
+    assert "0.30 * shoulder_width" not in placement
+    assert "center_z_mm=hem_z" in placement
+    assert "profile_top_z_mm = shoulder_z + 10.0" in placement
+    assert "center_z_mm=profile_top_z_mm" in placement
+    assert "front_depth_slope" in source
+    assert "back_depth_slope" in source
+    assert '("right", 3, shoulder_right)' in source
+    assert '("left", 6, shoulder_left)' in source
+
+
 def test_tunic_visual_diagnostics_are_authoritative_after_persistence() -> None:
     """Verify tunic visual diagnostics are authoritative after persistence contract."""
     source = (ROOT / "tests" / "freecad_screenshot_source.py").read_text(encoding="utf-8")
@@ -801,7 +912,7 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
         required=(
             _SIMULATION_SCENE_IMPORT,
             "neck_z = (1.0 - float(neckline_drop)) * h",
-            "garment_height = max(560.0, (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94)",
+            "garment_height = (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94",
             "shoulder_headroom_mm = 20.0",
             "x_offset = 0.5 * (float(hem_width) - float(panel_width))",
             "armhole_z = 0.62 * h",
@@ -815,16 +926,14 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "(x_offset + 0.26 * panel_width, armhole_z)",
             "midpoint = App.Vector(x_offset + 0.741 * panel_width, armhole_mid_z, 0)",
             "midpoint = App.Vector(x_offset + 0.259 * panel_width, armhole_mid_z, 0)",
-            "(x_offset + 0.06 * panel_width, 0.94 * garment_height)",
-            "(x_offset + 0.94 * panel_width, 0.94 * garment_height)",
             "if not (armhole_z < shoulder_z < neck_z)",
             "neckline_scoop_depth = 0.12 * h",
             "neckline_scoop_z = neck_z - neckline_scoop_depth",
             "if not (armhole_z < neckline_scoop_z < shoulder_z)",
             "front_y = box.YMax + clearance",
             "back_y = box.YMin - clearance",
-            'make_piece("DebugTunicFront", front_y, 0.72, 0.03)',
-            'make_piece("DebugTunicBack", back_y, 0.72, 0.03)',
+            'make_piece("DebugTunicFront", front_y, 0.66, 0.03)',
+            'make_piece("DebugTunicBack", back_y, 0.66, 0.03)',
             "elif idx == 4:",
             "ArrangementPoint.from_string(raw)",
             "panel_width = max(420.0, shoulder_width + 105.0)",
@@ -833,7 +942,12 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
             "panel_width *= 1.10",
             "hem_width *= 1.10",
         ),
-        forbidden=("SimulationQualityRuntimeV2",),
+        forbidden=(
+            "SimulationQualityRuntimeV2",
+            "(x_offset + 0.06 * panel_width, 0.94 * garment_height)",
+            "(x_offset + 0.94 * panel_width, 0.94 * garment_height)",
+            "abs(float(vertex[0]) - x_mid) <= torso_half_width",
+        ),
         contract="canonical drape debug",
     )
     _require_source_contract(
@@ -841,21 +955,26 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
         required=(
             "neckline_drop: float = 0.03",
             "shoulder_headroom_mm = 20.0",
-            "garment_height = max(560.0, (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94)",
+            "garment_height = (shoulder_z - hem_z + shoulder_headroom_mm) / 0.94",
             "neckline_scoop_depth = 0.12 * float(garment_height)",
             "neckline_scoop_z = neck_z - neckline_scoop_depth",
             '("back", "front") if TUNIC_PRODUCTION_AUDIT else ("front", "back")',
-            'make_piece("VisualTunicFront", front_side, 0.72, 0.03)',
-            'make_piece("VisualTunicBack", back_side, 0.72, 0.03)',
+            'make_piece("VisualTunicFront", front_side, 0.66, 0.03)',
+            'make_piece("VisualTunicBack", back_side, 0.66, 0.03)',
             "elif index == 4:",
             "true U-shaped neckline",
             "shoulder_width + 105.0",
             "else max(450.0, panel_width + 100.0)",
-            "clearance = max(20.0, 0.08 * body_depth)",
+            "clearance = 5.0",
             "panel_width *= 1.10",
             "hem_width *= 1.10",
+            "projected_target_points",
+            "nearest_surface_clearance",
+            "tunic-shoulder-region-clearance",
+            "cloth-simulation-draped-front-neutral.png",
+            "set_seam_highlights_enabled(False)",
         ),
-        forbidden=(),
+        forbidden=("abs(float(vertex[0]) - x_mid) <= torso_half_width",),
         contract="canonical tunic source",
     )
     _require_source_contract(
@@ -863,9 +982,9 @@ def test_drape_debug_uses_the_canonical_tunic_profile_and_landmarks() -> None:
         required=(
             "neckline_scoop_depth = 0.12 * float(garment_height)",
             '("back", "front") if TUNIC_PRODUCTION_AUDIT else ("front", "back")',
-            'make_piece("VisualTunicFront", front_side, 0.72, 0.03)',
-            'make_piece("VisualTunicBack", back_side, 0.72, 0.03)',
-            "clearance = max(20.0, 0.08 * body_depth)",
+            'make_piece("VisualTunicFront", front_side, 0.66, 0.03)',
+            'make_piece("VisualTunicBack", back_side, 0.66, 0.03)',
+            "clearance = 5.0",
             "panel_width = max(420.0, shoulder_width + 105.0)",
         ),
         forbidden=(
@@ -1058,3 +1177,16 @@ def test_realtime_benchmark_reports_cpu_and_device_fallback_metrics() -> None:
     )
     missing = tuple(fragment for fragment in required if fragment not in benchmark)
     assert not missing, f"Realtime CPU/CUDA fallback measurements are missing: {missing!r}"
+
+
+def test_tunic_production_validator_requires_neutral_front_and_both_shoulder_regions() -> None:
+    """Production tunic evidence must include an overlay-free image and regional clearances."""
+    validator = (ROOT / "tools" / "ci" / "validate_manifests.py").read_text(encoding="utf-8")
+    production = validator.split("def validate_tunic_production", 1)[1].split(
+        "\ndef validate_blanket", 1
+    )[0]
+    assert "cloth-simulation-draped-front-neutral.png" in production
+    assert "tunic-neutral-front-capture=passed" in production
+    assert "shoulder_region_clearance" in production
+    assert 'for side in ("left", "right")' in production
+    assert "below 4.75 mm or lacks samples" in production

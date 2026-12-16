@@ -33,6 +33,7 @@ from tests.support.pbd_contact_helpers import (
     append_optional_ladder_piece,
     configure_ladder_scene,
     events,
+    native_body_contact_snapshot,
     nearest_surface_distance,
     position_bounds,
 )
@@ -42,7 +43,108 @@ PBD_COLLISION_MIN_CELLS = 16
 PBD_COLLISION_MAX_CELLS = 256
 
 if TYPE_CHECKING:
-    from tests.support.pbd_contact_helpers import _EventApplication
+    from freecad_cloth.simulation.PositionBasedDynamicsBackend import _NativePBDParticles
+    from tests.support.pbd_contact_helpers import _EventApplication, _PBDBackend
+
+
+def test_native_body_contact_snapshot_reports_groups_friction_impulses_and_tangent_speed() -> None:
+    """Read the real pyPBD contact fields and preserve garment-particle ownership."""
+    first_info = np.zeros((3, 5), dtype=np.float64)
+    first_info[:, 2] = (0.0, 1.0, 0.0)
+    first_info[:, 3] = (1.0, 0.0, 0.0)
+    second_info = np.zeros((3, 5), dtype=np.float64)
+    second_info[:, 2] = (0.0, 1.0, 0.0)
+    second_info[:, 3] = (0.0, 0.0, 1.0)
+    contacts = (
+        SimpleNamespace(
+            bodies=(2, 0),
+            constraintInfo=first_info,
+            frictionCoeff=0.85,
+            sum_impulses=2.5,
+        ),
+        SimpleNamespace(
+            bodies=(8, 0),
+            constraintInfo=second_info,
+            frictionCoeff=0.85,
+            sum_impulses=1.5,
+        ),
+    )
+    velocities = {
+        2: np.asarray((2.0, 0.25, 0.0), dtype=np.float64),
+        8: np.asarray((0.0, -0.5, 1.0), dtype=np.float64),
+    }
+    particles = SimpleNamespace(getVelocity=lambda index: velocities[index])
+    model = SimpleNamespace(
+        getParticleRigidBodyContactConstraints=lambda: contacts,
+        getParticles=lambda: particles,
+    )
+    backend = SimpleNamespace(_model=model)
+
+    snapshot = native_body_contact_snapshot(
+        cast("_PBDBackend", backend),
+        {2: "shirt", 8: "skirt"},
+    )
+
+    assert snapshot["available"] is True
+    assert snapshot["contact_count"] == 2
+    summaries = snapshot["group_summaries"]
+    assert summaries["shirt"]["contact_count"] == 1
+    assert summaries["shirt"]["particle_indices"] == [2]
+    assert summaries["shirt"]["body_indices"] == [0]
+    assert summaries["shirt"]["friction_coefficients"] == [0.85]
+    assert summaries["shirt"]["normal_impulse_sum"] == pytest.approx(2.5)
+    assert summaries["shirt"]["maximum_absolute_tangent_speed_mm_s"] == pytest.approx(2000.0)
+    assert summaries["skirt"]["contact_count"] == 1
+    assert summaries["skirt"]["particle_indices"] == [8]
+    assert summaries["skirt"]["normal_impulse_sum"] == pytest.approx(1.5)
+    assert summaries["skirt"]["maximum_absolute_tangent_speed_mm_s"] == pytest.approx(1000.0)
+    fastest = snapshot["fastest_tangential_contacts"]
+    assert fastest[0]["garment_group"] == "shirt"
+    assert fastest[0]["tangent_speed_mm_s"] == pytest.approx(2000.0)
+
+
+def test_native_body_contact_snapshot_marks_missing_model_unavailable() -> None:
+    """An uninitialized backend model must never be reported as a successful zero count."""
+    snapshot = native_body_contact_snapshot(cast("_PBDBackend", SimpleNamespace()), {})
+
+    assert snapshot == {
+        "available": False,
+        "reason": "native pyPBD contact model is unavailable on the active backend",
+    }
+
+
+def test_body_projection_applies_coulomb_limited_tangential_friction() -> None:
+    """Use body-shell correction distance as the normal impulse budget for friction."""
+    velocities = {0: np.asarray((1.0, -0.5, 0.0), dtype=np.float64)}
+    native_positions: dict[int, np.ndarray] = {}
+
+    particles = cast(
+        "_NativePBDParticles",
+        SimpleNamespace(
+            getVelocity=lambda index: velocities[index],
+            setVelocity=lambda index, value: velocities.__setitem__(index, np.asarray(value)),
+            setPosition=lambda index, value: native_positions.__setitem__(index, np.asarray(value)),
+        ),
+    )
+    backend = PositionBasedDynamicsBackend.__new__(PositionBasedDynamicsBackend)
+    backend._pin_indices = ()
+    backend._friction_coefficient = 0.5
+    initial_mm = np.asarray(((0.0, 0.0, 0.0),), dtype=np.float64)
+    projected_mm = np.asarray(((0.0, 0.0, 10.0),), dtype=np.float64)
+    normals = np.asarray(((0.0, 0.0, 1.0),), dtype=np.float64)
+
+    backend._apply_position_corrections(
+        particles,
+        initial_mm,
+        projected_mm,
+        normals,
+        body_projection_displacement_mm=projected_mm - initial_mm,
+        body_projection_normals=normals,
+        timestep_s=0.1,
+    )
+
+    assert native_positions[0] == pytest.approx((0.0, 0.01, 0.0))
+    assert velocities[0] == pytest.approx((0.95, 0.0, 0.0))
 
 
 def test_surface_distance_fallback_uses_spatial_index() -> None:
@@ -131,14 +233,14 @@ def test_ladder_scene_helpers_add_only_requested_pieces_and_keep_scene_state_coh
         add_seam=lambda first, second: seams.append((first, second)),
     )
     scene = SimpleNamespace()
-    configure_ladder_scene(scene, pieces, {"pin_mode": "hem"})
+    configure_ladder_scene(scene, pieces, {"pin_mode": "None"})
     assert pieces == [left, right] and seams == [(left, right)], (
         "the shared ladder helper must add a right panel and seam only as requested"
     )
     assert (
         scene.ClothPieces is pieces
         and scene.SeamSelection == []
-        and scene.PinMode == "hem"
+        and scene.PinMode == "None"
         and scene.PinSelection == []
         and scene.StitchSamples == LADDER_STITCH_SAMPLES
         and scene.Steps == 0
@@ -635,8 +737,12 @@ def _install_inter_cloth_body_reconciliation_mocks(
         backend._inter_cloth_metrics = projected_metrics
         return backend._inter_cloth_metrics
 
-    def project_body(*, stage: str = "unspecified") -> None:
-        _ = stage
+    def project_body(
+        *,
+        stage: str = "unspecified",
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
+        _ = (stage, timestep_s)
         calls["body"] += 1
 
     monkeypatch.setattr(backend, "_measure_inter_cloth_residual", measure_residual)

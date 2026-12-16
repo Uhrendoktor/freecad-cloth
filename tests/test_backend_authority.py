@@ -1,6 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Regression contracts for the solver-neutral cloth backend boundary."""
 
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -14,7 +15,12 @@ from freecad_cloth.simulation.cloth_backend import (
 )
 from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
     PositionBasedDynamicsBackend,
+    _NativePBDAPI,
+    _NativePBDModel,
+    _NativePBDParticles,
+    _NativePBDSimulation,
     _pbd_collision_sdf_cache_key,
+    _validated_rest_positions,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,16 +74,23 @@ class _StepHarness:
         self.inter_cloth_projection_calls = 0
         self.residual_reconciliation_calls = 0
 
-    def _project_collision_positions(self, *, stage: str = "unspecified") -> None:
+    def _project_collision_positions(
+        self,
+        *,
+        stage: str = "unspecified",
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
         """Record one mannequin collision projection stage."""
+        assert timestep_s > 0.0
         self.collision_projection_stages.append(stage)
 
     def _project_inter_cloth_positions(self) -> None:
         """Record the inter-cloth stage without changing the fake particle state."""
         self.inter_cloth_projection_calls += 1
 
-    def _resolve_inter_cloth_body_contacts(self) -> None:
+    def _resolve_inter_cloth_body_contacts(self, *, timestep_s: float = 1.0 / 60.0) -> None:
         """Record the bounded final cloth/body reconciliation stage."""
+        assert timestep_s > 0.0
         self.residual_reconciliation_calls += 1
 
 
@@ -202,3 +215,147 @@ def test_pbd_collision_sdf_key_is_deterministic_and_covers_all_inputs() -> None:
     assert key != _pbd_collision_sdf_cache_key(moved_surface, list(GRID_RESOLUTION)), (
         "Surface geometry changes must invalidate the SDF cache key."
     )
+
+
+@pytest.mark.parametrize("coefficient", (0.0, 0.5, 1.0))
+def test_fabric_contact_friction_accepts_the_supported_range(coefficient: float) -> None:
+    """Accept the full normalized friction range exposed by simulation material controls."""
+    from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
+        _validated_friction_coefficient,
+    )
+
+    assert _validated_friction_coefficient(coefficient) == coefficient
+
+
+@pytest.mark.parametrize("coefficient", (-0.01, 1.01, float("nan"), float("inf")))
+def test_fabric_contact_friction_rejects_values_outside_the_supported_range(
+    coefficient: float,
+) -> None:
+    """Reject invalid material friction before the native PBD runtime is touched."""
+    from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
+        _validated_friction_coefficient,
+    )
+
+    with pytest.raises(ValueError, match="fabric friction coefficient"):
+        _validated_friction_coefficient(coefficient)
+
+
+def test_native_rest_positions_preserve_current_particle_positions() -> None:
+    """Apply the rest-shape API without changing the native current particle coordinates."""
+    assignments: list[tuple[int, tuple[float, float, float]]] = []
+
+    class _Particles:
+        def setPosition0(self, index: int, position: Sequence[float]) -> None:
+            assignments.append((index, tuple(float(value) for value in position)))
+
+    backend = PositionBasedDynamicsBackend.__new__(PositionBasedDynamicsBackend)
+    backend._rest_positions_by_particle_mm = {3: (120.0, -240.0, 980.0)}
+    backend._initial = SimpleNamespace(
+        particles=[
+            SimpleNamespace(position=lambda: (0.0, 0.0, 0.0)),
+            SimpleNamespace(position=lambda: (0.0, 0.0, 0.0)),
+            SimpleNamespace(position=lambda: (0.0, 0.0, 0.0)),
+            SimpleNamespace(position=lambda: (128.0, -248.0, 980.0)),
+        ]
+    )
+
+    PositionBasedDynamicsBackend._apply_rest_shape_positions(
+        cast("PositionBasedDynamicsBackend", backend),
+        cast("_NativePBDParticles", _Particles()),
+    )
+
+    assert assignments == [(3, (0.12, 0.98, -0.24))]
+
+
+@pytest.mark.parametrize(
+    ("values", "particle_count", "message"),
+    (
+        ({-1: (1.0, 2.0, 3.0)}, 4, "outside the cloth system"),
+        ({4: (1.0, 2.0, 3.0)}, 4, "outside the cloth system"),
+        ({True: (1.0, 2.0, 3.0)}, 4, "indices must be integers"),
+        ({1: (1.0, 2.0)}, 4, "three finite coordinates"),
+        ({1: (1.0, float("nan"), 3.0)}, 4, "three finite coordinates"),
+    ),
+)
+def test_native_rest_position_validation_rejects_invalid_values(
+    values: dict[int, tuple[float, ...]],
+    particle_count: int,
+    message: str,
+) -> None:
+    """Reject invalid sparse rest-shape writes before constructing native constraints."""
+    with pytest.raises(ValueError, match=message):
+        _validated_rest_positions(values, particle_count)
+
+
+def test_native_collision_body_uses_the_configured_fabric_friction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Forward the scene's friction value to the actual pyPBD rigid-body contact surface."""
+    from importlib import import_module
+
+    pbd_runtime = import_module("freecad_cloth.simulation.PositionBasedDynamicsBackend")
+    surface = surface_from_triangles(
+        ((0.0, 0.0, 0.0), (100.0, 0.0, 0.0), (0.0, 100.0, 0.0)),
+        ((0, 1, 2),),
+        thickness=SURFACE_THICKNESS_MM,
+    )
+    friction_values: list[float] = []
+    mass_values: list[float] = []
+    tolerance_values: list[float] = []
+    body = SimpleNamespace(
+        setMass=lambda value: mass_values.append(float(value)),
+        setFrictionCoeff=lambda value: friction_values.append(float(value)),
+    )
+    model = SimpleNamespace(addRigidBody=lambda *_args, **_kwargs: body)
+    detection = SimpleNamespace(setTolerance=lambda value: tolerance_values.append(float(value)))
+    sim = SimpleNamespace(
+        getTimeStep=lambda: SimpleNamespace(getCollisionDetection=lambda: detection)
+    )
+
+    class _VertexData:
+        def addVertex(self, _value: Sequence[float]) -> None:
+            return None
+
+    class _IndexedFaceMesh:
+        def initMesh(self, *_args: int) -> None:
+            return None
+
+        def addFace(self, _face: list[int]) -> None:
+            return None
+
+        def buildNeighbors(self) -> None:
+            return None
+
+    native = SimpleNamespace(
+        VertexData=_VertexData,
+        IndexedFaceMesh=_IndexedFaceMesh,
+        CubicSDFCollisionDetection=SimpleNamespace(
+            generateSDF=lambda *_args: object(),
+        ),
+    )
+    monkeypatch.setattr(pbd_runtime, "pbd_collision_resolution", lambda _surface: [8, 8, 8])
+    monkeypatch.setattr(pbd_runtime, "_pbd_collision_voxel_mm", lambda: 12.0)
+    monkeypatch.setattr(pbd_runtime, "_pbd_collision_tolerance_mm", lambda: 1.0)
+    monkeypatch.setattr(pbd_runtime, "_pbd_collision_effective_tolerance_mm", lambda _surface: 1.0)
+    monkeypatch.setattr(pbd_runtime, "_PBD_COLLISION_SDF_CACHE_KEY", None)
+    monkeypatch.setattr(pbd_runtime, "_PBD_COLLISION_SDF_CACHE", None)
+
+    backend = PositionBasedDynamicsBackend.__new__(PositionBasedDynamicsBackend)
+    backend._source_collision_surface = surface
+    backend._collision_surface = surface
+    backend._collision_sdf = None
+    backend._collision_projector = None
+    backend._body_clearance_by_particle_mm = None
+    backend._substeps = 1
+    backend._pbd = cast("_NativePBDAPI", native)
+    backend._friction_coefficient = 0.85
+
+    PositionBasedDynamicsBackend._add_collision_body(
+        cast("PositionBasedDynamicsBackend", backend),
+        cast("_NativePBDSimulation", sim),
+        cast("_NativePBDModel", model),
+    )
+
+    assert mass_values == [0.0]
+    assert friction_values == [0.85]
+    assert tolerance_values == [0.001]

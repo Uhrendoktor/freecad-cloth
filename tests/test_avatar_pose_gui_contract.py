@@ -123,6 +123,10 @@ def test_pose_ui_acceptance_drives_native_rotation_ring_with_real_viewport_input
     assert "mouse_release(viewport, end" in acceptance
     assert "wait_until(" in acceptance and "_gizmo_dragging" in acceptance
     assert "pose-ring-drag=passed" in acceptance
+    creation = acceptance.split("avatar = create_avatar(", 1)[1].split(
+        "panel = AvatarPoseTaskPanel(avatar)", 1
+    )[0]
+    assert "doc.recompute()" not in creation
 
 
 def test_pose_mouse_down_does_not_rebuild_the_selected_dragger_branch() -> None:

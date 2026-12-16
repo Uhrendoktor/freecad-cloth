@@ -6,17 +6,27 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, TypedDict, cast
 
+import pytest
+
 from freecad_cloth.pattern.PatternIR import BoundaryIR, PatternIR, PieceIR, SeamIR
 from freecad_cloth.shared.Collision import CollisionSurface
 from freecad_cloth.shared.SourceSignature import _SignatureValue
 from freecad_cloth.simulation import SimulationObjects
-from freecad_cloth.simulation.SimulationObjects import resolve_pin_indices
+from freecad_cloth.simulation.SimulationObjects import (
+    _resolve_rest_shape_positions_by_piece,
+    resolve_pin_indices,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from freecad_cloth.simulation.PositionBasedDynamicsBackend import (
         PositionBasedDynamicsBackend,
+    )
+    from freecad_cloth.simulation.SimulationObjects import (
+        _PanelSimulationData,
+        _PatternPieceDocumentObject,
+        _SimulationDocument,
     )
 
 _EXPECTED_SEAM_SAMPLE_COUNT = 3
@@ -69,6 +79,45 @@ def _signature_target() -> SimpleNamespace:
         CollisionDeflection=1.0,
         CollisionThickness=0.0,
     )
+
+
+def test_new_simulation_scenes_default_to_pin_mode_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A public scene factory must not create transient automatic boundary pins."""
+
+    class FakeFeature:
+        def __init__(self, name: str) -> None:
+            self.Name = name
+            self.Label = name
+
+        def addProperty(self, _type_name: str, _name: str, _group: str) -> FakeFeature:
+            return self
+
+    class FakeDocument:
+        def __init__(self) -> None:
+            self.objects: list[FakeFeature] = []
+
+        def addObject(self, _object_type: str, name: str) -> FakeFeature:
+            feature = FakeFeature(name)
+            self.objects.append(feature)
+            return feature
+
+        def getObject(self, name: str) -> FakeFeature | None:
+            return next((obj for obj in self.objects if obj.Name == name), None)
+
+    from freecad_cloth.common import GarmentDocument
+
+    monkeypatch.setattr(
+        SimulationObjects,
+        "_mesh_object",
+        lambda _doc, name, _label: FakeFeature(name),
+    )
+    monkeypatch.setattr(GarmentDocument, "link_garment_object", lambda *_args: None)
+
+    fake_document = cast("_SimulationDocument", FakeDocument())
+    scene = SimulationObjects.create_simulation_scene(fake_document, build=False)
+
+    assert scene.PinMode == "None"
+    assert scene.PinSelection == []
 
 
 def test_pin_mode_semantics_preserve_automatic_defaults_and_support_no_pins() -> None:
@@ -150,6 +199,7 @@ def test_garment_body_clearance_is_part_of_simulation_rebuild_signature() -> Non
     inner_outer = SimpleNamespace(
         **base,
         GarmentBodyClearanceByGroup=["shirt|14.0", "skirt|6.0"],
+        GarmentRestShapeEaseByPiece=["waist-front|8.0", "waist-back|8.0"],
     )
     changed_outer = SimpleNamespace(
         **base,
@@ -157,6 +207,127 @@ def test_garment_body_clearance_is_part_of_simulation_rebuild_signature() -> Non
     )
 
     assert _simulation_signature()(inner_outer, []) != _simulation_signature()(changed_outer, [])
+
+
+def test_rest_shape_ease_is_part_of_simulation_rebuild_signature() -> None:
+    """Changing waistband rest-shape ease invalidates the native constraint build."""
+    target = _signature_target()
+    base = {
+        "DrapeTarget": target,
+        "PinSelection": [],
+        "PinMode": "None",
+        "StitchSamples": 8,
+        "Document": SimpleNamespace(Objects=[]),
+    }
+    default_ease = SimpleNamespace(**base, GarmentRestShapeEaseByPiece=["waist-front|8.0"])
+    changed_ease = SimpleNamespace(**base, GarmentRestShapeEaseByPiece=["waist-front|10.0"])
+
+    assert _simulation_signature()(default_ease, []) != _simulation_signature()(changed_ease, [])
+
+
+def _rest_shape_ease_fixture(
+    entries: list[str] | None = None,
+) -> tuple[
+    SimpleNamespace,
+    dict[str, _PanelSimulationData],
+    tuple[tuple[float, float, float], ...],
+]:
+    """Build the same two-piece waist geometry for rest-shape contract tests.
+
+    Args:
+        entries: Optional malformed or valid per-piece ease settings.
+
+    Returns:
+        Feature, typed panel ranges, and unmodified world-space particle positions.
+    """
+    feature = SimpleNamespace(
+        GarmentRestShapeEaseByPiece=(
+            ["waist-front|8.0", "waist-back|8.0"] if entries is None else entries
+        )
+    )
+    panel_data = cast(
+        "dict[str, _PanelSimulationData]",
+        {
+            "waist-front": {
+                "offset": 0,
+                "vertex_count": 2,
+                "boundary_edges": (),
+                "positions": (),
+                "triangles": (),
+                "piece": cast("_PatternPieceDocumentObject", object()),
+            },
+            "waist-back": {
+                "offset": 2,
+                "vertex_count": 2,
+                "boundary_edges": (),
+                "positions": (),
+                "triangles": (),
+                "piece": cast("_PatternPieceDocumentObject", object()),
+            },
+        },
+    )
+    positions = (
+        (100.0, 0.0, 900.0),
+        (0.0, 100.0, 900.0),
+        (-100.0, 0.0, 900.0),
+        (0.0, -100.0, 900.0),
+    )
+    return feature, panel_data, positions
+
+
+def test_rest_shape_ease_contracts_reference_positions_without_moving_current_mesh() -> None:
+    """Radial ease changes only rest coordinates and leaves the collision-safe mesh intact."""
+    feature, panel_data, positions = _rest_shape_ease_fixture()
+
+    rest_positions = _resolve_rest_shape_positions_by_piece(feature, panel_data, positions)
+
+    assert rest_positions == {
+        0: (92.0, 0.0, 900.0),
+        1: (0.0, 92.0, 900.0),
+        2: (-92.0, 0.0, 900.0),
+        3: (0.0, -92.0, 900.0),
+    }
+    assert positions == (
+        (100.0, 0.0, 900.0),
+        (0.0, 100.0, 900.0),
+        (-100.0, 0.0, 900.0),
+        (0.0, -100.0, 900.0),
+    )
+
+
+@pytest.mark.parametrize(
+    ("entries", "message"),
+    (
+        (["missing-piece|8.0"], "references missing pattern piece"),
+        (["waist-front|-1.0"], "must be positive and finite"),
+        (["waist-front|nan"], "must be positive and finite"),
+        (["waist-front|8.0", "waist-front|9.0"], "duplicate rest-shape ease"),
+        (["waist-front|8.0|extra"], "invalid rest-shape ease"),
+    ),
+)
+def test_rest_shape_ease_rejects_invalid_piece_settings(entries: list[str], message: str) -> None:
+    """Malformed or ambiguous rest-shape settings fail before native solver construction."""
+    feature, panel_data, positions = _rest_shape_ease_fixture(entries)
+    with pytest.raises(ValueError, match=message):
+        _resolve_rest_shape_positions_by_piece(feature, panel_data, positions)
+
+
+def test_fabric_friction_is_part_of_simulation_rebuild_signature() -> None:
+    """Changing mannequin contact friction must rebuild the native collision material."""
+    target = _signature_target()
+    base = {
+        "DrapeTarget": target,
+        "PinSelection": [],
+        "PinMode": "None",
+        "StitchSamples": 8,
+        "Document": SimpleNamespace(Objects=[]),
+    }
+    default_friction = SimpleNamespace(**base, FabricFriction=0.55)
+    stronger_friction = SimpleNamespace(**base, FabricFriction=0.85)
+
+    assert _simulation_signature()(default_friction, []) != _simulation_signature()(
+        stronger_friction, []
+    ), "Changing the persisted body-contact friction must invalidate the backend build."
 
 
 def test_seam_pair_records_preserve_exact_solver_stitch_provenance() -> None:

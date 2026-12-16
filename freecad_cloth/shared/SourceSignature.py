@@ -179,25 +179,16 @@ def _shape_content_signature(
     shape: _FreeCADShape,
     deflection: float = 1.0,
 ) -> tuple[_SignatureValue, ...]:
-    """Return a deterministic BRep or tessellation signature for a FreeCAD shape.
+    """Return the collision-relevant tessellation signature, with BRep fallback.
 
     Args:
         shape: Native FreeCAD TopoShape or another object exposing geometry APIs.
-        deflection: Linear tessellation deflection used when BRep export is unavailable.
+        deflection: Linear tessellation deflection used by the collision-surface builder.
 
     Returns:
-        A stable signature containing the BRep hash, tessellated surface digest,
-        native shape hash, or an explicit unknown marker.
+        A stable tessellated surface digest, BRep hash fallback, native shape hash,
+        or an explicit unknown marker.
     """
-    exporter = getattr(shape, "exportBrepToString", None)
-    if callable(exporter):
-        try:
-            return _brep_signature(
-                cast("Callable[[], str | bytes | bytearray | memoryview]", exporter)
-            )
-        except (TypeError, ValueError, AttributeError, RuntimeError):
-            pass
-
     tessellate = getattr(shape, "tessellate", None)
     if callable(tessellate):
         try:
@@ -215,6 +206,15 @@ def _shape_content_signature(
                     len(triangles),
                     _digest_surface(vertices, triangles),
                 )
+        except (TypeError, ValueError, AttributeError, RuntimeError):
+            pass
+
+    exporter = getattr(shape, "exportBrepToString", None)
+    if callable(exporter):
+        try:
+            return _brep_signature(
+                cast("Callable[[], str | bytes | bytearray | memoryview]", exporter)
+            )
         except (TypeError, ValueError, AttributeError, RuntimeError):
             pass
 

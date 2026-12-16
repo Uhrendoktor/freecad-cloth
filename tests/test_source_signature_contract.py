@@ -70,3 +70,54 @@ def test_shape_signature_falls_back_to_tessellation_after_invalid_brep() -> None
     assert shape_content[0] == "TessellatedShape", (
         "Invalid BRep output must fall back to the tessellated geometry signature."
     )
+
+
+def test_shape_signature_prefers_collision_tessellation_over_brep_serialization() -> None:
+    """Keep signatures stable across equivalent BRep save/reload serialization."""
+    bounds = SimpleNamespace(
+        XMin=0.0,
+        XMax=1.0,
+        YMin=0.0,
+        YMax=1.0,
+        ZMin=0.0,
+        ZMax=0.0,
+    )
+    first_shape = SimpleNamespace(
+        isNull=lambda: False,
+        BoundBox=bounds,
+        Solids=(),
+        Faces=(),
+        Edges=(),
+        Vertexes=(),
+        exportBrepToString=lambda: "BRep payload before save",
+        tessellate=lambda _deflection: (_COORDINATES, _TRIANGLES),
+    )
+    reloaded_shape = SimpleNamespace(
+        isNull=lambda: False,
+        BoundBox=bounds,
+        Solids=(),
+        Faces=(),
+        Edges=(),
+        Vertexes=(),
+        exportBrepToString=lambda: "BRep payload after save/reload",
+        tessellate=lambda _deflection: (_COORDINATES, _TRIANGLES),
+    )
+    changed_shape = SimpleNamespace(
+        isNull=lambda: False,
+        BoundBox=bounds,
+        Solids=(),
+        Faces=(),
+        Edges=(),
+        Vertexes=(),
+        exportBrepToString=lambda: "BRep payload after geometry edit",
+        tessellate=lambda _deflection: (
+            ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 2.0, 0.0)),
+            _TRIANGLES,
+        ),
+    )
+    first = SimpleNamespace(Name="ShapeBody", Mesh=None, Shape=first_shape)
+    reloaded = SimpleNamespace(Name="ShapeBody", Mesh=None, Shape=reloaded_shape)
+    changed = SimpleNamespace(Name="ShapeBody", Mesh=None, Shape=changed_shape)
+
+    assert source_signature(first) == source_signature(reloaded)
+    assert source_signature(first) != source_signature(changed)

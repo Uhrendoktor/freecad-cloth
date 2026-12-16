@@ -50,6 +50,74 @@ def _emit_diagnostic(message: str) -> None:
     emit_diagnostic(message)
 
 
+def _collision_projector_candidate_count(
+    substeps: int,
+    has_per_particle_body_clearance: bool,
+) -> int:
+    """Choose positional-contact search breadth for preview versus production drapes.
+
+    A garment-specific mannequin clearance map identifies a production drape. These
+    scenes use the full four-triangle local search even when their physical timestep is
+    already fine enough to run one solver substep.
+    """
+    return 4 if has_per_particle_body_clearance or int(substeps) > 1 else 2
+
+
+def _validated_rest_positions(
+    values: Mapping[int, Sequence[float]] | None,
+    particle_count: int,
+) -> dict[int, tuple[float, float, float]]:
+    """Validate sparse native rest-position overrides expressed in FreeCAD millimetres.
+
+    Args:
+        values: Optional global particle index to XYZ rest-position mapping.
+        particle_count: Number of particles in the immutable scene topology.
+
+    Returns:
+        Validated rest positions keyed by global cloth particle index.
+
+    Raises:
+        ValueError: If an index, coordinate, or vector shape is invalid.
+    """
+    result: dict[int, tuple[float, float, float]] = {}
+    for raw_index, raw_position in (values or {}).items():
+        if isinstance(raw_index, bool) or not isinstance(raw_index, int):
+            raise ValueError("rest-position particle indices must be integers")
+        if not 0 <= raw_index < int(particle_count):
+            raise ValueError("rest-position particle index is outside the cloth system")
+        if raw_index in result:
+            raise ValueError("rest-position particle indices must be unique")
+        try:
+            coordinates = tuple(validate_finite_number(value) for value in raw_position)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("rest positions must contain three finite coordinates") from exc
+        if len(coordinates) != 3:
+            raise ValueError("rest positions must contain three finite coordinates")
+        result[raw_index] = (coordinates[0], coordinates[1], coordinates[2])
+    return result
+
+
+def _validated_friction_coefficient(value: float) -> float:
+    """Validate a normalized cloth-to-target friction coefficient.
+
+    Args:
+        value: Candidate non-dimensional friction value from the simulation scene.
+
+    Returns:
+        The finite friction coefficient in the supported zero-to-one range.
+
+    Raises:
+        ValueError: If the value is non-finite or outside the supported range.
+    """
+    try:
+        coefficient = validate_finite_number(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("fabric friction coefficient must be finite and between 0 and 1") from exc
+    if not 0.0 <= coefficient <= 1.0:
+        raise ValueError("fabric friction coefficient must be between 0 and 1")
+    return coefficient
+
+
 type FloatArray = npt.NDArray[np.float64]
 
 
@@ -110,6 +178,15 @@ class _NativePBDParticles(Protocol):
         Args:
             index: The zero-based particle index to update.
             position: The three-dimensional position assigned to the particle.
+        """
+        ...
+
+    def setPosition0(self, index: int, position: FloatArray) -> None:
+        """Set a particle's strain-constraint rest position in native coordinates.
+
+        Args:
+            index: The zero-based particle index to update.
+            position: The three-dimensional rest position assigned to the particle.
         """
         ...
 
@@ -614,6 +691,8 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         inter_cloth_groups: Mapping[str, Sequence[tuple[int, int, int]]] | None = None,
         inter_cloth_clearance_mm: float = 1.0,
         body_clearance_by_particle_mm: Sequence[float] | None = None,
+        friction_coefficient: float = 0.5,
+        rest_positions_by_particle_mm: Mapping[int, Sequence[float]] | None = None,
     ) -> None:
         """Initialize the native PBD model, constraints, and optional collision surface.
 
@@ -627,11 +706,15 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             inter_cloth_groups: Independent garment group IDs mapped to global triangle indices.
             inter_cloth_clearance_mm: Minimum requested separation between garment groups.
             body_clearance_by_particle_mm: Optional mannequin standoff for each cloth particle.
+            friction_coefficient: Tangential fabric-to-mannequin friction in the zero-to-one range.
+            rest_positions_by_particle_mm: Optional rest-shape coordinates that differ from
+                the collision-safe current particle positions, in FreeCAD millimetres.
 
         Raises:
             RuntimeError: Raised when the native pyPBD binding is unavailable.
             ValueError: Raised when the collision mode is unsupported.
         """
+        self._friction_coefficient = _validated_friction_coefficient(friction_coefficient)
         try:
             import pypbd
         except ImportError as exc:
@@ -711,6 +794,10 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             msg = "inter-cloth clearance must be positive and finite"
             raise ValueError(msg)
         self._particle_count = len(self._initial.particles)
+        self._rest_positions_by_particle_mm = _validated_rest_positions(
+            rest_positions_by_particle_mm,
+            self._particle_count,
+        )
         self._body_clearance_by_particle_mm: FloatArray | None = None
         if body_clearance_by_particle_mm is not None:
             body_clearance = np.asarray(body_clearance_by_particle_mm, dtype=np.float64)
@@ -811,18 +898,22 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             f"configured_tolerance_mm={configured_tolerance_mm:.2f} "
             f"voxel_mm={collision_voxel_mm:.2f} "
             f"effective_tolerance_mm={effective_tolerance_mm:.2f} "
+            f"friction_coefficient={self._friction_coefficient:.2f} "
             f"resolution={list(self._collision_sdf_resolution)}"
         )
-        # The position-level projection pass is required for high-detail avatar
-        # meshes where native PBD contact resolution leaves residual penetration.
-        # Simple blockers (for example the blanket's 12-triangle cube) already
-        # resolve reliably through native contacts; projecting them can overcorrect
-        # deeply intersecting points and create long mesh spikes.
-        if self._collision_projector is None and len(collision_surface.triangles) >= 1000:
+        # Supplement native contacts with a positional pass for every closed
+        # collision surface. Coarse, unpinned fabric can cross low-poly blockers
+        # between discrete native contacts; the projector keeps it on the exterior
+        # clearance shell. Open/non-manifold targets are rejected by the projector
+        # and continue to use native collision only.
+        if self._collision_projector is None and len(collision_surface.triangles) >= 4:
             try:
                 from freecad_cloth.simulation.MeshCollisionProjector import MeshCollisionProjector
 
-                projector_candidate_count = 2 if self._substeps <= 1 else 4
+                projector_candidate_count = _collision_projector_candidate_count(
+                    self._substeps,
+                    self._body_clearance_by_particle_mm is not None,
+                )
                 self._collision_projector = MeshCollisionProjector(
                     collision_surface,
                     clearance_mm=effective_tolerance_mm,
@@ -882,10 +973,45 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             sdf=self._collision_sdf,
         )
         rigid_body.setMass(0.0)
-        rigid_body.setFrictionCoeff(0.5)
+        rigid_body.setFrictionCoeff(self._friction_coefficient)
 
         collision_detection = sim.getTimeStep().getCollisionDetection()
         collision_detection.setTolerance(effective_tolerance_mm / _MM)
+
+    def _apply_rest_shape_positions(self, particles: _NativePBDParticles) -> None:
+        """Assign rest-shape positions before PBD initializes strain constraints.
+
+        Current particle positions remain at the authored, collision-safe placement.
+        Only the reference positions used to initialize cloth stretch/shear/bending
+        constraints are changed, allowing a garment to begin under controlled tension.
+
+        Args:
+            particles: Native pyPBD particle collection receiving rest positions.
+        """
+        if not self._rest_positions_by_particle_mm:
+            return
+        set_position0 = getattr(particles, "setPosition0", None)
+        if not callable(set_position0):
+            raise RuntimeError("native pyPBD binding does not expose ParticleData.setPosition0")
+        for index, position_mm in sorted(self._rest_positions_by_particle_mm.items()):
+            set_position0(
+                index,
+                np.asarray(_to_pbd_position(position_mm), dtype=np.float64),
+            )
+        maximum_offset_mm = max(
+            float(
+                np.linalg.norm(
+                    np.asarray(position_mm, dtype=np.float64)
+                    - np.asarray(self._initial.particles[index].position(), dtype=np.float64)
+                )
+            )
+            for index, position_mm in self._rest_positions_by_particle_mm.items()
+        )
+        _emit_diagnostic(
+            "cloth-pbd-rest-shape-overrides "
+            f"particles={len(self._rest_positions_by_particle_mm)} "
+            f"maximum_offset_mm={maximum_offset_mm:.3f}"
+        )
 
     def _build(self) -> None:
         """Rebuild the saved native particle, constraint, pin, and collision state.
@@ -909,6 +1035,7 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         if particles.getNumberOfParticles() != self._particle_count:
             msg = "PositionBasedDynamics did not preserve cloth particle ordering"
             raise RuntimeError(msg)
+        self._apply_rest_shape_positions(particles)
         pin_indices = set(self._pin_indices)
         invalid_pins = [
             index for index in pin_indices if index < 0 or index >= self._particle_count
@@ -987,13 +1114,22 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             _PBD_ITERATIONS_DEFAULT,
         )
 
-    def _project_collision_positions(self, *, stage: str = "unspecified") -> None:
+    def _project_collision_positions(
+        self,
+        *,
+        stage: str = "unspecified",
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
         """Resolve residual position-level mesh contacts after the native PBD pass.
 
         When layered-outfit diagnostics are enabled, record the largest body and
         stitch-reconciliation moves with their global particle IDs and garment
         ownership. This makes coupled body/cloth regressions traceable to exact
         mesh vertices without changing the projection itself.
+
+        Args:
+            stage: Diagnostic stage identifying this body projection pass.
+            timestep_s: Physical duration represented by the native step, in seconds.
         """
         projector = self._collision_projector
         if projector is None:
@@ -1074,6 +1210,9 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             positions_mm,
             corrected_mm,
             outward_normals,
+            body_projection_displacement_mm=body_corrected_mm - positions_mm,
+            body_projection_normals=body_normals,
+            timestep_s=timestep_s,
         )
 
     def _apply_position_corrections(
@@ -1084,8 +1223,11 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         correction_directions: FloatArray,
         *,
         skip_zero_directions: bool = False,
+        body_projection_displacement_mm: FloatArray | None = None,
+        body_projection_normals: FloatArray | None = None,
+        timestep_s: float | None = None,
     ) -> None:
-        """Apply projected positions and remove velocity into contact normals.
+        """Apply projected positions, normal response, and projection friction.
 
         Args:
             particles: Native PBD particle collection receiving corrected values.
@@ -1093,6 +1235,9 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             corrected_mm: Projected particle positions in FreeCAD millimetres.
             correction_directions: Per-particle outward or separation directions.
             skip_zero_directions: Preserve velocity when a contact direction is zero.
+            body_projection_displacement_mm: Body-only projected displacement in millimetres.
+            body_projection_normals: Outward normals associated with body projection.
+            timestep_s: Duration represented by the projection pass, in seconds.
         """
         moved_indices = np.flatnonzero(np.linalg.norm(corrected_mm - positions_mm, axis=1) > 1e-7)
         pinned = set(self._pin_indices)
@@ -1112,10 +1257,49 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             if skip_zero_directions and float(np.linalg.norm(normal)) <= 1e-10:
                 continue
             normal_pbd = np.asarray((normal[0], normal[2], normal[1]), dtype=np.float64)
-            velocity = np.asarray(particles.getVelocity(index), dtype=np.float64)
+            velocity = np.asarray(particles.getVelocity(index), dtype=np.float64).copy()
+            velocity_changed = False
             inward_speed = float(np.dot(velocity, normal_pbd))
             if inward_speed < 0.0:
-                particles.setVelocity(index, velocity - inward_speed * normal_pbd)
+                velocity -= inward_speed * normal_pbd
+                velocity_changed = True
+
+            if (
+                body_projection_displacement_mm is not None
+                and body_projection_normals is not None
+                and timestep_s is not None
+                and timestep_s > 0.0
+                and self._friction_coefficient > 0.0
+            ):
+                body_normal = np.asarray(
+                    body_projection_normals[index],
+                    dtype=np.float64,
+                ).copy()
+                body_normal_length = float(np.linalg.norm(body_normal))
+                if body_normal_length > 1e-10:
+                    body_normal /= body_normal_length
+                    correction_mm = np.asarray(
+                        body_projection_displacement_mm[index],
+                        dtype=np.float64,
+                    )
+                    normal_correction_mm = max(0.0, float(np.dot(correction_mm, body_normal)))
+                    normal_correction_speed = normal_correction_mm / (_MM * timestep_s)
+                    body_normal_pbd = np.asarray(
+                        (body_normal[0], body_normal[2], body_normal[1]),
+                        dtype=np.float64,
+                    )
+                    tangent_velocity = (
+                        velocity - float(np.dot(velocity, body_normal_pbd)) * body_normal_pbd
+                    )
+                    tangent_speed = float(np.linalg.norm(tangent_velocity))
+                    friction_speed = self._friction_coefficient * normal_correction_speed
+                    if tangent_speed > 1e-10 and friction_speed > 0.0:
+                        friction_reduction = min(tangent_speed, friction_speed)
+                        velocity -= tangent_velocity * (friction_reduction / tangent_speed)
+                        velocity_changed = True
+
+            if velocity_changed:
+                particles.setVelocity(index, velocity)
 
     def _emit_stitch_gap_diagnostic(self, stage: str) -> None:
         """Report exact native stitch-pair gaps without changing simulation state."""
@@ -1352,7 +1536,11 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         )
         return metrics
 
-    def _resolve_inter_cloth_body_contacts(self) -> None:
+    def _resolve_inter_cloth_body_contacts(
+        self,
+        *,
+        timestep_s: float = 1.0 / 60.0,
+    ) -> None:
         """Reconcile bounded cloth/body contact corrections until both remain clear.
 
         The final mannequin projection can move one garment into another. Apply a
@@ -1395,7 +1583,10 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
                     )[:, (0, 2, 1)]
                     * _MM
                 )
-            self._project_collision_positions(stage=f"reconcile-{pass_index + 1}")
+            self._project_collision_positions(
+                stage=f"reconcile-{pass_index + 1}",
+                timestep_s=timestep_s,
+            )
             self._emit_stitch_gap_diagnostic(f"reconcile-{pass_index + 1}-after-body")
             if before_body_positions is not None and particles is not None:
                 after_body_positions = (
@@ -1491,16 +1682,6 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
         # Python binding does not expose the vector-parameter setter, so retain
         # the library default and apply only the difference as a velocity kick.
         default_gravity = np.asarray((0.0, -9.81, 0.0), dtype=np.float64)
-        gravity_delta_velocity = (gravity_pbd - default_gravity) * float(dt)
-        if np.any(gravity_delta_velocity):
-            particles = self._model.getParticles()
-            for index in range(self._particle_count):
-                if particles.getMass(index) == 0.0:
-                    continue
-                velocity = np.asarray(particles.getVelocity(index), dtype=np.float64)
-                particles.setVelocity(index, velocity + gravity_delta_velocity)
-
-        self._pbd.TimeManager.getCurrent().setTimeStepSize(float(dt))
         timestep = self._sim.getTimeStep()
         timestep.setValueUInt(
             self._pbd.TimeStepController.MAX_ITERATIONS,
@@ -1510,28 +1691,83 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             self._pbd.TimeStepController.MAX_ITERATIONS_V,
             int(iterations),
         )
+        collision_triangle_count = (
+            len(self._collision_surface.triangles) if self._collision_surface is not None else 0
+        )
+        # A coarse closed blocker can be thinner than the distance a fast sheet
+        # travels during one native batch. Run those targets one native substep at
+        # a time and project between them; otherwise the sheet can tunnel entirely
+        # through the target before the post-step projection gets a chance to run.
+        collision_projector = getattr(self, "_collision_projector", None)
+        collision_substeps = (
+            self._substeps
+            if collision_projector is not None
+            and collision_triangle_count <= 64
+            and self._substeps > 1
+            else 1
+        )
+        if collision_substeps > 1:
+            timestep.setValueUInt(self._pbd.TimeStepController.NUM_SUB_STEPS, 1)
+        solver_dt = float(dt) / float(collision_substeps)
         diagnostics = os.environ.get("CLOTH_INTER_CLOTH_DIAGNOSTICS") == "1"
         stage_started = time.perf_counter()
         if diagnostics:
             _emit_diagnostic(
-                f"cloth-pbd-native-step-start particles={self._particle_count} dt={float(dt):.6f}"
+                "cloth-pbd-native-step-start "
+                f"particles={self._particle_count} dt={float(dt):.6f} "
+                f"collision_substeps={collision_substeps}"
             )
-        timestep.step(self._model)
+            _emit_diagnostic("cloth-pbd-first-body-projection-start")
+        for substep_index in range(collision_substeps):
+            gravity_delta_velocity = (gravity_pbd - default_gravity) * solver_dt
+            if np.any(gravity_delta_velocity):
+                particles = self._model.getParticles()
+                for index in range(self._particle_count):
+                    if particles.getMass(index) == 0.0:
+                        continue
+                    velocity = np.asarray(particles.getVelocity(index), dtype=np.float64)
+                    particles.setVelocity(index, velocity + gravity_delta_velocity)
+
+            self._pbd.TimeManager.getCurrent().setTimeStepSize(solver_dt)
+            timestep.step(self._model)
+            if diagnostics and self._inter_cloth_groups:
+                from freecad_cloth.simulation.InterClothContact import measure_inter_cloth_contacts
+
+                native_vertices = np.asarray(
+                    self._model.getParticles().getVertices(),
+                    dtype=np.float64,
+                )
+                native_positions_mm = native_vertices[:, (0, 2, 1)] * _MM
+                pre_body_count, pre_body_penetration_mm = measure_inter_cloth_contacts(
+                    native_positions_mm,
+                    self._inter_cloth_groups,
+                    clearance_mm=self._inter_cloth_clearance_mm,
+                )
+                _emit_diagnostic(
+                    "cloth-pbd-inter-cloth-after-native-before-body "
+                    f"contacts={pre_body_count} "
+                    f"maximum_penetration_mm={pre_body_penetration_mm:.4f}"
+                )
+            if collision_substeps > 1:
+                self._project_collision_positions(
+                    stage=f"pre-inter-cloth-substep-{substep_index + 1}",
+                    timestep_s=solver_dt,
+                )
+        if collision_substeps == 1:
+            self._project_collision_positions(
+                stage="pre-inter-cloth",
+                timestep_s=solver_dt,
+            )
         if diagnostics:
             _emit_diagnostic(
                 f"cloth-pbd-native-step-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
             )
             self._emit_stitch_gap_diagnostic("after-native")
-        self._inter_cloth_metrics_before_body_projection = None
-        stage_started = time.perf_counter()
-        if diagnostics:
-            _emit_diagnostic("cloth-pbd-first-body-projection-start")
-        self._project_collision_positions(stage="pre-inter-cloth")
-        if diagnostics:
             _emit_diagnostic(
                 f"cloth-pbd-first-body-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
             )
             self._emit_stitch_gap_diagnostic("after-first-body")
+        self._inter_cloth_metrics_before_body_projection = None
         stage_started = time.perf_counter()
         self._project_inter_cloth_positions()
         self._inter_cloth_metrics_before_body_projection = self._inter_cloth_metrics
@@ -1548,20 +1784,32 @@ class PositionBasedDynamicsBackend(ClothSimulationBackend):
             stage_started = time.perf_counter()
             if diagnostics:
                 _emit_diagnostic("cloth-pbd-final-body-projection-start")
-            self._project_collision_positions(stage="post-inter-cloth")
+            self._project_collision_positions(
+                stage="post-inter-cloth",
+                timestep_s=solver_dt,
+            )
             if diagnostics:
                 _emit_diagnostic(
                     f"cloth-pbd-final-body-projection-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
                 )
                 self._emit_stitch_gap_diagnostic("after-final-body")
             stage_started = time.perf_counter()
-            self._resolve_inter_cloth_body_contacts()
+            self._resolve_inter_cloth_body_contacts(timestep_s=solver_dt)
             if diagnostics:
                 _emit_diagnostic(
                     f"cloth-pbd-residual-measure-finish elapsed_s={time.perf_counter() - stage_started:.2f}"
                 )
                 self._emit_stitch_gap_diagnostic("after-body-reconciliation")
         self._time += float(dt)
+
+    @property
+    def friction_coefficient(self) -> float:
+        """Return the fabric-to-mannequin friction coefficient used by native contacts.
+
+        Returns:
+            The finite normalized coefficient applied to native cloth/body contacts.
+        """
+        return self._friction_coefficient
 
     def reset(self) -> None:
         """Rebuild PositionBasedDynamics from the original input model."""

@@ -44,6 +44,16 @@ def test_sketcher_acceptance_uses_freecad_startup_workbench_registration() -> No
     )
 
 
+def test_sketcher_acceptance_stage_logging_and_failure_exit_are_reliable() -> None:
+    """Require a writable stage log and a nonzero process exit on unhandled script errors."""
+    source = (ROOT / "tests" / "freecad_sketcher_acceptance.py").read_text(encoding="utf-8")
+    assert "path.parent.mkdir(parents=True, exist_ok=True)" in source
+    assert "_append_stage_text(callback_traceback.rstrip(" in source
+    assert '_append_stage_text("callback-traceback-begin")' in source
+    assert '_append_stage_text("callback-traceback-end")' in source
+    assert "os._exit(1)" in source
+
+
 def test_canonical_sketcher_acceptance_uses_apprun_without_module_discovery_flags() -> None:
     """Verify canonical Sketcher acceptance uses AppRun and avoids discovery flags."""
     workflow = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_text(

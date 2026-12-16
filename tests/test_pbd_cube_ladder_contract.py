@@ -13,11 +13,10 @@ def test_cube_ladder_contract_is_gate_and_frozen() -> None:
     )
 
     for case_id in (
-        "rung-1-cube-pinned",
-        "rung-2-cube-unpinned",
-        "rung-3-cube-two-piece-no-seam",
-        "rung-4-cube-two-piece-small-seam",
-        "rung-5-cube-two-piece-large-seam",
+        "rung-1-cube-free-drape",
+        "rung-2-cube-two-piece-no-seam",
+        "rung-3-cube-two-piece-small-seam",
+        "rung-4-cube-two-piece-large-seam",
     ):
         assert case_id in source
 
@@ -39,6 +38,21 @@ def test_cube_ladder_contract_is_gate_and_frozen() -> None:
     assert "before-support-helper-import" in source
     assert "after-support-helper-import" in source
     assert '"right_x": 20.0' in source
+    assert '"pin_mode": "Automatic"' not in source
+    assert "rung-1-cube-pinned" not in source
+    assert 'scene.PinMode = "None"' in HELPERS
+    assert "native solver contains forbidden fixed particles" in HELPERS
+    assert '"pin_count": 0' in HELPERS
+    validator = (ROOT / "tools" / "ci" / "validate_manifests.py").read_text(encoding="utf-8")
+    assert "DIAGNOSTIC_CASE_COUNT = 4" in validator
+    assert 'record.get("case", {}).get("pin_mode") != "None"' in validator
+    assert 'record.get("solver", {}).get("pin_count") != 0' in validator
+    assert '"cube-ladder-manifest.json", 4' in validator
+    assert '"avatar-ladder-manifest.json", 4' in validator
+    assert "rung-1-cube-free-drape/step-000.png" in workflow
+    assert "rung-1-cube-pinned" not in workflow
+    assert "rung-6-avatar-pinned" not in workflow
+
     # The canonical job owns the full ladder gate and uploads the frozen evidence.
     assert "simulation-ladder:" in workflow
     assert "test-script: tests/freecad_pbd_cube_ladder.py" in workflow
