@@ -589,7 +589,7 @@ def test_multi_garment_shirt_uses_stable_side_lines_and_a_simple_armhole_profile
     assert "SHIRT_NECKLINE_SCOOP_RATIO = 0.10" in source
     assert "SKIRT_HEM_BODY_STANDOFF_X_MM = 16.0" in source
     assert "SKIRT_REST_SHAPE_EASE_MM = 8.0" in source
-    assert "WAISTBAND_REST_SHAPE_EASE_MM = 20.0" in source
+    assert "WAISTBAND_REST_SHAPE_EASE_MM = 40.0" in source
     assert "MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM = 200.0" in source
     assert "scene.GarmentRestShapeEaseByPiece = [" in source
     assert "particle_piece_by_index: dict[int, str] = {}" in source
