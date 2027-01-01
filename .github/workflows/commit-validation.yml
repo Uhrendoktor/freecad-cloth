@@ -3,6 +3,10 @@ run-name: PR and merge validation
 
 # One full-validation path for ordinary PR heads and merge-queue candidates.
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/commit-validation.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
   merge_group:
@@ -153,3 +157,34 @@ jobs:
       diagnostic_controls: false
       pr_number: ""
       runner_target: ${{ vars.FREECAD_CUDA_RUNNER_GROUP != '' && format('{{"group":"{0}"}}', vars.FREECAD_CUDA_RUNNER_GROUP) || '"ubuntu-latest"' }}
+
+
+  delete-merged-cleanup-ref:
+    name: Delete branch belonging to merged cleanup PR
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'RUN DELETE MERGED CLEANUP REF')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Verify the exact merged PR head and delete its branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="maintenance/repo-cleanup-20270101"
+          expected_sha="e908675ec04751544412c4eda8ea86e0a6fbd8b0"
+          remote_sha="$(git ls-remote --heads origin "refs/heads/$branch" | awk 'NR == 1 {print $1}')"
+          if [[ -z "$remote_sha" ]]; then
+            echo "already-absent: $branch"
+            exit 0
+          fi
+          if [[ "$remote_sha" != "$expected_sha" ]]; then
+            echo "refused-changed-head: $branch expected=$expected_sha actual=$remote_sha"
+            exit 1
+          fi
+          git push origin --delete "$branch"
+          echo "deleted-merged-pr-head: $branch"
