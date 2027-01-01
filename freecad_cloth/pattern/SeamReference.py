@@ -422,7 +422,7 @@ def resolve_edge_reference(
             if reference.signature.startswith(NATIVE_SIGNATURE_PREFIX_V2)
             else edge_signature(points, provenance=provenance)
         )
-    except (ValueError, TypeError, IndexError, OverflowError) as exc:
+    except (ValueError, TypeError, IndexError, KeyError, OverflowError) as exc:
         msg = f"semantic edge reference {reference.edge_id} has invalid current geometry/provenance"
         raise ChangedEdgeReference(msg) from exc
     if current != reference.signature:
