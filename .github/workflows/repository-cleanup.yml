@@ -1,0 +1,50 @@
+name: Repository cleanup
+run-name: Repository cleanup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/scripts/repository_cleanup.py"
+      - ".github/workflows/repository-cleanup.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Inventory candidates without deleting
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: repository-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Prune stale merged branches and old workflow runs
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'RUN REPO CLEANUP')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Run conservative retention cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'DRY RUN')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile .github/scripts/repository_cleanup.py
+          if [[ "$DRY_RUN" == "true" ]]; then
+            python3 .github/scripts/repository_cleanup.py --dry-run
+          else
+            python3 .github/scripts/repository_cleanup.py
+          fi
