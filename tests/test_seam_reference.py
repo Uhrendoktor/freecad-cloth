@@ -196,6 +196,34 @@ def test_changed_geometry_never_retargets_reference() -> None:
     assert resolve_edge_reference_status(reference, changed) == (False, "changed")
 
 
+def test_malformed_current_geometry_reports_changed_reference() -> None:
+    """Invalid current geometry must not escape the seam-status API."""
+    reference = _reference()
+    malformed_edges = (
+        _edge(points=((0.0, 0.0),)),
+        _edge(points=(cast(_Point2D, (0.0,)), (10.0, 0.0))),
+    )
+
+    for edge in malformed_edges:
+        with pytest.raises(ChangedEdgeReference, match="invalid current geometry/provenance"):
+            resolve_edge_reference(reference, (edge,))
+        assert resolve_edge_reference_status(reference, (edge,)) == (False, "changed")
+
+
+def test_native_v2_malformed_provenance_reports_changed_reference() -> None:
+    """Malformed or degenerate native samples are invalid semantic references."""
+    points = ((0.0, 0.0), (10.0, 0.0))
+    reference = capture_edge_reference_v2("front", "front:edge:2", points, _provenance(points))
+    degenerate = ((0.0, 0.0), (0.0, 0.0))
+    non_finite = ((0.0, 0.0), (math.nan, 0.0))
+    for samples in (degenerate, non_finite):
+        edge = _edge(points=points)
+        edge["provenance"] = _provenance(samples)
+        with pytest.raises(ChangedEdgeReference, match="invalid current geometry/provenance"):
+            resolve_edge_reference(reference, (edge,))
+        assert resolve_edge_reference_status(reference, (edge,)) == (False, "changed")
+
+
 def test_other_piece_with_same_edge_id_does_not_match() -> None:
     """Keep same-spelled semantic IDs isolated to their owning PatternPiece."""
     reference = _reference()
