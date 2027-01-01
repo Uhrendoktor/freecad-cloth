@@ -81,11 +81,16 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Create isolated cleanup verification environment
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/maintenance-venv"
+          "$RUNNER_TEMP/maintenance-venv/bin/python" -m pip install --disable-pip-version-check pytest
       - name: Verify cleanup script and retention contracts
         run: |
           set -euo pipefail
-          python3 -m compileall -q tools/ci/maintenance_cleanup.py
-          python3 - <<'PY'
+          "$RUNNER_TEMP/maintenance-venv/bin/python" -m compileall -q tools/ci/maintenance_cleanup.py
+          "$RUNNER_TEMP/maintenance-venv/bin/python" - <<'PY'
           import runpy
 
           tests = runpy.run_path("tests/test_ci_configuration.py")
@@ -103,7 +108,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: timeout --signal=TERM --kill-after=5s 600s python3 tools/ci/maintenance_cleanup.py --branches-and-runs-only
+        run: timeout --signal=TERM --kill-after=5s 600s "$RUNNER_TEMP/maintenance-venv/bin/python" tools/ci/maintenance_cleanup.py --branches-and-runs-only
 
   required-merge-validation:
     name: Required merge validation
