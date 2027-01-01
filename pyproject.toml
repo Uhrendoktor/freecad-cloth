@@ -49,7 +49,7 @@ dev = [
   "scipy-stubs==1.18.1.1",
   "PySide2-stubs==5.15.2.1.2",
   "PySide6-stubs==6.7.3.0",
-  "hypothesis==6.168.3",
+  "hypothesis==6.179.0",
   "vulture==2.16",
   "crosshair-tool==0.0.114",
   "defusedxml>=0.7.1,<1",
