@@ -46,7 +46,7 @@ dev = [
   "PyYAML>=6,<7",
   "ruff==0.17.6",
   "freecad-stubs==1.0.21",
-  "scipy-stubs==1.18.1.1",
+  "scipy-stubs==1.18.1.3",
   "PySide2-stubs==5.15.2.1.2",
   "PySide6-stubs==6.7.3.0",
   "hypothesis==6.168.3",
