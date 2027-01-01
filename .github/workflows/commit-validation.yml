@@ -188,3 +188,34 @@ jobs:
           fi
           git push origin --delete "$branch"
           echo "deleted-merged-pr-head: $branch"
+
+
+  delete-current-merged-cleanup-marker:
+    name: Delete branch belonging to merged cleanup-marker PR
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'RUN DELETE MERGED CLEANUP REF')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Verify the exact merged PR head and delete its branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="maintenance/delete-merged-cleanup-ref-20270101"
+          expected_sha="f86bba517aa6acb119ef084949587fa8e6fc7518"
+          remote_sha="$(git ls-remote --heads origin "refs/heads/$branch" | awk 'NR == 1 {print $1}')"
+          if [[ -z "$remote_sha" ]]; then
+            echo "already-absent: $branch"
+            exit 0
+          fi
+          if [[ "$remote_sha" != "$expected_sha" ]]; then
+            echo "refused-changed-head: $branch expected=$expected_sha actual=$remote_sha"
+            exit 1
+          fi
+          git push origin --delete "$branch"
+          echo "deleted-merged-pr-head: $branch"
