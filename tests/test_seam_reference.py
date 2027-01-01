@@ -202,6 +202,7 @@ def test_malformed_current_geometry_reports_changed_reference() -> None:
     malformed_edges = (
         _edge(points=((0.0, 0.0),)),
         _edge(points=(cast(_Point2D, (0.0,)), (10.0, 0.0))),
+        _edge(points=(cast(_Point2D, {"x": 0.0, "y": 0.0}), (10.0, 0.0))),
     )
 
     for edge in malformed_edges:
