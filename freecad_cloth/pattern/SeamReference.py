@@ -394,7 +394,7 @@ def resolve_edge_reference(
 
     Raises:
         MissingEdgeReference: If the referenced semantic edge no longer exists.
-        ChangedEdgeReference: If current geometry or provenance differs from the saved signature."""
+        ChangedEdgeReference: If current geometry or provenance is invalid or differs from the saved signature."""
     candidates = [
         edge
         for edge in edges
@@ -416,11 +416,15 @@ def resolve_edge_reference(
     ):
         msg = f"semantic edge reference {reference.edge_id} lacks native Sketcher provenance"
         raise ChangedEdgeReference(msg)
-    current = (
-        edge_signature_v2(points, provenance=provenance)
-        if reference.signature.startswith(NATIVE_SIGNATURE_PREFIX_V2)
-        else edge_signature(points, provenance=provenance)
-    )
+    try:
+        current = (
+            edge_signature_v2(points, provenance=provenance)
+            if reference.signature.startswith(NATIVE_SIGNATURE_PREFIX_V2)
+            else edge_signature(points, provenance=provenance)
+        )
+    except (ValueError, TypeError, IndexError, KeyError, OverflowError) as exc:
+        msg = f"semantic edge reference {reference.edge_id} has invalid current geometry/provenance"
+        raise ChangedEdgeReference(msg) from exc
     if current != reference.signature:
         msg = f"semantic edge reference {reference.edge_id} geometry/provenance changed"
         raise ChangedEdgeReference(msg)
