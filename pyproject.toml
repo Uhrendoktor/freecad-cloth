@@ -54,7 +54,7 @@ dev = [
   "crosshair-tool==0.0.114",
   "defusedxml>=0.7.1,<1",
   "ast-grep-cli==0.51.3",
-  "ty==0.0.109",
+  "ty==1.5.0",
   "matplotlib>=3.9,<4",
 ]
 
