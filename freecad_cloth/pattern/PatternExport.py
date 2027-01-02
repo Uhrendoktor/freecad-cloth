@@ -60,7 +60,7 @@ def _fmt(value: float) -> str:
 
 
 def _dim(value: float) -> str:
-    """Format a physical dimension without unnecessary trailing zeroes.
+    """Format a physical dimension at viewBox precision without trailing zeroes.
 
     Args:
         value: Dimension expressed in the validated export unit.
@@ -68,7 +68,7 @@ def _dim(value: float) -> str:
     Returns:
         Compact decimal representation suitable for SVG dimension attributes.
     """
-    return f"{float(value):g}"
+    return _fmt(value).rstrip("0").rstrip(".")
 
 
 def _validate_units(units: str) -> str:
