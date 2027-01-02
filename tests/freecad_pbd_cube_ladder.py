@@ -171,36 +171,29 @@ def _add_seam(doc, piece_a, piece_b, seam_id="cube-seam"):
 
 def _case_spec(case_id):
     table = {
-        "rung-1-cube-pinned": {
+        "rung-1-cube-free-drape": {
             "rung": 1,
-            "piece_count": 1,
-            "pin_mode": "Automatic",
-            "seam_mode": "none",
-            "right_x": None,
-        },
-        "rung-2-cube-unpinned": {
-            "rung": 2,
             "piece_count": 1,
             "pin_mode": "None",
             "seam_mode": "none",
             "right_x": None,
         },
-        "rung-3-cube-two-piece-no-seam": {
-            "rung": 3,
+        "rung-2-cube-two-piece-no-seam": {
+            "rung": 2,
             "piece_count": 2,
             "pin_mode": "None",
             "seam_mode": "none",
             "right_x": -60.0,
         },
-        "rung-4-cube-two-piece-small-seam": {
-            "rung": 4,
+        "rung-3-cube-two-piece-small-seam": {
+            "rung": 3,
             "piece_count": 2,
             "pin_mode": "None",
             "seam_mode": "small",
             "right_x": -59.5,
         },
-        "rung-5-cube-two-piece-large-seam": {
-            "rung": 5,
+        "rung-4-cube-two-piece-large-seam": {
+            "rung": 4,
             "piece_count": 2,
             "pin_mode": "None",
             "seam_mode": "large",
@@ -324,7 +317,7 @@ def _run_ladder_case(case_id):
             contact_mode="cube-diagnostic",
             extra_control={},
             notes=(
-                "progressive cube simulation ladder; fixed PositionBasedDynamics backend; "
+                "progressive pin-free cube simulation ladder; fixed PositionBasedDynamics backend; "
                 "solver/collision budgets unchanged; release gate unaffected"
             ),
         )
@@ -345,21 +338,19 @@ def main() -> int:
         manifest_name="cube-ladder-manifest.json",
         strongest_alternative="target/contact behavior is sound; seam/rest-state integration is causal",
         case_ids=(
-            "rung-1-cube-pinned",
-            "rung-2-cube-unpinned",
-            "rung-3-cube-two-piece-no-seam",
-            "rung-4-cube-two-piece-small-seam",
-            "rung-5-cube-two-piece-large-seam",
+            "rung-1-cube-free-drape",
+            "rung-2-cube-two-piece-no-seam",
+            "rung-3-cube-two-piece-small-seam",
+            "rung-4-cube-two-piece-large-seam",
         ),
         ordered_cases=(
-            ("rung-1-cube-pinned", 1),
-            ("rung-2-cube-unpinned", 2),
-            ("rung-3-cube-two-piece-no-seam", 3),
-            ("rung-4-cube-two-piece-small-seam", 4),
-            ("rung-5-cube-two-piece-large-seam", 5),
+            ("rung-1-cube-free-drape", 1),
+            ("rung-2-cube-two-piece-no-seam", 2),
+            ("rung-3-cube-two-piece-small-seam", 3),
+            ("rung-4-cube-two-piece-large-seam", 4),
         ),
-        single_piece_rungs=(1, 2),
-        no_seam_two_piece_rungs=(3,),
+        single_piece_rungs=(1,),
+        no_seam_two_piece_rungs=(2,),
         run_case=_run_ladder_case,
         output_directory=OUT,
         boot=_boot,

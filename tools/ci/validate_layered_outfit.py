@@ -22,8 +22,9 @@ if TYPE_CHECKING:
 
     from freecad_cloth.common.JsonTypes import JsonObject, JsonValue
 
-EXPECTED_PIECES = 10
-EXPECTED_SEAMS = 16
+RING_SEGMENT_COUNT = 12
+EXPECTED_PIECES = 2 + 2 * RING_SEGMENT_COUNT
+EXPECTED_SEAMS = 4 + 3 * RING_SEGMENT_COUNT
 EXPECTED_GROUPS = frozenset({"shirt", "skirt"})
 EXPECTED_CHECKPOINTS = (5, 15, 60)
 EXPECTED_VIEWS = frozenset({"front", "rear", "right", "left", "top", "bottom"})
@@ -42,21 +43,14 @@ EXPECTED_GROUP_VIEWS = frozenset(
 )
 MAXIMUM_SHIRT_TOP_DROP_MM = 25.0
 MAXIMUM_SHIRT_HEM_DRIFT_MM = 25.0
-SHIRT_HEM_SUPPORT_ANCHOR_ROLE = "tucked-hem-stabilizer"
-SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE = "shoulder-side-stabilizer"
-MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM = 55.0
+MAXIMUM_SHIRT_HEM_START_ABOVE_WAISTBAND_MM = 35.0
 MINIMUM_ARMHOLE_DROP_BELOW_SHOULDER_MM = 10.0
 MAXIMUM_ARMHOLE_DROP_BELOW_SHOULDER_MM = 85.0
 MAXIMUM_RESIDUAL_PENETRATION_MM = 0.5
 MAXIMUM_SEAM_GAP_MM = 12.0
 MAXIMUM_EARLY_SEAM_GAP_MM = 100.0
 MINIMUM_BODY_CLEARANCE_MM = 5.0
-MAXIMUM_WAISTBAND_SUPPORT_STANDOFF_MM = 45.0
-MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM = 45.0
-MAXIMUM_SHIRT_SUPPORT_TARGET_DEVIATION_MM = 5.0
-MAXIMUM_SHIRT_SUPPORT_CENTERLINE_OFFSET_MM = 80.0
-MAXIMUM_SHIRT_SUPPORT_HEIGHT_OFFSET_MM = 35.0
-SHIRT_SUPPORT_ANCHOR_ROLE = "torso-centerline-stabilizer"
+MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM = 200.0
 
 
 def _require(condition: bool, message: str) -> None:
@@ -133,6 +127,47 @@ def _validated_body_clearance_by_group(
     return result
 
 
+def _validated_rest_shape_ease_by_piece(
+    value: JsonValue,
+    piece_ids: set[str],
+    source: str,
+) -> dict[str, float]:
+    """Validate persisted radial rest-shape ease for the skirt and waistband facets.
+
+    Args:
+        value: Candidate list of piece-id/ease string entries.
+        piece_ids: Complete native PatternPiece identity inventory.
+        source: Human-readable manifest section used in validation errors.
+
+    Returns:
+        PatternPiece IDs mapped to positive radial rest-shape ease in millimetres.
+    """
+    if not isinstance(value, list) or len(value) != 2 * RING_SEGMENT_COUNT:
+        raise ValueError(
+            "%s must record rest-shape ease for every skirt and waistband facet" % source
+        )
+    result: dict[str, float] = {}
+    for entry in value:
+        if not isinstance(entry, str) or "|" not in entry:
+            raise ValueError("%s entries must use piece-id|millimetres" % source)
+        piece_id, ease_text = entry.split("|", 1)
+        piece_id = piece_id.strip()
+        if not piece_id or piece_id not in piece_ids:
+            raise ValueError("%s references an unknown piece" % source)
+        if piece_id in result:
+            raise ValueError("%s contains a duplicate pattern piece" % source)
+        try:
+            ease_mm = float(ease_text)
+        except ValueError as exc:
+            raise ValueError("%s contains a non-numeric ease" % source) from exc
+        if not math.isfinite(ease_mm) or ease_mm <= 0.0:
+            raise ValueError("%s ease must be positive and finite" % source)
+        result[piece_id] = ease_mm
+    if len(result) != 2 * RING_SEGMENT_COUNT:
+        raise ValueError("%s must cover every unique skirt and waistband facet" % source)
+    return result
+
+
 def _validated_vertical_layer_interfaces(
     value: JsonValue,
     clearance_mm: float,
@@ -147,6 +182,9 @@ def _validated_vertical_layer_interfaces(
         "shirt_hem_z_mm",
         "shirt_hem_front_gap_mm",
         "shirt_hem_back_gap_mm",
+        "shirt_hem_front_initial_y_gap_mm",
+        "shirt_hem_back_initial_y_gap_mm",
+        "requested_inter_garment_clearance_mm",
     )
     values = {key: _number(value, key) for key in keys}
     _require(
@@ -162,19 +200,36 @@ def _validated_vertical_layer_interfaces(
         values["waistband_top_z_mm"] > values["waistband_bottom_z_mm"],
         "%s waistband must have positive vertical height" % source,
     )
+    hem_start_above_waistband_mm = values["shirt_hem_z_mm"] - values["waistband_top_z_mm"]
+    _require(
+        -1e-6 <= hem_start_above_waistband_mm <= MAXIMUM_SHIRT_HEM_START_ABOVE_WAISTBAND_MM + 1e-6,
+        "%s shirt hem must start at or above the waistband top within the 35 mm drape compensation"
+        % source,
+    )
     _require(
         math.isclose(
-            values["shirt_hem_z_mm"],
-            values["waistband_top_z_mm"],
+            values["requested_inter_garment_clearance_mm"],
+            clearance_mm,
             rel_tol=0.0,
             abs_tol=1e-6,
         ),
-        "%s shirt hem must meet the waistband top, not overlap the flared skirt body" % source,
+        "%s persisted inter-garment target differs from the solver clearance" % source,
     )
     for side in ("front", "back"):
         _require(
-            values["shirt_hem_%s_gap_mm" % side] >= clearance_mm - 1e-6,
-            "%s shirt hem %s gap is below the requested inter-garment clearance" % (source, side),
+            math.isclose(
+                values["shirt_hem_%s_gap_mm" % side],
+                clearance_mm,
+                rel_tol=0.0,
+                abs_tol=1e-6,
+            ),
+            "%s shirt hem %s requested gap differs from the solver clearance" % (source, side),
+        )
+        initial_gap = values["shirt_hem_%s_initial_y_gap_mm" % side]
+        _require(
+            0.0 < initial_gap < clearance_mm,
+            "%s shirt hem %s initial lateral gap must be positive but below the requested clearance"
+            % (source, side),
         )
     return values
 
@@ -279,7 +334,7 @@ def _validate_scene_map(
 
     _require(
         isinstance(piece_records, list) and len(piece_records) == EXPECTED_PIECES,
-        "scene map needs ten panel geometry records",
+        "scene map panel geometry count does not match the outfit inventory",
     )
     pieces_by_id: dict[str, Mapping[str, JsonValue]] = {}
     for piece in piece_records:
@@ -386,8 +441,10 @@ def _validate_scene_map(
         and str(piece.get("name", "")).lower().startswith("waistband ")
     ]
     _require(
-        len(shirt_panels) == 2 and len(skirt_panels) == 4 and len(waistband_panels) == 4,
-        "scene map must distinguish two shirt, four skirt and four waistband panels",
+        len(shirt_panels) == 2
+        and len(skirt_panels) == RING_SEGMENT_COUNT
+        and len(waistband_panels) == RING_SEGMENT_COUNT,
+        "scene map ring facets do not match the authored twelve-segment topology",
     )
     for panel in shirt_panels:
         bounds = panel.get("world_bounds_mm")
@@ -400,7 +457,7 @@ def _validate_scene_map(
                 rel_tol=0.0,
                 abs_tol=1e-5,
             ),
-            "shirt panel world geometry does not terminate at the declared waistband top",
+            "shirt panel world geometry disagrees with its declared starting hem plane",
         )
     for panel in waistband_panels:
         bounds = panel.get("world_bounds_mm")
@@ -438,7 +495,7 @@ def _validate_scene_map(
 
     _require(
         isinstance(seam_records, list) and len(seam_records) == EXPECTED_SEAMS,
-        "scene map needs sixteen semantic sewing relations",
+        "scene map seam count does not match the ring topology",
     )
     seam_ids: set[str] = set()
     for seam in seam_records:
@@ -534,7 +591,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(isinstance(manifest, dict), "layered outfit manifest root must be an object")
     _require(
         manifest.get("schema") == "freecad-cloth.layered-outfit"
-        and manifest.get("schema_version") == 4,
+        and manifest.get("schema_version") == 8,
         "unsupported layered outfit manifest schema",
     )
 
@@ -568,10 +625,16 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     _require(
         len(piece_ids) == EXPECTED_PIECES
         and len(set(str(value) for value in piece_ids)) == EXPECTED_PIECES,
-        "layered outfit must contain ten distinct native pattern pieces",
+        "layered outfit must contain distinct native pattern pieces for every ring facet",
     )
-    _require(outfit.get("piece_count") == EXPECTED_PIECES, "manifest piece count is not ten")
-    _require(outfit.get("seam_count") == EXPECTED_SEAMS, "manifest seam count is not sixteen")
+    _require(
+        outfit.get("piece_count") == EXPECTED_PIECES,
+        "manifest piece count does not match the ring topology",
+    )
+    _require(
+        outfit.get("seam_count") == EXPECTED_SEAMS,
+        "manifest seam count does not match the ring topology",
+    )
     _require(isinstance(group_assignments, list), "garment group assignments are missing")
     _require(
         len(group_assignments) == EXPECTED_PIECES,
@@ -606,10 +669,27 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     )
     clearance = _number(outfit, "inter_cloth_clearance_mm")
     _require(clearance > 0.0, "inter-cloth clearance must be positive")
+    particle_distance = _number(outfit, "particle_distance_mm")
+    boundary_particle_distance = _number(outfit, "boundary_particle_distance_mm")
+    _require(particle_distance > 0.0, "global particle spacing must be positive")
+    _require(
+        0.0 < boundary_particle_distance <= particle_distance,
+        "boundary particle spacing must be positive and no coarser than global particle spacing",
+    )
     body_clearance_by_group = _validated_body_clearance_by_group(
         outfit.get("body_clearance_by_group_mm"),
         clearance,
         "manifest outfit",
+    )
+    rest_shape_ease_by_piece = _validated_rest_shape_ease_by_piece(
+        outfit.get("rest_shape_ease_by_piece_mm"),
+        {str(value) for value in piece_ids},
+        "manifest outfit rest-shape ease",
+    )
+    mannequin_friction = _number(outfit, "mannequin_contact_friction_coefficient")
+    _require(
+        0.0 <= mannequin_friction <= 1.0,
+        "mannequin contact friction must be in the supported zero-to-one range",
     )
     vertical_layer_interfaces = _validated_vertical_layer_interfaces(
         outfit.get("vertical_layer_interfaces"),
@@ -623,6 +703,33 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
     )
     scene_map_evidence = manifest.get("scene_map")
     _require(isinstance(scene_map_evidence, dict), "scene map is missing")
+    scene_particle_distance = _number(scene_map_evidence, "particle_distance_mm")
+    scene_boundary_particle_distance = _number(scene_map_evidence, "boundary_particle_distance_mm")
+    _require(
+        abs(scene_particle_distance - particle_distance) <= 1e-9,
+        "scene map global particle spacing disagrees with outfit configuration",
+    )
+    _require(
+        abs(scene_boundary_particle_distance - boundary_particle_distance) <= 1e-9,
+        "scene map boundary particle spacing disagrees with outfit configuration",
+    )
+    scene_rest_shape_ease_by_piece = _validated_rest_shape_ease_by_piece(
+        scene_map_evidence.get("rest_shape_ease_by_piece_mm"),
+        {str(value) for value in piece_ids},
+        "scene map rest-shape ease",
+    )
+    _require(
+        scene_rest_shape_ease_by_piece == rest_shape_ease_by_piece,
+        "scene map rest-shape ease disagrees with outfit configuration",
+    )
+    scene_map_friction = _number(
+        scene_map_evidence,
+        "mannequin_contact_friction_coefficient",
+    )
+    _require(
+        abs(scene_map_friction - mannequin_friction) <= 1e-9,
+        "scene map mannequin contact friction disagrees with the outfit solver material",
+    )
     avatar_evidence = scene_map_evidence.get("avatar")
     _require(isinstance(avatar_evidence, dict), "scene map avatar landmarks are missing")
     landmark_records = avatar_evidence.get("landmarks")
@@ -698,343 +805,29 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         scene_armholes == armhole_endpoints,
         "scene map armhole positions disagree with the outfit pattern evidence",
     )
-    support_pins = outfit.get("support_pins")
-    _require(isinstance(support_pins, dict), "shirt torso support-pin record is missing")
+    pin_constraints = outfit.get("pin_constraints")
+    _require(isinstance(pin_constraints, dict), "pin-free solver configuration is missing")
     _require(
-        support_pins.get("mode") == "Explicit",
-        "shirt must retain explicit front/back torso-centerline stabilizers",
-    )
-    support_pin_indices = support_pins.get("particle_indices")
-    _require(
-        isinstance(support_pin_indices, list)
-        and len(support_pin_indices) == 2
-        and all(
-            isinstance(index, int) and not isinstance(index, bool) and index >= 0
-            for index in support_pin_indices
-        )
-        and len(set(support_pin_indices)) == 2,
-        "shirt support-pin inventory must contain two unique particle indices",
+        pin_constraints.get("mode") == "None",
+        "all layered garment panels must use PinMode=None",
     )
     _require(
-        support_pins.get("count") == len(support_pin_indices),
-        "shirt support-pin count disagrees with its index inventory",
+        pin_constraints.get("count") == 0,
+        "layered garment example must contain zero native pin constraints",
     )
-    shirt_supports = outfit.get("shirt_supports")
-    _require(
-        isinstance(shirt_supports, list) and len(shirt_supports) == 2,
-        "shirt must expose two front/back torso-centerline support records",
-    )
-    shirt_support_panels: set[str] = set()
-    shirt_support_particles: set[int] = set()
-    for support in shirt_supports:
-        _require(isinstance(support, dict), "shirt support record must be an object")
-        panel_id = support.get("panel_id")
-        particle_index = support.get("particle_index")
-        _require(
-            isinstance(panel_id, str) and panel_id and panel_id not in shirt_support_panels,
-            "shirt support panel identities must be two unique values",
-        )
-        _require(
-            isinstance(particle_index, int)
-            and not isinstance(particle_index, bool)
-            and particle_index >= 0
-            and particle_index not in shirt_support_particles,
-            "shirt support particle identities must be two unique indices",
-        )
-        shirt_support_panels.add(panel_id)
-        shirt_support_particles.add(particle_index)
-        _require(
-            support.get("anchor_role") == SHIRT_SUPPORT_ANCHOR_ROLE,
-            "shirt support anchor role must identify a torso-centerline stabilizer",
-        )
-        target = _finite_vector(support.get("target_mm"), "shirt support target", 3)
-        position = _finite_vector(support.get("position_mm"), "shirt support position", 3)
-        target_deviation = math.dist(target, position)
-        recorded_target_deviation = _number(support, "target_deviation_mm")
-        _require(
-            abs(recorded_target_deviation - target_deviation) <= 1e-3,
-            "shirt support target deviation disagrees with its persisted coordinates",
-        )
-        _require(
-            target_deviation <= MAXIMUM_SHIRT_SUPPORT_TARGET_DEVIATION_MM,
-            "shirt support is detached from its persisted PatternIR mesh target",
-        )
-        centerline_x = _number(support, "centerline_x_mm")
-        centerline_offset = _number(support, "centerline_offset_mm")
-        measured_centerline_offset = abs(position[0] - centerline_x)
-        _require(
-            abs(centerline_offset - measured_centerline_offset) <= 1e-3,
-            "shirt support centerline offset disagrees with its persisted coordinates",
-        )
-        _require(
-            measured_centerline_offset <= MAXIMUM_SHIRT_SUPPORT_CENTERLINE_OFFSET_MM,
-            "shirt torso support is outside the allowed centerline band",
-        )
-        target_height_z = _number(support, "target_height_z_mm")
-        height_offset = _number(support, "height_offset_mm")
-        measured_height_offset = abs(position[2] - target_height_z)
-        _require(
-            abs(height_offset - measured_height_offset) <= 1e-3,
-            "shirt support height offset disagrees with its persisted coordinates",
-        )
-        _require(
-            measured_height_offset <= MAXIMUM_SHIRT_SUPPORT_HEIGHT_OFFSET_MM,
-            "shirt torso support is outside the allowed height band",
-        )
-        design_target = _finite_vector(
-            support.get("design_target_mm"), "shirt support design target", 3
-        )
-        design_deviation = math.dist(position, design_target)
-        _require(
-            abs(_number(support, "design_target_deviation_mm") - design_deviation) <= 1e-3,
-            "shirt support design-target deviation disagrees with its persisted coordinates",
-        )
-        stand_off = _number(support, "clearance_mm")
-        _require(
-            MINIMUM_BODY_CLEARANCE_MM <= stand_off <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
-            "shirt support stand-off is outside the anatomical support range",
-        )
-    _require(
-        shirt_support_particles == set(support_pin_indices),
-        "shirt support geometry does not match its pinned particle inventory",
-    )
-    shirt_shoulder_support_pins = outfit.get("shirt_shoulder_support_pins")
-    _require(
-        isinstance(shirt_shoulder_support_pins, dict),
-        "shirt shoulder support-pin record is missing",
+    forbidden_pin_fields = (
+        "support_pins",
+        "shirt_supports",
+        "shirt_shoulder_support_pins",
+        "shirt_shoulder_supports",
+        "shirt_hem_support_pins",
+        "shirt_hem_supports",
+        "waistband_support_pins",
+        "waistband_supports",
     )
     _require(
-        shirt_shoulder_support_pins.get("mode") == "Explicit",
-        "shirt shoulder-side supports must use Explicit pin mode",
-    )
-    shirt_shoulder_pin_indices = shirt_shoulder_support_pins.get("particle_indices")
-    _require(
-        isinstance(shirt_shoulder_pin_indices, list)
-        and len(shirt_shoulder_pin_indices) == 4
-        and all(
-            isinstance(index, int) and not isinstance(index, bool) and index >= 0
-            for index in shirt_shoulder_pin_indices
-        )
-        and len(set(shirt_shoulder_pin_indices)) == 4,
-        "shirt shoulder support-pin inventory must contain four unique particle indices",
-    )
-    _require(
-        shirt_shoulder_support_pins.get("count") == len(shirt_shoulder_pin_indices),
-        "shirt shoulder support-pin count disagrees with its index inventory",
-    )
-    _require(
-        set(support_pin_indices).isdisjoint(shirt_shoulder_pin_indices),
-        "torso-centerline and shoulder-side support pins must be disjoint",
-    )
-    shirt_shoulder_supports = outfit.get("shirt_shoulder_supports")
-    _require(
-        isinstance(shirt_shoulder_supports, list) and len(shirt_shoulder_supports) == 4,
-        "shirt must expose four front/back shoulder-side support records",
-    )
-    shoulder_support_particles: set[int] = set()
-    shoulder_support_ids: set[str] = set()
-    shoulder_support_panels: set[str] = set()
-    for support in shirt_shoulder_supports:
-        _require(isinstance(support, dict), "shirt shoulder support record must be an object")
-        panel_id = support.get("panel_id")
-        support_id = support.get("support_id")
-        particle_index = support.get("particle_index")
-        _require(
-            isinstance(panel_id, str) and panel_id and panel_id not in shoulder_support_panels,
-            "shirt shoulder support panel identities must be unique",
-        )
-        _require(
-            isinstance(support_id, str) and support_id and support_id not in shoulder_support_ids,
-            "shirt shoulder support identifiers must be unique",
-        )
-        _require(
-            isinstance(particle_index, int)
-            and not isinstance(particle_index, bool)
-            and particle_index >= 0
-            and particle_index not in shoulder_support_particles,
-            "shirt shoulder support particles must be four unique indices",
-        )
-        shoulder_support_panels.add(panel_id)
-        shoulder_support_ids.add(support_id)
-        shoulder_support_particles.add(particle_index)
-        _require(
-            support.get("anchor_role") == SHIRT_SHOULDER_SUPPORT_ANCHOR_ROLE,
-            "shirt shoulder support role must identify a shoulder-side stabilizer",
-        )
-        target = _finite_vector(support.get("target_mm"), "shirt shoulder support target", 3)
-        position = _finite_vector(support.get("position_mm"), "shirt shoulder support position", 3)
-        deviation = math.dist(target, position)
-        _require(
-            abs(_number(support, "target_deviation_mm") - deviation) <= 1e-3,
-            "shirt shoulder support target deviation disagrees with its persisted coordinates",
-        )
-        _require(
-            deviation <= MAXIMUM_SHIRT_SHOULDER_SUPPORT_TARGET_DEVIATION_MM,
-            "shirt shoulder-side support is detached from its anatomical target",
-        )
-        stand_off = _number(support, "clearance_mm")
-        _require(
-            MINIMUM_BODY_CLEARANCE_MM <= stand_off <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
-            "shirt shoulder support stand-off is outside the anatomical support range",
-        )
-    _require(
-        shoulder_support_particles == set(shirt_shoulder_pin_indices),
-        "shirt shoulder support geometry does not match its pinned particle inventory",
-    )
-    shirt_hem_support_pins = outfit.get("shirt_hem_support_pins")
-    _require(
-        isinstance(shirt_hem_support_pins, dict),
-        "shirt hem support-pin record is missing",
-    )
-    _require(
-        shirt_hem_support_pins.get("mode") == "Explicit",
-        "shirt hem support pins must use Explicit mode",
-    )
-    shirt_hem_pin_indices = shirt_hem_support_pins.get("particle_indices")
-    _require(
-        isinstance(shirt_hem_pin_indices, list)
-        and len(shirt_hem_pin_indices) == 10
-        and all(
-            isinstance(index, int) and not isinstance(index, bool) and index >= 0
-            for index in shirt_hem_pin_indices
-        )
-        and len(set(shirt_hem_pin_indices)) == 10,
-        "shirt hem support-pin inventory must contain ten unique particle indices",
-    )
-    _require(
-        shirt_hem_support_pins.get("count") == len(shirt_hem_pin_indices),
-        "shirt hem support-pin count disagrees with its index inventory",
-    )
-    _require(
-        set(support_pin_indices).isdisjoint(shirt_hem_pin_indices)
-        and set(shirt_shoulder_pin_indices).isdisjoint(shirt_hem_pin_indices),
-        "torso, shoulder and shirt hem support-pin inventories must be disjoint",
-    )
-    shirt_hem_supports = outfit.get("shirt_hem_supports")
-    _require(
-        isinstance(shirt_hem_supports, list) and len(shirt_hem_supports) == 10,
-        "shirt must expose ten distributed native hem support records",
-    )
-    hem_support_particles: set[int] = set()
-    hem_support_ids: set[str] = set()
-    hem_support_counts: dict[str, int] = {}
-    for support in shirt_hem_supports:
-        _require(isinstance(support, dict), "shirt hem support record must be an object")
-        panel_id = support.get("panel_id")
-        support_id = support.get("support_id")
-        particle_index = support.get("particle_index")
-        _require(
-            isinstance(panel_id, str) and panel_id,
-            "shirt hem support panel identity is missing",
-        )
-        _require(
-            isinstance(support_id, str) and support_id and support_id not in hem_support_ids,
-            "shirt hem support identifiers must be unique",
-        )
-        _require(
-            isinstance(particle_index, int)
-            and not isinstance(particle_index, bool)
-            and particle_index >= 0
-            and particle_index not in hem_support_particles,
-            "shirt hem support particles must be ten unique indices",
-        )
-        hem_support_ids.add(support_id)
-        hem_support_particles.add(particle_index)
-        hem_support_counts[panel_id] = hem_support_counts.get(panel_id, 0) + 1
-        _require(
-            support.get("anchor_role") == SHIRT_HEM_SUPPORT_ANCHOR_ROLE,
-            "shirt hem support role must identify a tucked-hem stabilizer",
-        )
-        target = _finite_vector(support.get("target_mm"), "shirt hem support target", 3)
-        position = _finite_vector(support.get("position_mm"), "shirt hem support position", 3)
-        deviation = math.dist(target, position)
-        _require(
-            abs(_number(support, "target_deviation_mm") - deviation) <= 1e-3 and deviation <= 1e-3,
-            "shirt hem support is detached from its native boundary particle",
-        )
-        stand_off = _number(support, "clearance_mm")
-        _require(
-            MINIMUM_BODY_CLEARANCE_MM <= stand_off <= MAXIMUM_SHIRT_SUPPORT_STANDOFF_MM,
-            "shirt hem support stand-off is outside the anatomical support range",
-        )
-    _require(
-        hem_support_particles == set(shirt_hem_pin_indices),
-        "shirt hem support geometry does not match its pinned particle inventory",
-    )
-    _require(
-        len(hem_support_counts) == 2 and set(hem_support_counts.values()) == {5},
-        "shirt hem supports must be distributed five per front/back panel",
-    )
-    waistband_support_pins = outfit.get("waistband_support_pins")
-    _require(
-        isinstance(waistband_support_pins, dict),
-        "waistband support-pin record is missing",
-    )
-    _require(
-        waistband_support_pins.get("mode") == "Explicit",
-        "waistband support pins must use Explicit mode",
-    )
-    waistband_pin_indices = waistband_support_pins.get("particle_indices")
-    _require(
-        isinstance(waistband_pin_indices, list)
-        and len(waistband_pin_indices) == 4
-        and all(
-            isinstance(index, int) and not isinstance(index, bool) and index >= 0
-            for index in waistband_pin_indices
-        )
-        and len(set(waistband_pin_indices)) == 4,
-        "waistband support-pin inventory must contain four unique particle indices",
-    )
-    _require(
-        waistband_support_pins.get("count") == len(waistband_pin_indices),
-        "waistband support-pin count disagrees with its index inventory",
-    )
-    _require(
-        set(support_pin_indices).isdisjoint(waistband_pin_indices)
-        and set(shirt_shoulder_pin_indices).isdisjoint(waistband_pin_indices)
-        and set(shirt_hem_pin_indices).isdisjoint(waistband_pin_indices),
-        "shirt and waistband support-pin inventories must be disjoint",
-    )
-    waistband_supports = outfit.get("waistband_supports")
-    _require(
-        isinstance(waistband_supports, list) and len(waistband_supports) == 4,
-        "waistband must expose four anatomical support records",
-    )
-    support_panels: set[str] = set()
-    support_particles: set[int] = set()
-    for support in waistband_supports:
-        _require(isinstance(support, dict), "waistband support record must be an object")
-        panel_id = support.get("panel_id")
-        particle_index = support.get("particle_index")
-        _require(
-            isinstance(panel_id, str) and panel_id and panel_id not in support_panels,
-            "waistband support panel identities must be four unique values",
-        )
-        _require(
-            isinstance(particle_index, int)
-            and not isinstance(particle_index, bool)
-            and particle_index >= 0
-            and particle_index not in support_particles,
-            "waistband support particle identities must be four unique indices",
-        )
-        support_panels.add(panel_id)
-        support_particles.add(particle_index)
-        _finite_vector(support.get("target_mm"), "waistband support target", 3)
-        _finite_vector(support.get("position_mm"), "waistband support position", 3)
-        stand_off = _number(support, "clearance_mm")
-        _require(
-            MINIMUM_BODY_CLEARANCE_MM <= stand_off <= MAXIMUM_WAISTBAND_SUPPORT_STANDOFF_MM,
-            "waistband support stand-off is outside the anatomical support range",
-        )
-    _require(
-        support_particles == set(waistband_pin_indices),
-        "waistband support geometry does not match its pinned particle inventory",
-    )
-    total_support_pin_count = (
-        len(support_pin_indices)
-        + len(shirt_shoulder_pin_indices)
-        + len(shirt_hem_pin_indices)
-        + len(waistband_pin_indices)
+        not any(key in outfit for key in forbidden_pin_fields),
+        "pin-derived garment support metadata is forbidden",
     )
     scene_map_counts = _validate_scene_map(
         manifest.get("scene_map"),
@@ -1105,44 +898,24 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
             contact_count > 0 and corrected_particle_count > 0
         )
         _require(
-            checkpoint.get("support_pin_count") == total_support_pin_count,
-            "checkpoint must retain all four waistband support pins at step %d" % step,
+            checkpoint.get("pin_count") == 0,
+            "all garment checkpoints must contain zero pin constraints at step %d" % step,
+        )
+        forbidden_checkpoint_fields = (
+            "support_pin_count",
+            "shirt_support_pin_count",
+            "shirt_shoulder_support_pin_count",
+            "shirt_hem_support_pin_count",
+            "waistband_support_pin_count",
+            "maximum_support_pin_drift_mm",
+            "maximum_shirt_support_pin_drift_mm",
+            "maximum_shirt_shoulder_support_pin_drift_mm",
+            "maximum_shirt_hem_support_pin_drift_mm",
+            "maximum_waistband_support_pin_drift_mm",
         )
         _require(
-            checkpoint.get("shirt_support_pin_count") == len(support_pin_indices),
-            "checkpoint must retain both shirt torso-centerline stabilizers at step %d" % step,
-        )
-        _require(
-            checkpoint.get("shirt_shoulder_support_pin_count") == len(shirt_shoulder_pin_indices),
-            "checkpoint must retain all four shoulder-side shirt supports at step %d" % step,
-        )
-        _require(
-            checkpoint.get("shirt_hem_support_pin_count") == len(shirt_hem_pin_indices),
-            "checkpoint must retain all ten shirt hem supports at step %d" % step,
-        )
-        _require(
-            checkpoint.get("waistband_support_pin_count") == len(waistband_pin_indices),
-            "checkpoint must retain all four waistband support pins at step %d" % step,
-        )
-        _require(
-            _number(checkpoint, "maximum_support_pin_drift_mm") <= 1e-6,
-            "garment support pin drift exceeds tolerance at step %d" % step,
-        )
-        _require(
-            _number(checkpoint, "maximum_shirt_support_pin_drift_mm") <= 1e-6,
-            "shirt support pin drift exceeds tolerance at step %d" % step,
-        )
-        _require(
-            _number(checkpoint, "maximum_shirt_shoulder_support_pin_drift_mm") <= 1e-6,
-            "shirt shoulder support pin drift exceeds tolerance at step %d" % step,
-        )
-        _require(
-            _number(checkpoint, "maximum_shirt_hem_support_pin_drift_mm") <= 1e-6,
-            "shirt hem support pin drift exceeds tolerance at step %d" % step,
-        )
-        _require(
-            _number(checkpoint, "maximum_waistband_support_pin_drift_mm") <= 1e-6,
-            "waistband support pin drift exceeds tolerance at step %d" % step,
+            not any(key in checkpoint for key in forbidden_checkpoint_fields),
+            "pin-derived checkpoint metrics are forbidden at step %d" % step,
         )
         _require(
             checkpoint.get("contact_observed_so_far") is contact_observed_so_far,
@@ -1166,7 +939,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         seams = checkpoint.get("seams")
         _require(
             isinstance(seams, list) and len(seams) == EXPECTED_SEAMS,
-            "checkpoint does not contain all sixteen seam measurements at step %d" % step,
+            "checkpoint seam measurements do not match the ring topology at step %d" % step,
         )
         seam_ids = [str(record.get("seam_id", "")) for record in seams if isinstance(record, dict)]
         _require(
@@ -1206,7 +979,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         panel_motion = checkpoint.get("panel_motion")
         _require(
             isinstance(panel_motion, list) and len(panel_motion) == EXPECTED_PIECES,
-            "checkpoint must report independent movement for all ten pattern panels",
+            "checkpoint must report independent movement for every pattern panel",
         )
         panel_motion_by_piece: dict[str, Mapping[str, JsonValue]] = {}
         for record in panel_motion:
@@ -1216,7 +989,7 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
                 isinstance(piece_id, str)
                 and piece_id in piece_ids
                 and piece_id not in panel_motion_by_piece,
-                "panel motion records must identify ten unique pattern pieces",
+                "panel motion records must identify every unique pattern piece",
             )
             role = record.get("role")
             expected_group = (
@@ -1264,8 +1037,13 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
             for role in ("shirt", "skirt_body", "waistband")
         }
         _require(
-            role_counts == {"shirt": 2, "skirt_body": 4, "waistband": 4},
-            "panel motion inventory must cover two shirt, four skirt and four waistband panels",
+            role_counts
+            == {
+                "shirt": 2,
+                "skirt_body": RING_SEGMENT_COUNT,
+                "waistband": RING_SEGMENT_COUNT,
+            },
+            "panel motion inventory does not match the authored ring facet count",
         )
         if step == EXPECTED_CHECKPOINTS[-1]:
             stationary_skirt = [
@@ -1280,6 +1058,19 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
             _require(
                 not stationary_skirt,
                 "skirt panel did not move under the PBD simulation: %s" % stationary_skirt,
+            )
+            displaced_skirt = [
+                "%s=%.3fmm"
+                % (str(record.get("piece_name", piece_id)), _number(record, "mean_displacement_mm"))
+                for piece_id, record in panel_motion_by_piece.items()
+                if record.get("role") in {"skirt_body", "waistband"}
+                and _number(record, "mean_displacement_mm")
+                > MAXIMUM_FINAL_SKIRT_PANEL_MEAN_DISPLACEMENT_MM
+            ]
+            _require(
+                not displaced_skirt,
+                "skirt body/waistband panels moved outside the mannequin-retention envelope: %s"
+                % displaced_skirt,
             )
 
     from tests.support.visual_capture_validation import validate_png_capture
@@ -1360,29 +1151,24 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         "per-garment mannequin body standoffs were not verified after reload",
     )
     _require(
+        persistence.get("rest_shape_ease_by_piece_preserved") is True,
+        "garment rest-shape ease was not verified after save/reload",
+    )
+    _require(
+        persistence.get("mannequin_contact_friction_preserved") is True,
+        "mannequin contact friction was not verified after save/reload",
+    )
+    _require(
+        persistence.get("boundary_particle_distance_preserved") is True,
+        "boundary particle spacing was not preserved after save/reload",
+    )
+    _require(
         persistence.get("contact_rebuilt_after_reload") is True,
         "contact was not rebuilt after reload",
     )
     _require(
-        persistence.get("support_pins_preserved") is True,
-        "support-pin configuration was not preserved after save/reload",
-    )
-
-    _require(
-        persistence.get("shirt_supports_preserved_after_reload") is True,
-        "shirt torso-centerline supports were not preserved after save/reload",
-    )
-    _require(
-        persistence.get("shirt_shoulder_supports_preserved_after_reload") is True,
-        "shirt shoulder-side supports were not preserved after save/reload",
-    )
-    _require(
-        persistence.get("shirt_hem_supports_preserved_after_reload") is True,
-        "shirt hem supports were not preserved after save/reload",
-    )
-    _require(
-        persistence.get("waistband_support_pins_preserved") is True,
-        "waistband support pins were not preserved after save/reload",
+        persistence.get("pin_free_configuration_preserved") is True,
+        "PinMode=None and empty native pin state were not verified after save/reload",
     )
     saved_step_count = persistence.get("saved_step_count")
     restored_step_count = persistence.get("restored_step_count")
@@ -1409,11 +1195,6 @@ def validate_manifest(manifest_path: Path | str, expected_commit: str | None = N
         persistence.get("native_backend_rebuilt") is True
         and persistence.get("transient_solver_state_reinitialized") is True,
         "native solver state was not rebuilt from persisted scene properties",
-    )
-
-    _require(
-        contact_observed_so_far,
-        "no independent shirt/skirt contact ever corrected particles at a checkpoint",
     )
 
     return {

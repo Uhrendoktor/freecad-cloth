@@ -8,13 +8,13 @@
 
 ## Run a first simulation
 
-Before running the solver, make sure the target is valid/current and the garment is intentionally arranged. Use the simple cube case before investigating a complete tunic.
+Before running the solver, make sure the target is valid/current and the garment is intentionally arranged. Use the simple free-drape cube case before investigating a complete tunic.
 
 1. In **Cloth Simulation**, confirm the selected **DrapeTarget** and its validity.
 2. Choose the mesh quality/resolution and material settings appropriate to the case.
-3. Review the pinning mode: **Automatic**, **Explicit**, or **None**. Check the pin selection and expected sewing constraints.
+3. For every shipped example, set **Pin mode = None** and clear the pin selection. Do not add fixed particles to blanket, tunic, layered-garment, or diagnostic fixtures.
 4. Use **Run** for normal simulation. Use **Step** to inspect controlled progression and **Reset** to recover from an invalid run.
-5. Watch actual garment state change: initial arrangement, contact, fold development, and settling. A rotating camera by itself is not simulated motion.
+5. Watch actual garment state change: initial arrangement, gravity-driven motion, contact, fold development, and settling. A rotating camera by itself is not simulated motion.
 
 **Verify the result:** motion is finite and connected, seams remain coherent, and the final geometry has no severe penetration, explosion, collapse, or rigid-sheet behavior. After pattern, seam, pose, fitting, or target edits, refresh/rebuild invalidated derived state before running again.
 
@@ -51,15 +51,15 @@ Changing persistent simulation inputs invalidates derived runtime state instead 
 
 ## Pins and sewing
 
-Pinning is explicit.
+The solver still exposes pinning controls for user-authored experiments, but **no shipped example may use pins**. All blanket, tunic, layered-garment, realtime, micro-benchmark, and collision-diagnostic fixtures must use:
 
-The current pinning model distinguishes:
+- <strong>PinMode = None</strong>;
+- an empty <strong>PinSelection</strong>;
+- an empty native backend pin inventory.
 
-- <strong>Automatic</strong> — preserve legacy automatic behavior where appropriate;
-- <strong>Explicit</strong> — use the persisted PinSelection;
-- <strong>None</strong> — run with zero solver pins.
+The CI contracts reject any example that creates a fixed-particle constraint. A garment example must stay free under gravity and collision; do not replace pins with scripted particle resets or hidden anchors.
 
-Sewing constraints are derived from the semantic sewing model; they are not hand-created mesh-index relationships.
+Sewing constraints are derived from the semantic sewing model; they are not hand-created mesh-index relationships. They hold authored garment boundaries together without fixing particles in world space.
 
 ## Target boundary
 

@@ -1,5 +1,5 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
-"""Realtime backend smoke/performance check without FreeCAD GUI overhead."""
+"""Pin-free realtime backend smoke/performance check without FreeCAD GUI overhead."""
 
 from __future__ import annotations
 
@@ -36,7 +36,8 @@ def make_system():
     right_top = tuple(offset + i for i in range(nx))
     stitches = tuple((a, b) for a, b in zip(top, right_top, strict=False))
     system.add_stitches(stitches)
-    system.pin((0, nx - 1, offset, offset + nx - 1))
+    if getattr(system, "pins", {}):
+        raise RuntimeError("micro cloth fixture must start with zero native pins")
     triangles = []
     for panel_offset in (0, offset):
         for j in range(ny - 1):
@@ -88,10 +89,13 @@ def main():
     backend = PositionBasedDynamicsBackend(
         system,
         triangles,
-        pins=(0, 11, 216, 227),
         stitches=stitches,
         collision_surface=collision,
     )
+
+    native_pins = tuple(sorted(int(index) for index in getattr(backend, "_pin_indices", ())))
+    if native_pins or getattr(system, "pins", {}):
+        raise RuntimeError("micro backend must contain zero native pin constraints")
 
     iterations = int(os.environ.get("CLOTH_MICRO_ITERATIONS", "1"))
     steps = int(os.environ.get("CLOTH_MICRO_STEPS", "60"))
@@ -106,6 +110,8 @@ def main():
             gravity=(0.0, 0.0, -9810.0),
             surface=collision,
         )
+        if tuple(getattr(backend, "_pin_indices", ())) or getattr(system, "pins", {}):
+            raise RuntimeError("micro backend acquired a pin during free-drape simulation")
         times.append(time.perf_counter() - start)
     elapsed = time.perf_counter() - started
     ordered = sorted(times)
@@ -116,6 +122,7 @@ def main():
         "iterations": iterations,
         "particles": len(backend.positions()),
         "stitches": len(stitches),
+        "pin_count": 0,
         "collision_triangles": len(collision.triangles),
         "substeps": int(os.environ.get("CLOTH_PBD_SUBSTEPS", "1")),
         "elapsed_s": elapsed,
@@ -130,6 +137,7 @@ def main():
     print(json.dumps(result, sort_keys=True), flush=True)
     if (
         not result["finite"]
+        or result["pin_count"] != 0
         or result["mean_step_ms"] > FRAME_BUDGET_MS
         or result["p95_step_ms"] > 50.0
     ):

@@ -650,8 +650,14 @@ def joint_point(
         msg = "MakeHuman skeleton references missing joint vertices"
         raise HumanoidMeshError(msg)
     fitted = [mapper(point) for point in points] if mapper is not None else points
-    mean = np.mean(np.asarray(fitted, dtype=np.float64), axis=0)
-    return (float(mean[0]), float(mean[1]), float(mean[2]))
+    if len(fitted) == 1:
+        return fitted[0]
+    count = float(len(fitted))
+    return (
+        math.fsum(point[0] for point in fitted) / count,
+        math.fsum(point[1] for point in fitted) / count,
+        math.fsum(point[2] for point in fitted) / count,
+    )
 
 
 # Retain the original private helper name for existing internal callers.

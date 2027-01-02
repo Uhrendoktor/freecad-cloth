@@ -13,6 +13,13 @@ from math import ceil, isclose
 from pathlib import Path
 from typing import NoReturn
 
+if __package__:
+    from tools.ci.repository_paths import add_repository_root
+else:
+    from repository_paths import add_repository_root
+
+add_repository_root(__file__)
+
 ROOT = Path("artifacts/simulation-ladder")
 CHECKPOINTS = (0, 1, 5, 15, 45, 90)
 CHECKPOINT_COUNT = len(CHECKPOINTS)
@@ -27,7 +34,7 @@ MIN_WARMUP_FRAMES = 30
 MANNEQUIN_MOTION_FRAME_COUNT = 10
 BLANKET_CHECKPOINT_COUNT = 5
 BLANKET_MOTION_FRAME_COUNT = 16
-DIAGNOSTIC_CASE_COUNT = 5
+DIAGNOSTIC_CASE_COUNT = 4
 MIN_SDF_RESOLUTION = 16
 MAX_SDF_RESOLUTION = 256
 SDF_PADDING_MM = 200.0
@@ -119,8 +126,8 @@ def _validate_simulation_manifest(
 def validate_simulation() -> None:
     """Validate the canonical simulation collision manifests."""
     specs = (
-        ("cube", ROOT / "cube-ladder-manifest.json", 5, 3.0, "simulation-collision-ladder"),
-        ("avatar", ROOT / "avatar-ladder-manifest.json", 5, 8.0, "simulation-avatar-ladder"),
+        ("cube", ROOT / "cube-ladder-manifest.json", 4, 3.0, "simulation-collision-ladder"),
+        ("avatar", ROOT / "avatar-ladder-manifest.json", 4, 8.0, "simulation-avatar-ladder"),
     )
     for name, path, count, max_penetration, purpose in specs:
         _validate_simulation_manifest(name, path, count, max_penetration, purpose)
@@ -466,8 +473,72 @@ def validate_tunic() -> None:
 
 
 def validate_tunic_production() -> None:
-    """Validate production physics evidence independently of preview timing."""
+    """Validate production physics, regional shoulder fit, and neutral visual evidence."""
     _validate_tunic(require_canonical_e2e=False, require_realtime_metrics=False)
+    generated = Path("docs/images/generated")
+    neutral_front = generated / "cloth-simulation-draped-front-neutral.png"
+    if not neutral_front.is_file() or not neutral_front.stat().st_size:
+        raise SystemExit("tunic-production: missing neutral front fit-review image")
+    from tests.support.visual_capture_validation import validate_png_capture
+
+    validate_png_capture(
+        neutral_front,
+        expected_width=1280,
+        expected_height=720,
+        min_nonwhite_pixels=500,
+        min_distinct_rgb=16,
+        min_opaque_pixels=500,
+    )
+    progress = generated / "gui-progress.log"
+    progress_text = progress.read_text(encoding="utf-8") if progress.is_file() else ""
+    if "tunic-neutral-front-capture=passed" not in progress_text:
+        raise SystemExit("tunic-production: neutral fit-review capture marker is missing")
+    metrics_path = generated / "drape-visual-metrics.json"
+    if not metrics_path.is_file():
+        raise SystemExit("tunic-production: shoulder-region metrics are missing")
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    regions = metrics.get("shoulder_region_clearance")
+    if not isinstance(regions, dict) or set(regions) != {"left", "right"}:
+        raise SystemExit("tunic-production: both shoulder-region clearances are required")
+    for side in ("left", "right"):
+        record = regions[side]
+        if not isinstance(record, dict):
+            raise SystemExit(f"tunic-production: {side} shoulder clearance record is invalid")
+        sample_count = record.get("sample_count")
+        clearance_mm = record.get("minimum_surface_clearance_mm")
+        if (
+            isinstance(sample_count, bool)
+            or not isinstance(sample_count, int)
+            or sample_count < 3
+            or isinstance(clearance_mm, bool)
+            or not isinstance(clearance_mm, (int, float))
+            or not math.isfinite(float(clearance_mm))
+            or float(clearance_mm) < 4.75
+        ):
+            raise SystemExit(
+                f"tunic-production: {side} shoulder clearance is below 4.75 mm or lacks samples"
+            )
+        marker = re.search(
+            rf"tunic-shoulder-region-clearance side={side} vertices=(\d+) "
+            rf"minimum-mm=([0-9.]+) required-mm=4\.750",
+            progress_text,
+        )
+        if (
+            marker is None
+            or int(marker.group(1)) != sample_count
+            or not isclose(float(marker.group(2)), float(clearance_mm), abs_tol=0.001)
+        ):
+            raise SystemExit(
+                f"tunic-production: {side} shoulder metrics do not match the GUI progress log"
+            )
+    sys.stdout.write(
+        "tunic-production-shoulder-fit=passed neutral-front=true "
+        "left-mm=%.3f right-mm=%.3f\n"
+        % (
+            float(regions["left"]["minimum_surface_clearance_mm"]),
+            float(regions["right"]["minimum_surface_clearance_mm"]),
+        )
+    )
 
 
 def validate_blanket() -> None:
@@ -523,6 +594,12 @@ def _validate_diagnostic_record(
         raise SystemExit(msg)
     if record.get("solver", {}).get("backend") != "pbd":
         msg = f"diagnostic {name}: wrong backend"
+        raise SystemExit(msg)
+    if record.get("case", {}).get("pin_mode") != "None":
+        msg = f"diagnostic {name}: example uses a pin mode"
+        raise SystemExit(msg)
+    if record.get("solver", {}).get("pin_count") != 0:
+        msg = f"diagnostic {name}: nonzero native pin inventory"
         raise SystemExit(msg)
     if record.get("solver", {}).get("substeps") != 1:
         msg = f"diagnostic {name}: wrong substeps"

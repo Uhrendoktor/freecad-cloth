@@ -153,6 +153,9 @@ def main():
     assert abs(offset.BoundBox.YLength - 80.0) < 1e-6
     checkpoint("FREECAD_SMOKE OFFSET")
     scene = create_simulation_scene(doc)
+    scene.PinMode = "None"
+    scene.PinSelection = []
+    doc.recompute()
     drape_target = doc.getObject("DrapeTarget")
     humanoid = doc.getObject("HumanoidAvatar")
     assert scene.ParticleCount == 80
@@ -166,7 +169,11 @@ def main():
     assert humanoid.AvatarMeshLicense == "CC0"
     assert int(humanoid.MeshVertexCount) > 100
     assert int(humanoid.MeshTriangleCount) > 100
-    assert list(scene.PinSelection) == ["0", "7", "40", "47"]
+    assert str(scene.PinMode) == "None"
+    assert list(scene.PinSelection) == []
+    backend = scene.Proxy._base_or_restore().backend
+    assert not tuple(getattr(backend, "_pin_indices", ()))
+    assert not tuple(getattr(getattr(backend, "system", None), "pins", {}))
     assert len(scene.SeamSelection) == 5
     before = doc.getObject("DrapePanelA").Mesh.BoundBox.ZMin
     step_scene(scene, 20)
@@ -198,7 +205,7 @@ def main():
     step_scene(scene, 2)
     assert scene.FiniteState
     assert scene.SimulatedTime > 0
-    scene.PinSelection = ["0", "not-an-index", "79"]
+    scene.PinSelection = []
     scene.SeamSelection = ["7-8", "bad-pair", "39-40"]
     reset_scene(scene)
     assert scene.Steps == 0

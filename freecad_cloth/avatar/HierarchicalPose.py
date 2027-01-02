@@ -6,8 +6,6 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-import numpy as np
-
 from freecad_cloth.avatar.AnnyAvatarBackend import (
     build_avatar_rig_vertices,
     build_avatar_shape_mesh,
@@ -82,8 +80,14 @@ def _make_anny_rig_mapper(
         Returns:
             The component-wise mean point.
         """
-        mean = np.mean(np.asarray(points, dtype=np.float64), axis=0)
-        return (float(mean[0]), float(mean[1]), float(mean[2]))
+        if len(points) == 1:
+            return points[0]
+        count = float(len(points))
+        return (
+            math.fsum(point[0] for point in points) / count,
+            math.fsum(point[1] for point in points) / count,
+            math.fsum(point[2] for point in points) / count,
+        )
 
     vertices_by_point: dict[Point, list[Point]] = {}
     for source_point, fitted_point in zip(source_vertices, rig_vertices, strict=True):

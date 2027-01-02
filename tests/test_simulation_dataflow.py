@@ -255,6 +255,7 @@ class _Scene:
 
     QualityPreset: str
     ParticleDistance: float
+    BoundaryParticleDistance: float
     SolverIterations: int
     SolverSubsteps: int
     PinMode: str
@@ -292,6 +293,7 @@ class _Scene:
         """
         self.QualityPreset = "Balanced"
         self.ParticleDistance = DEFAULT_PARTICLE_DISTANCE_MM
+        self.BoundaryParticleDistance = 0.0
         self.SolverIterations = DEFAULT_SOLVER_ITERATIONS
         self.SolverSubsteps = DEFAULT_SOLVER_SUBSTEPS
         self.PinMode = "Automatic"

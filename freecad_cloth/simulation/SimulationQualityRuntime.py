@@ -29,13 +29,16 @@ _RUNTIME_BASES = weakref.WeakKeyDictionary()
 class _QualityScene(Protocol):
     """Dynamic FreeCAD feature fields owned by the quality runtime."""
 
+    Proxy: "QualitySimulationProxy"
     QualityPreset: str
     ParticleDistance: float
+    BoundaryParticleDistance: float
     SolverIterations: int
     SolverSubsteps: int
     PinMode: str
     GarmentGroups: Sequence[str]
     GarmentBodyClearanceByGroup: Sequence[str]
+    GarmentRestShapeEaseByPiece: Sequence[str]
     InterClothClearance: float
     InterClothContactCount: int
     InterClothRemainingContactCount: int
@@ -83,11 +86,14 @@ def ensure_quality_properties(scene: _QualityScene) -> _QualityScene:
     specs = (
         ("QualityPreset", "App::PropertyEnumeration", "Quality", list(QUALITY_NAMES), "Balanced"),
         ("ParticleDistance", "App::PropertyFloat", "Quality", None, 4.0),
+        # Zero follows the global spacing; a positive value refines only semantic edges.
+        ("BoundaryParticleDistance", "App::PropertyFloat", "Quality", None, 0.0),
         ("SolverIterations", "App::PropertyInteger", "Quality", None, 8),
         ("SolverSubsteps", "App::PropertyInteger", "Quality", None, 1),
         ("PinMode", "App::PropertyEnumeration", "Quality", list(PIN_MODE_NAMES), "Automatic"),
         ("GarmentGroups", "App::PropertyStringList", "Simulation", None, []),
         ("GarmentBodyClearanceByGroup", "App::PropertyStringList", "Simulation", None, []),
+        ("GarmentRestShapeEaseByPiece", "App::PropertyStringList", "Simulation", None, []),
         ("InterClothClearance", "App::PropertyFloat", "Simulation", None, 1.0),
         ("InterClothContactCount", "App::PropertyInteger", "Simulation", None, 0),
         ("InterClothRemainingContactCount", "App::PropertyInteger", "Simulation", None, 0),
@@ -123,6 +129,12 @@ def _validate_properties(scene: _QualityScene) -> None:
         scene: Simulation feature whose saved values are normalized in place.
     """
     scene.ParticleDistance = max(0.25, float(scene.ParticleDistance))
+    boundary_distance = float(scene.BoundaryParticleDistance)
+    scene.BoundaryParticleDistance = (
+        min(scene.ParticleDistance, max(0.25, boundary_distance))
+        if isfinite(boundary_distance) and boundary_distance > 0.0
+        else 0.0
+    )
     scene.SolverIterations = max(1, int(scene.SolverIterations))
     scene.SolverSubsteps = max(1, int(scene.SolverSubsteps))
     scene.FabricDensity = max(1e-9, float(scene.FabricDensity))
@@ -131,6 +143,7 @@ def _validate_properties(scene: _QualityScene) -> None:
     scene.InterClothClearance = max(0.01, clearance) if isfinite(clearance) else 1.0
     scene.GarmentGroups = [str(value) for value in scene.GarmentGroups]
     scene.GarmentBodyClearanceByGroup = [str(value) for value in scene.GarmentBodyClearanceByGroup]
+    scene.GarmentRestShapeEaseByPiece = [str(value) for value in scene.GarmentRestShapeEaseByPiece]
     scene.InterClothContactCount = max(0, int(scene.InterClothContactCount))
     scene.InterClothRemainingContactCount = max(0, int(scene.InterClothRemainingContactCount))
     scene.InterClothCorrectedParticleCount = max(0, int(scene.InterClothCorrectedParticleCount))
@@ -232,6 +245,12 @@ class QualitySimulationProxy:
         """Persist only the schema marker; solver state is rebuilt on document restore."""
         return {"schema": 1}
 
+    def __setstate__(self, _state: dict[str, int]) -> None:
+        """Recreate transient state when FreeCAD unpickles this FeaturePython proxy."""
+        self._preview_mesh_publisher = None
+        self._restore_base()
+        self._needs_restore_recompute = True
+
     @staticmethod
     def _new_base():
         from freecad_cloth.simulation.SimulationObjects import SimulationProxy
@@ -261,14 +280,34 @@ class QualitySimulationProxy:
             for seam_id, stitch_pairs in getattr(base, "seam_stitch_pairs", {}).items()
         }
 
-    def onDocumentRestored(self, obj):
+    def onDocumentRestored(self, obj: _QualityScene | None) -> None:
         """Recreate non-serializable solver state after FreeCAD reloads the proxy.
 
         Args:
-            obj: Persisted simulation-quality feature restored by the FreeCAD document loader."""
+            obj: Restored simulation feature, or None when no owner is supplied.
+        """
         self._preview_mesh_publisher = None
         self._restore_base()
         self.seam_stitch_pairs = {}
+        self._needs_restore_recompute = True
+        if obj is not None:
+            # Reattach both directions so the next recompute rebuilds the native solver.
+            self.Object = obj
+            obj.Proxy = self
+            touch = getattr(obj, "touch", None)
+            if callable(touch):
+                touch()
+
+    def mustExecute(self, obj: _QualityScene) -> int:
+        """Request the recompute needed to rebuild a restored native solver.
+
+        Args:
+            obj: Restored simulation feature whose transient solver must be rebuilt.
+
+        Returns:
+            One when document restoration requires a solver rebuild, otherwise zero.
+        """
+        return int(bool(getattr(self, "_needs_restore_recompute", False)))
 
     def set_preview_mesh_publisher(
         self,
@@ -303,6 +342,7 @@ class QualitySimulationProxy:
             _simulation_source_signature(obj, pieces),
             preset(obj.QualityPreset),
             float(obj.ParticleDistance),
+            float(obj.BoundaryParticleDistance),
             int(obj.SolverIterations),
             int(obj.SolverSubsteps),
             tuple(str(value) for value in getattr(obj, "GarmentGroups", ())),
@@ -400,6 +440,7 @@ class QualitySimulationProxy:
         if steps > base.last_steps:
             self._advance(scene, base, steps - base.last_steps)
         self._publish_state(scene, base)
+        self._needs_restore_recompute = False
 
     def advance_preview_frame(self, obj):
         """Advance one interactive frame without triggering a document recompute.
@@ -429,6 +470,11 @@ class QualitySimulationProxy:
                 start_height,
                 float(obj.ParticleDistance),
                 piece_ir=piece_ir,
+                boundary_particle_distance=(
+                    float(obj.BoundaryParticleDistance)
+                    if float(obj.BoundaryParticleDistance) > 0.0
+                    else None
+                ),
             ),
         )
 
@@ -492,6 +538,7 @@ class QualitySimulationProxy:
             pins=pins,
             stitches=tuple((stitch.a, stitch.b) for stitch in system.stitches),
             collision_surface=collision_surface,
+            friction_coefficient=float(getattr(obj, "FabricFriction", 0.5)),
         )
         base.source_signature = signature
         base.last_steps = 0

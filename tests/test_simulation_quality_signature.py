@@ -21,6 +21,7 @@ def _scene() -> SimpleNamespace:
     return SimpleNamespace(
         QualityPreset="Balanced",
         ParticleDistance=4.0,
+        BoundaryParticleDistance=0.0,
         SolverIterations=8,
         SolverSubsteps=1,
         PinMode="Automatic",
@@ -128,10 +129,12 @@ def test_signature_changes_for_every_derived_simulation_control(
     controls = (
         ("QualityPreset", "Final"),
         ("ParticleDistance", 2.0),
+        ("BoundaryParticleDistance", 13.0),
         ("SolverIterations", 16),
         ("SolverSubsteps", 2),
         ("GarmentGroups", ["shirt|front", "skirt|front"]),
         ("GarmentBodyClearanceByGroup", ["shirt|14.0", "skirt|6.0"]),
+        ("GarmentRestShapeEaseByPiece", ["waist-front|8.0"]),
         ("InterClothClearance", 2.0),
         ("FabricDensity", 300.0),
         ("FabricThickness", 0.8),

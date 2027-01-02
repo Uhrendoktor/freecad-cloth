@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tests.support.freecad_pin_free import assert_unpinned
+
 
 def _record(message):
     print(str(message), flush=True)
@@ -783,7 +785,12 @@ def run_acceptance():
         if scene is None:
             msg = "public Fitting simulation command did not create ClothSimulation"
             raise RuntimeError(msg)
+        scene.PinMode = "None"
+        scene.PinSelection = []
         doc.recompute()
+        assert_unpinned(
+            scene, "initial public simulation build", log=_record, example="garment E2E smoke"
+        )
         if len(scene.ClothPieces) != 4:
             msg = "fitting-created simulation did not inherit four pattern pieces"
             raise RuntimeError(msg)
@@ -818,6 +825,9 @@ def run_acceptance():
         _wait_task_close()
         scene.Steps = 1
         doc.recompute()
+        assert_unpinned(
+            scene, "one-step public simulation", log=_record, example="garment E2E smoke"
+        )
         if not int(scene.ParticleCount) > 0 or not bool(scene.FiniteState):
             msg = "public Simulation command did not produce a finite one-step state"
             raise RuntimeError(msg)
@@ -937,6 +947,9 @@ def run_acceptance():
             if target.SourceObject is None or target.SourceObject.Name != target_body_name:
                 msg = "save/reload lost persistent DrapeTarget source"
                 raise RuntimeError(msg)
+            assert_unpinned(
+                scene, "save/reload public simulation", log=_record, example="garment E2E smoke"
+            )
             semantic_ids_after_reload = tuple(
                 getattr(reloaded_pieces[0].Sketch, "SemanticEdgeIds", ())
             )

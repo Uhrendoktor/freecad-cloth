@@ -1,7 +1,7 @@
 # Copyright (C) 2026 FreeCAD Cloth contributors
 """Simulation mesh density delegated to the Triangle constrained-Delaunay library."""
 
-from math import hypot
+from math import hypot, isfinite
 from typing import TypeAlias
 
 from freecad_cloth.common.ValidationModels import SimulationMeshQualityInput
@@ -21,14 +21,17 @@ def quality_piece_mesh(
     start_height: float,
     particle_distance: float,
     piece_ir: PieceIR | None = None,
+    boundary_particle_distance: float | None = None,
 ) -> QualityPieceMesh:
     """Build a quality-controlled triangulation for one persistent pattern piece.
 
     Args:
         piece: FreeCAD pattern-piece object providing the source placement.
         start_height: Initial mesh height in model coordinates.
-        particle_distance: Target maximum particle spacing for the triangulation.
+        particle_distance: Target maximum interior particle spacing for the triangulation.
         piece_ir: Optional already-resolved semantic PatternIR for the piece.
+        boundary_particle_distance: Optional maximum semantic-boundary spacing. When omitted,
+            boundary samples follow the global particle distance.
 
     Returns:
         World-space mesh vertices, triangle indices, and ordered semantic boundary chains.
@@ -41,6 +44,14 @@ def quality_piece_mesh(
     )
     start_height = inputs.start_height
     spacing = max(0.25, inputs.particle_distance)
+    boundary_spacing = spacing
+    if boundary_particle_distance is not None:
+        requested_boundary_spacing = float(boundary_particle_distance)
+        if not isfinite(requested_boundary_spacing) or requested_boundary_spacing <= 0.0:
+            raise ValueError("boundary_particle_distance must be finite and positive")
+        boundary_spacing = max(0.25, requested_boundary_spacing)
+        if boundary_spacing > spacing:
+            raise ValueError("boundary_particle_distance cannot exceed particle_distance")
     from freecad_cloth.pattern.PatternMesh import refine_linear_boundary, triangulate
     from freecad_cloth.simulation.PatternSimulationAdapter import (
         geometry_from_piece_ir,
@@ -51,9 +62,12 @@ def quality_piece_mesh(
         piece_ir = resolve_piece_ir(piece)
 
     pattern = geometry_from_piece_ir(piece_ir)
+    # Semantic seam samples can be refined independently of interior triangle area.
+    # This avoids multiplying every garment panel's solver particles to resolve a
+    # short fitted seam on only one or two authored edges.
     max_area = 0.45 * spacing * spacing
     mesh = triangulate(
-        refine_linear_boundary(pattern, spacing),
+        refine_linear_boundary(pattern, boundary_spacing),
         max_area=max_area,
     )
     placement = getattr(piece, "Placement", None)
@@ -99,7 +113,7 @@ def quality_piece_mesh(
                 float(mesh_vertices[left][0]) - float(mesh_vertices[right][0]),
                 float(mesh_vertices[left][1]) - float(mesh_vertices[right][1]),
             )
-            if span > float(spacing) + endpoint_tolerance:
+            if span > float(boundary_spacing) + endpoint_tolerance:
                 msg = f"quality mesh semantic edge {edge_id} exceeds requested boundary spacing"
                 raise ValueError(msg)
 

@@ -9,6 +9,7 @@ class InterClothQualityDefaults(TypedDict):
 
     GarmentGroups: list[str]
     GarmentBodyClearanceByGroup: list[str]
+    GarmentRestShapeEaseByPiece: list[str]
     InterClothClearance: float
     InterClothContactCount: int
     InterClothRemainingContactCount: int
@@ -26,6 +27,7 @@ def inter_cloth_quality_defaults() -> InterClothQualityDefaults:
     return {
         "GarmentGroups": [],
         "GarmentBodyClearanceByGroup": [],
+        "GarmentRestShapeEaseByPiece": [],
         "InterClothClearance": 1.0,
         "InterClothContactCount": 0,
         "InterClothRemainingContactCount": 0,

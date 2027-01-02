@@ -3,9 +3,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from freecad_cloth.avatar.AvatarModel import AvatarParameters
-from freecad_cloth.avatar.HierarchicalPose import build_hierarchical_avatar_mesh
+from freecad_cloth.avatar.HierarchicalPose import (
+    _make_anny_rig_mapper,
+    build_hierarchical_avatar_mesh,
+)
 from freecad_cloth.avatar.HumanoidMesh import (
     _bone_source_endpoints,
     _joint_point,
@@ -17,6 +21,26 @@ class AvatarHierarchicalPoseTests(unittest.TestCase):
     def test_joint_point_uses_authored_vertex_indices(self):
         vertices = ((0.0, 0.0, 0.0), (2.0, 4.0, 6.0))
         self.assertEqual(_joint_point(vertices, [0, 1]), (1.0, 2.0, 3.0))
+
+    def test_joint_point_averages_without_numpy_for_small_joint_sets(self) -> None:
+        vertices = ((0.0, 0.0, 0.0), (2.0, 4.0, 6.0))
+        with patch(
+            "freecad_cloth.avatar.HumanoidMesh.np.mean",
+            side_effect=AssertionError("joint centroids must not allocate NumPy arrays"),
+        ):
+            self.assertEqual(_joint_point(vertices, [0, 1]), (1.0, 2.0, 3.0))
+
+    def test_fitted_rig_mapper_reuses_singletons_without_numpy_means(self) -> None:
+        source = ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+        fitted = ((1.0, 2.0, 3.0), (3.0, 4.0, 5.0))
+        skeleton = {"joints": {"joint": [0, 1]}}
+        with patch(
+            "numpy.mean",
+            side_effect=AssertionError("singleton mappings must not call NumPy mean"),
+        ):
+            mapper = _make_anny_rig_mapper(source, fitted, skeleton)
+        self.assertEqual(mapper(source[0]), fitted[0])
+        self.assertEqual(mapper((0.5, 0.5, 0.5)), (2.0, 3.0, 4.0))
 
     def test_joint_point_averages_fitted_vertices_for_nonlinear_maps(self) -> None:
         vertices = ((0.0, 0.0, 0.0), (2.0, 4.0, 6.0))

@@ -12,14 +12,19 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "canonical-execution.yml").read_tex
 def test_avatar_ladder_contract_is_diagnostic_only_and_frozen() -> None:
     """Keep diagnostic ladder rungs, evidence fields, and workflow wiring frozen."""
     case_ids = (
-        "rung-6-avatar-pinned",
-        "rung-7-avatar-unpinned",
-        "rung-8-avatar-two-piece-no-seam",
-        "rung-9-avatar-two-piece-small-seam",
-        "rung-10-avatar-two-piece-large-seam",
+        "rung-6-avatar-free-drape",
+        "rung-7-avatar-two-piece-no-seam",
+        "rung-8-avatar-two-piece-small-seam",
+        "rung-9-avatar-two-piece-large-seam",
     )
     for case_id in case_ids:
         assert case_id in SOURCE, f"Avatar ladder source is missing case identifier {case_id!r}."
+
+    assert '"pin_mode": "Automatic"' not in SOURCE
+    assert "rung-6-avatar-pinned" not in SOURCE
+    assert 'scene.PinMode = "None"' in HELPERS
+    assert "native solver contains forbidden fixed particles" in HELPERS
+    assert '"pin_count": 0' in HELPERS
 
     expected_source_fragments = (
         'target="avatar"',

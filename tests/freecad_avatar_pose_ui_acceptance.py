@@ -500,7 +500,6 @@ def run():
     progress("document-created")
     avatar = create_avatar(attach_collision=False, doc=doc)
     progress("avatar-created")
-    doc.recompute()
 
     panel = AvatarPoseTaskPanel(avatar)
     progress("panel-created")
@@ -866,7 +865,7 @@ def run():
             raise RuntimeError(msg)
     finally:
         if recorder._started:
-            recorder.stop(max_colors=48)
+            recorder.stop(max_colors=32)
 
     before = _bounds(avatar.Mesh)
     panel._stage_joint_rotation(
