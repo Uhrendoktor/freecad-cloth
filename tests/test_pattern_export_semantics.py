@@ -642,6 +642,19 @@ def test_svg_physical_dimensions_are_independently_rendered_to_png(tmp_path: Pat
     )
 
 
+@pytest.mark.parametrize("width,height", [(123.456789, 67.891234), (1234.56789, 234.567891)])
+def test_svg_fractional_dimensions_preserve_physical_scale(width: float, height: float) -> None:
+    """Physical dimensions and the viewBox must describe the same millimetre extent."""
+    root = ElementTree.fromstring(to_svg(rectangle(width, height)))
+    physical_width = float(root.attrib["width"].removesuffix("mm"))
+    physical_height = float(root.attrib["height"].removesuffix("mm"))
+    view_x, view_y, view_width, view_height = map(float, root.attrib["viewBox"].split())
+    assert (view_x, view_y) == (0.0, 0.0)
+    assert (physical_width, physical_height) == (view_width, view_height)
+    assert physical_width == pytest.approx(width, rel=0, abs=1e-6)
+    assert physical_height == pytest.approx(height, rel=0, abs=1e-6)
+
+
 def test_svg_render_validation_rejects_physical_dimension_drift() -> None:
     """Verify that svg render validation rejects physical dimension drift."""
     svg = to_svg(rectangle(100.0, 60.0))
