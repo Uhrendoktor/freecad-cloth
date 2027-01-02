@@ -58,6 +58,7 @@ GROUPS = {
         "tests/test_pattern_mark_enablement.py",
         "tests/test_pattern_marks.py",
         "tests/test_garment_document_contract.py",
+        "tests/test_scene_reasoning_benchmark.py",
     ),
     "sewing": (
         "tests/test_sewing_network.py",

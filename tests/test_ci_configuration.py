@@ -509,6 +509,49 @@ def test_package_cleanup_uses_configured_authenticated_user_package_endpoint() -
     assert deleted_arguments == [], "Expected deleted_arguments == []."
 
 
+def test_package_cleanup_keeps_pinned_benchmark_image_tags_separate_from_commit_shas() -> None:
+    """Preserve digest-prefix tags without passing them to the Git commit resolver."""
+    pinned_image_tag = "e80b50e5511e1afce9ea9ef1a58682e3"
+    resolver_inputs: list[set[str]] = []
+    deleted: list[str] = []
+    versions: list[JsonObject] = [
+        {
+            "id": 41,
+            "created_at": "2026-07-01T00:00:00Z",
+            "updated_at": "2026-07-01T00:00:00Z",
+            "metadata": {"container": {"tags": [pinned_image_tag]}},
+        },
+        {
+            "id": 42,
+            "created_at": "2026-07-01T00:00:00Z",
+            "updated_at": "2026-07-01T00:00:00Z",
+            "metadata": {"container": {"tags": ["unreferenced-old-tag"]}},
+        },
+    ]
+
+    def resolve_tags(_repo: str, commit_shas: set[str]) -> set[str]:
+        """Resolve only Git commit identifiers to their matching PBD image tags."""
+        resolver_inputs.append(set(commit_shas))
+        return {"commit-derived-tag"}
+
+    result = maintenance_cleanup.cleanup_pbd_package_versions(
+        "owner/repo",
+        {"1" * 40},
+        maintenance_cleanup.epoch("2026-09-15T00:00:00Z"),
+        callbacks=maintenance_cleanup.PackageCleanupCallbacks(
+            dockerfile_tags_resolver=resolve_tags,
+            api_items_loader=lambda _endpoint: iter(versions),
+            delete_resource=lambda *_args: deleted.append(str(_args[-1])),
+        ),
+        pinned_image_tags={pinned_image_tag},
+    )
+
+    assert resolver_inputs == [{"1" * 40}]
+    assert result["status"] == "passed"
+    assert result["protected_tags"] == 2
+    assert deleted == ["user/packages/container/freecad-cloth%2Fpbd-validation/versions/42"]
+
+
 def test_stale_package_versions_keep_protected_recent_and_unverifiable_versions() -> None:
     """Keep protected, recent and unverifiable package versions out of deletion candidates."""
     versions = [
@@ -953,19 +996,46 @@ def test_stale_unprotected_branches_cover_all_namespaces_and_preserve_live_refs(
     )
 
 
+def _run_workflow_run_cap_fixture(
+    runs: list[JsonObject],
+    *,
+    keep: int,
+    total_count: int,
+    deleted_paths: list[str],
+) -> dict[str, int]:
+    """Run the workflow cap with deterministic, isolated GitHub API adapters.
+
+    Args:
+        runs: Completed-run inventory supplied to the cleanup function.
+        keep: Number of ordinary, non-pinned completed runs to preserve.
+        total_count: Total completed workflow-run count from the API.
+        deleted_paths: Mutable record of resource paths selected for deletion.
+
+    Returns:
+        Cleanup counters returned by the workflow-run retention policy.
+    """
+    return maintenance_cleanup.cleanup_workflow_runs_to_cap(
+        "owner/repo",
+        keep=keep,
+        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
+        total_count_loader=lambda *_args: {"total_count": total_count},
+        completed_runs_loader=lambda _repo, _cutoff: runs,
+        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids=set(),
+    )
+
+
 def test_workflow_run_cap_deletes_oldest_completed_runs_and_keeps_newest_ten() -> None:
     """Prune only the oldest completed runs until ten remain."""
     runs = [
         {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 13)
     ]
     deleted_paths: list[str] = []
-    result = maintenance_cleanup.cleanup_workflow_runs_to_cap(
-        "owner/repo",
+    result = _run_workflow_run_cap_fixture(
+        runs,
         keep=10,
-        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
-        total_count_loader=lambda *_args: {"total_count": 12},
-        completed_runs_loader=lambda _repo, _cutoff: runs,
-        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        total_count=12,
+        deleted_paths=deleted_paths,
     )
     deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
     assert deleted_ids == [1, 2]
@@ -984,13 +1054,11 @@ def test_workflow_run_cap_reserves_slot_for_current_cleanup_run() -> None:
         {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 13)
     ]
     deleted_paths: list[str] = []
-    result = maintenance_cleanup.cleanup_workflow_runs_to_cap(
-        "owner/repo",
+    result = _run_workflow_run_cap_fixture(
+        runs,
         keep=9,
-        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
-        total_count_loader=lambda *_args: {"total_count": 12},
-        completed_runs_loader=lambda _repo, _cutoff: runs,
-        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        total_count=12,
+        deleted_paths=deleted_paths,
     )
     deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
     assert deleted_ids == [1, 2, 3]
@@ -1005,10 +1073,238 @@ def test_workflow_run_cap_does_not_delete_when_completed_inventory_is_within_ten
         total_count_loader=lambda *_args: {"total_count": 10},
         completed_runs_loader=lambda _repo, _cutoff: [],
         delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids=set(),
     )
     assert result["deleted"] == 0
     assert result["remaining_estimate"] == 10
     assert deleted_paths == []
+
+
+def test_benchmark_dataset_run_ids_are_pinned_recursively(tmp_path: Path) -> None:
+    """Retain source workflows referenced by matched and supplementary benchmark cases."""
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(
+        json.dumps(
+            {
+                "matched_cases": [
+                    {
+                        "provenance": {
+                            "workflow_run_id": 47140833728,
+                            "container_image": (
+                                "ghcr.io/example/pbd-validation:e80b50e5511e1afce9ea9ef1a58682e3"
+                            ),
+                        }
+                    },
+                    {"evidence": {"source": {"workflow_run_id": "49107434938"}}},
+                ],
+                "supplementary_cases": [
+                    {"provenance": {"workflow_run_id": 48622429824}},
+                    {"provenance": {"workflow_run_id": 46917880782}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert maintenance_cleanup.benchmark_pinned_workflow_run_ids(dataset_path) == {
+        47140833728,
+        49107434938,
+        48622429824,
+        46917880782,
+    }
+    assert maintenance_cleanup.benchmark_pinned_container_image_tags(dataset_path) == {
+        "e80b50e5511e1afce9ea9ef1a58682e3"
+    }
+
+
+@pytest.mark.parametrize(
+    "bad_tag",
+    ("e80b50e5511e1afce9ea9ef1a58682e", "e80b50e5511e1afce9ea9ef1a58682e3a9"),
+)
+def test_benchmark_dataset_rejects_invalid_container_image_tags(
+    tmp_path: Path,
+    bad_tag: str,
+) -> None:
+    """Reject mutable or malformed PBD image tags before package cleanup begins."""
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(
+        json.dumps(
+            {
+                "matched_cases": [
+                    {"provenance": {"container_image": f"ghcr.io/example/pbd-validation:{bad_tag}"}}
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="immutable hexadecimal tag"):
+        maintenance_cleanup.benchmark_pinned_container_image_tags(dataset_path)
+
+
+@pytest.mark.parametrize("bad_run_id", (True, 0, -1, "not-a-run-id"))
+def test_benchmark_dataset_rejects_invalid_pinned_run_ids(
+    tmp_path: Path,
+    bad_run_id: bool | int | str,
+) -> None:
+    """Fail closed instead of silently dropping a malformed benchmark provenance pin."""
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(
+        json.dumps({"matched_cases": [{"provenance": {"workflow_run_id": bad_run_id}}]}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="workflow run IDs must be positive integers"):
+        maintenance_cleanup.benchmark_pinned_workflow_run_ids(dataset_path)
+
+
+def test_workflow_run_cap_preserves_pinned_benchmark_sources() -> None:
+    """Retain every benchmark source plus ten ordinary completed workflow runs."""
+    runs = [
+        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 14)
+    ]
+    deleted_paths: list[str] = []
+    result = maintenance_cleanup.cleanup_workflow_runs_to_cap(
+        "owner/repo",
+        keep=10,
+        now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
+        total_count_loader=lambda *_args: {"total_count": 13},
+        completed_runs_loader=lambda _repo, _cutoff: runs,
+        delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+        pinned_run_ids={2, 4},
+    )
+    deleted_ids = sorted(int(path.rsplit("/", maxsplit=1)[1]) for path in deleted_paths)
+    assert deleted_ids == [1]
+    assert 2 not in deleted_ids and 4 not in deleted_ids
+    assert result == {
+        "total_before": 13,
+        "keep": 10,
+        "deleted": 1,
+        "remaining_estimate": 12,
+        "pending": 0,
+    }
+
+
+def test_workflow_run_cap_fails_closed_when_benchmark_source_is_missing() -> None:
+    """Do not delete history if a dataset pin cannot be verified in completed-run inventory."""
+    runs = [
+        {"id": run_id, "created_at": f"2026-10-{run_id:02d}T00:00:00Z"} for run_id in range(1, 13)
+    ]
+    deleted_paths: list[str] = []
+    with pytest.raises(RuntimeError, match="benchmark dataset references completed workflow runs"):
+        maintenance_cleanup.cleanup_workflow_runs_to_cap(
+            "owner/repo",
+            keep=10,
+            now=maintenance_cleanup.datetime(2026, 11, 16, tzinfo=maintenance_cleanup.UTC),
+            total_count_loader=lambda *_args: {"total_count": 12},
+            completed_runs_loader=lambda _repo, _cutoff: runs,
+            delete_resource=lambda *_args: deleted_paths.append(str(_args[-1])),
+            pinned_run_ids={999},
+        )
+    assert deleted_paths == []
+
+
+def test_scheduled_run_retention_preserves_pinned_benchmark_sources(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 30-day cleanup path must not delete an artifact run pinned by the dataset."""
+    runs: list[JsonObject] = [
+        {"id": 1, "created_at": "2026-07-01T00:00:00Z"},
+        {"id": 2, "created_at": "2026-07-02T00:00:00Z"},
+        {"id": 3, "created_at": "2026-07-03T00:00:00Z"},
+    ]
+    deleted: list[int] = []
+
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "paginated_api_items",
+        lambda *_args, **_kwargs: iter(runs),
+    )
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "gh_delete",
+        lambda *_args: deleted.append(int(_args[-1].rsplit("/", maxsplit=1)[1])),
+    )
+
+    returned, removed, pending = maintenance_cleanup._cleanup_stale_completed_runs(
+        "owner/repo",
+        maintenance_cleanup.epoch("2026-08-01T00:00:00Z"),
+        pinned_run_ids={2},
+    )
+
+    assert returned == runs
+    assert deleted == [1, 3]
+    assert removed == 2
+    assert pending == 0
+
+
+def test_scheduled_run_retention_fails_closed_when_benchmark_source_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Refuse the scheduled deletion path when a dataset pin is absent from GitHub."""
+    runs: list[JsonObject] = [
+        {"id": 1, "created_at": "2026-07-01T00:00:00Z"},
+        {"id": 3, "created_at": "2026-07-03T00:00:00Z"},
+    ]
+    deleted: list[str] = []
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "paginated_api_items",
+        lambda *_args, **_kwargs: iter(runs),
+    )
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "gh_delete",
+        lambda *_args: deleted.append(str(_args[-1])),
+    )
+
+    with pytest.raises(RuntimeError, match="benchmark dataset references completed workflow runs"):
+        maintenance_cleanup._cleanup_stale_completed_runs(
+            "owner/repo",
+            maintenance_cleanup.epoch("2026-08-01T00:00:00Z"),
+            pinned_run_ids={2},
+        )
+    assert deleted == []
+
+
+def test_pinned_benchmark_runs_protect_their_commit_heads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep source workflow commit heads beyond the normal age window."""
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "gh_json",
+        lambda *_args: {"object": {"sha": "main-sha"}},
+    )
+    monkeypatch.setattr(
+        maintenance_cleanup,
+        "paginated_api_items",
+        lambda *_args, **_kwargs: iter(()),
+    )
+    completed_runs: list[JsonObject] = [
+        {
+            "id": 2,
+            "created_at": "2026-07-01T00:00:00Z",
+            "head_sha": "pinned-benchmark-sha",
+        },
+        {
+            "id": 3,
+            "created_at": "2026-07-02T00:00:00Z",
+            "head_sha": "unreferenced-old-sha",
+        },
+    ]
+
+    protected = maintenance_cleanup._protected_package_shas(
+        "owner/repo",
+        set(),
+        completed_runs,
+        maintenance_cleanup.epoch("2026-09-01T00:00:00Z"),
+        pinned_run_ids={2},
+    )
+
+    assert "main-sha" in protected
+    assert "pinned-benchmark-sha" in protected
+    assert "unreferenced-old-sha" not in protected
 
 
 def test_maintenance_cleanup_filters_and_orders_runs_before_cutoff() -> None:
@@ -1322,3 +1618,13 @@ def test_ruff_precommit_hook_matches_the_project_dev_pin() -> None:
     match = re.search(r"(?m)^    rev: v([^\s]+)$", ruff_hook)
     assert match is not None
     assert match.group(1) == project_version
+
+
+def test_freecad_test_upload_overwrites_the_same_job_artifact_on_rerun() -> None:
+    """Keep exact-head single-job retries from duplicating large evidence ZIPs."""
+    action = (ROOT / ".github" / "actions" / "freecad-test" / "action.yml").read_text(
+        encoding="utf-8"
+    )
+    upload = action.split("- name: Upload test evidence", 1)[1]
+    assert "name: ${{ inputs.artifact-name }}" in upload
+    assert "overwrite: true" in upload

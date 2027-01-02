@@ -16,6 +16,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
@@ -34,6 +35,7 @@ BRANCH_RETENTION_DAYS = 7
 MAX_BRANCH_DELETIONS_PER_RUN = 250
 BRANCH_COMMIT_QUERY_BATCH_SIZE = 40
 COMMIT_SHA_HEX_LENGTH = 40
+PBD_IMAGE_TAG_HEX_LENGTH = 32
 MAX_RUN_DELETIONS_PER_RUN = 100
 MAX_RUN_CAP_DELETIONS_PER_RUN = 4000
 MAX_RUN_DELETE_WORKERS = 12
@@ -43,6 +45,9 @@ MAX_RUN_QUERY_SPLITS = 16
 MAX_PACKAGE_VERSION_DELETIONS_PER_RUN = 50
 DOCKERFILE_TAG_QUERY_BATCH_SIZE = 40
 PBD_PACKAGE_SUFFIX = "freecad-cloth/pbd-validation"
+BENCHMARK_DATASET_PATH = (
+    Path(__file__).resolve().parents[2] / "benchmarks" / "scene-reasoning" / "v1" / "dataset.json"
+)
 
 # Published documentation assets are long-lived public refs, not disposable work branches.
 RESERVED_BRANCH_NAMES = frozenset({"docs/screenshots"})
@@ -770,6 +775,7 @@ def _perform_package_cleanup(
     cutoff_epoch: float,
     adapters: PackageCleanupCallbacks,
     progress: PackageCleanupProgress,
+    pinned_image_tags: set[str] | None = None,
 ) -> ApiJsonObject:
     """Resolve protected tags and delete verified stale package versions.
 
@@ -779,6 +785,7 @@ def _perform_package_cleanup(
         cutoff_epoch: Unix timestamp marking the image retention boundary.
         adapters: Optional callbacks used for deterministic package-retention tests.
         progress: Mutable state used to preserve safe partial-progress reporting.
+        pinned_image_tags: Exact immutable package tags referenced by frozen benchmark evidence.
 
     Returns:
         Cleanup counts and a status describing the package-retention outcome.
@@ -786,7 +793,10 @@ def _perform_package_cleanup(
     Raises:
         TypeError: If a package version has no integer identifier.
     """
-    if not protected_shas:
+    pinned_tags = set(pinned_image_tags or ())
+    if any(not isinstance(tag, str) or not tag for tag in pinned_tags):
+        raise RuntimeError("pinned benchmark image tags must be non-empty strings")
+    if not protected_shas and not pinned_tags:
         progress.result["status"] = "skipped_no_protected_refs"
         return progress.result
 
@@ -801,7 +811,8 @@ def _perform_package_cleanup(
     delete_api_resource = (
         gh_delete if adapters.delete_resource is None else adapters.delete_resource
     )
-    protected_tags = resolve_tags(repo, protected_shas)
+    protected_tags = resolve_tags(repo, protected_shas) if protected_shas else set()
+    protected_tags.update(pinned_tags)
     progress.result["protected_tags"] = len(protected_tags)
 
     # The target is fixed by this repository. Encode the slash in the package-name path.
@@ -839,6 +850,8 @@ def cleanup_pbd_package_versions(
     protected_shas: set[str],
     cutoff_epoch: float,
     callbacks: PackageCleanupCallbacks | None = None,
+    *,
+    pinned_image_tags: set[str] | None = None,
 ) -> ApiJsonObject:
     """Prune old PBD image versions unused by main, open PRs, or retained/active runs.
 
@@ -847,6 +860,7 @@ def cleanup_pbd_package_versions(
         protected_shas: Commit identifiers that keep corresponding image tags in use.
         cutoff_epoch: Unix timestamp marking the image retention boundary.
         callbacks: Optional API adapters for deterministic package-retention testing.
+        pinned_image_tags: Exact immutable package tags referenced by frozen benchmark evidence.
 
     Returns:
         Cleanup counts and a status describing the package-retention outcome.
@@ -862,7 +876,14 @@ def cleanup_pbd_package_versions(
     )
     adapters = callbacks if callbacks is not None else PackageCleanupCallbacks()
     try:
-        return _perform_package_cleanup(repo, protected_shas, cutoff_epoch, adapters, progress)
+        return _perform_package_cleanup(
+            repo,
+            protected_shas,
+            cutoff_epoch,
+            adapters,
+            progress,
+            pinned_image_tags,
+        )
     except GitHubApiError as exc:
         detail = str(exc).strip().replace("\n", " ")[:HTTP_DETAIL_LENGTH]
         progress.result["deleted"] = progress.deleted
@@ -1056,6 +1077,113 @@ def stale_completed_workflow_runs(
     return combined
 
 
+def benchmark_pinned_workflow_run_ids(dataset_path: Path = BENCHMARK_DATASET_PATH) -> set[int]:
+    """Read immutable Actions provenance run IDs retained by the benchmark dataset.
+
+    Args:
+        dataset_path: Versioned benchmark dataset whose artifacts depend on old runs.
+
+    Returns:
+        All positive workflow run IDs referenced by matched and supplementary cases.
+
+    Raises:
+        RuntimeError: If the dataset is missing, malformed, or has invalid provenance IDs.
+    """
+    try:
+        dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            "cannot verify benchmark workflow provenance; refusing workflow-run cleanup"
+        ) from exc
+    if not isinstance(dataset, dict):
+        raise RuntimeError("benchmark provenance dataset root must be an object")
+
+    run_ids: set[int] = set()
+
+    def collect(value: ApiJsonValue) -> None:
+        """Walk the frozen dataset and collect every declared workflow run ID."""
+        if isinstance(value, list):
+            for item in value:
+                collect(item)
+            return
+        if not isinstance(value, dict):
+            return
+        for key, item in value.items():
+            if key == "workflow_run_id":
+                if isinstance(item, bool):
+                    raise RuntimeError("benchmark workflow run IDs must be positive integers")
+                if isinstance(item, int):
+                    run_id = item
+                elif isinstance(item, str) and item.isdecimal():
+                    run_id = int(item)
+                else:
+                    raise RuntimeError("benchmark workflow run IDs must be positive integers")
+                if run_id <= 0:
+                    raise RuntimeError("benchmark workflow run IDs must be positive integers")
+                run_ids.add(run_id)
+            collect(item)
+
+    collect(dataset)
+    if not run_ids:
+        raise RuntimeError("benchmark dataset contains no pinned workflow provenance")
+    return run_ids
+
+
+def benchmark_pinned_container_image_tags(
+    dataset_path: Path = BENCHMARK_DATASET_PATH,
+) -> set[str]:
+    """Read immutable PBD container-image digest tags from the benchmark dataset.
+
+    Args:
+        dataset_path: Versioned benchmark dataset containing immutable image tags.
+
+    Returns:
+        Immutable hexadecimal image tags used by frozen benchmark source artifacts.
+
+    Raises:
+        RuntimeError: If a container image digest tag is malformed or cannot be verified.
+    """
+    try:
+        dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            "cannot verify benchmark container provenance; refusing package cleanup"
+        ) from exc
+    if not isinstance(dataset, dict):
+        raise RuntimeError("benchmark provenance dataset root must be an object")
+
+    image_tags: set[str] = set()
+
+    def collect(value: ApiJsonValue) -> None:
+        """Walk the dataset and collect every declared immutable image tag."""
+        if isinstance(value, list):
+            for item in value:
+                collect(item)
+            return
+        if not isinstance(value, dict):
+            return
+        for key, item in value.items():
+            if key == "container_image":
+                if not isinstance(item, str) or ":" not in item:
+                    raise RuntimeError("benchmark container image must declare an immutable tag")
+                image_tag = item.rsplit(":", maxsplit=1)[1].lower()
+                if len(image_tag) not in {
+                    PBD_IMAGE_TAG_HEX_LENGTH,
+                    COMMIT_SHA_HEX_LENGTH,
+                    64,
+                } or any(char not in string.hexdigits for char in image_tag):
+                    raise RuntimeError(
+                        "benchmark container image tag must be an immutable hexadecimal tag"
+                    )
+                image_tags.add(image_tag)
+            collect(item)
+
+    collect(dataset)
+    if not image_tags:
+        raise RuntimeError("benchmark dataset contains no pinned container-image provenance")
+    return image_tags
+
+
 def cleanup_workflow_runs_to_cap(
     repo: str,
     *,
@@ -1064,8 +1192,30 @@ def cleanup_workflow_runs_to_cap(
     total_count_loader: Callable[..., ApiJsonValue] | None = None,
     completed_runs_loader: Callable[[str, float], list[ApiJsonObject]] | None = None,
     delete_resource: Callable[..., None] | None = None,
+    pinned_run_ids: set[int] | None = None,
 ) -> dict[str, int]:
-    """Keep the newest completed runs up to a repository-wide cap; active runs are never deleted."""
+    """Keep recent completed runs plus benchmark provenance; active runs are never deleted.
+
+    Benchmark source runs are retained in addition to the rolling cap. Otherwise a
+    routine history cleanup would invalidate immutable artifact hashes and run URLs.
+
+    Args:
+        repo: Full repository name whose completed workflow runs are retained.
+        keep: Number of ordinary, non-pinned completed runs to preserve.
+        now: Optional timestamp used to create a deterministic completed-run inventory.
+        total_count_loader: Optional adapter for the completed-run count endpoint.
+        completed_runs_loader: Optional adapter for chronological completed-run inventory.
+        delete_resource: Optional adapter that deletes one completed workflow run.
+        pinned_run_ids: Optional source workflow IDs from immutable benchmark provenance.
+
+    Returns:
+        Counts describing the completed-run inventory before and after bounded deletion.
+
+    Raises:
+        ValueError: If the ordinary retention count is negative.
+        RuntimeError: If benchmark source runs are missing or the deletion inventory is
+            incomplete or unverifiable.
+    """
     if keep < 0:
         raise ValueError("workflow-run retention cap must be non-negative")
     load_total = gh_json if total_count_loader is None else total_count_loader
@@ -1079,7 +1229,12 @@ def cleanup_workflow_runs_to_cap(
     total_count = payload.get("total_count")
     if not isinstance(total_count, int) or total_count < 0:
         raise RuntimeError("GitHub returned an invalid total_count for workflow runs")
-    needed = max(0, total_count - keep)
+    pinned = benchmark_pinned_workflow_run_ids() if pinned_run_ids is None else set(pinned_run_ids)
+    if any(
+        isinstance(run_id, bool) or not isinstance(run_id, int) or run_id <= 0 for run_id in pinned
+    ):
+        raise RuntimeError("pinned workflow run IDs must be positive integers")
+    needed = max(0, total_count - len(pinned) - keep)
     if needed == 0:
         return {
             "total_before": total_count,
@@ -1091,13 +1246,32 @@ def cleanup_workflow_runs_to_cap(
     clock = datetime.now(UTC) if now is None else now.astimezone(UTC)
     candidates = load_candidates(repo, clock.timestamp())
     candidates.sort(key=lambda run: epoch(str(run.get("created_at", ""))))
-    if len(candidates) < needed:
+    candidate_ids = {
+        int(run_id)
+        for candidate in candidates
+        if isinstance((run_id := candidate.get("id")), int) and not isinstance(run_id, bool)
+    }
+    missing_pinned = sorted(pinned - candidate_ids)
+    if missing_pinned:
         raise RuntimeError(
-            f"only {len(candidates)} completed runs are safely enumerable; "
-            f"{needed} must be removed to reach the {keep}-run cap"
+            "benchmark dataset references completed workflow runs that are missing "
+            f"from the repository inventory: {missing_pinned!r}; refusing cleanup"
+        )
+    eligible = [
+        candidate
+        for candidate in candidates
+        if isinstance(candidate.get("id"), int)
+        and not isinstance(candidate.get("id"), bool)
+        and int(candidate["id"]) not in pinned
+    ]
+    if len(eligible) < needed:
+        raise RuntimeError(
+            f"only {len(eligible)} unpinned completed runs are safely enumerable; "
+            f"{needed} must be removed to retain {len(pinned)} benchmark source runs "
+            f"and {keep} ordinary runs"
         )
     delete_count = min(needed, MAX_RUN_CAP_DELETIONS_PER_RUN)
-    selected = candidates[:delete_count]
+    selected = eligible[:delete_count]
     run_ids: list[int] = []
     for run in selected:
         run_id = run.get("id")
@@ -1138,18 +1312,23 @@ def cleanup_workflow_runs_to_cap(
 
 
 def _cleanup_stale_completed_runs(
-    repo: str, run_cutoff: float
+    repo: str,
+    run_cutoff: float,
+    *,
+    pinned_run_ids: set[int] | None = None,
 ) -> tuple[list[ApiJsonObject], int, int]:
     """Delete a bounded set of old completed workflow runs.
 
     Args:
         repo: Full owner/repository name queried through GitHub.
         run_cutoff: Unix timestamp before which a completed run is stale.
+        pinned_run_ids: Benchmark source run IDs excluded from the stale-run deletion set.
 
     Returns:
         All completed runs, deleted-run count, and stale runs still pending.
 
     Raises:
+        RuntimeError: If a pinned benchmark source run is missing from the completed inventory.
         TypeError: If a selected completed run is missing its integer ID.
     """
     runs = list(
@@ -1157,7 +1336,25 @@ def _cleanup_stale_completed_runs(
             f"repos/{repo}/actions/runs?status=completed", collection_key="workflow_runs"
         )
     )
-    stale_runs = stale_completed_runs(runs, run_cutoff)
+    pinned = benchmark_pinned_workflow_run_ids() if pinned_run_ids is None else set(pinned_run_ids)
+    inventory_ids = {
+        int(run_id)
+        for run in runs
+        if isinstance((run_id := run.get("id")), int) and not isinstance(run_id, bool)
+    }
+    missing_pinned = sorted(pinned - inventory_ids)
+    if missing_pinned:
+        raise RuntimeError(
+            "benchmark dataset references completed workflow runs that are missing "
+            f"from the repository inventory: {missing_pinned!r}; refusing cleanup"
+        )
+    stale_runs = [
+        run
+        for run in stale_completed_runs(runs, run_cutoff)
+        if isinstance(run.get("id"), int)
+        and not isinstance(run.get("id"), bool)
+        and int(run["id"]) not in pinned
+    ]
     selected_runs = stale_runs[:MAX_RUN_DELETIONS_PER_RUN]
     for run in selected_runs:
         run_id = run.get("id")
@@ -1174,6 +1371,7 @@ def _protected_package_shas(
     protected_shas: set[str],
     completed_runs: list[ApiJsonObject],
     run_cutoff: float,
+    pinned_run_ids: set[int] | None = None,
 ) -> set[str]:
     """Collect image tags' protected commits from main and active or retained runs.
 
@@ -1182,6 +1380,7 @@ def _protected_package_shas(
         protected_shas: Commit SHAs already protected by open pull requests.
         completed_runs: Completed workflow run records used for retention.
         run_cutoff: Unix timestamp for the active completed-run retention window.
+        pinned_run_ids: Benchmark source IDs whose commit heads remain protected.
 
     Returns:
         Protected commit SHAs, including main and active or retained run heads.
@@ -1193,9 +1392,18 @@ def _protected_package_shas(
         main_sha = main_object.get("sha") if isinstance(main_object, dict) else None
         if isinstance(main_sha, str):
             protected.add(main_sha)
+    pinned = set() if pinned_run_ids is None else set(pinned_run_ids)
     for run in completed_runs:
-        created_at, sha = run.get("created_at"), run.get("head_sha")
-        if isinstance(created_at, str) and epoch(created_at) >= run_cutoff and isinstance(sha, str):
+        created_at, sha, run_id = (
+            run.get("created_at"),
+            run.get("head_sha"),
+            run.get("id"),
+        )
+        is_retained_source = (
+            isinstance(run_id, int) and not isinstance(run_id, bool) and run_id in pinned
+        )
+        is_recent = isinstance(created_at, str) and epoch(created_at) >= run_cutoff
+        if isinstance(sha, str) and (is_recent or is_retained_source):
             protected.add(sha)
     for status in ACTIVE_RUN_STATUSES:
         active_runs = paginated_api_items(
@@ -1232,13 +1440,19 @@ def main() -> int:
     run_cutoff = (now - timedelta(days=RUN_RETENTION_DAYS)).timestamp()
     open_heads, protected_shas, open_pr_numbers = _open_pull_request_refs(repo)
     default_branch = _default_branch_for_repo(repo)
+    pinned_run_ids = benchmark_pinned_workflow_run_ids()
+    pinned_container_image_tags = benchmark_pinned_container_image_tags()
     if args.branches_and_runs_only:
         branches_seen, removed_branches, branch_pending = _cleanup_stale_branches(
             repo, open_heads, open_pr_numbers, default_branch, branch_cutoff
         )
         # The active cleanup workflow becomes completed when this job exits.
         # Reserve one slot for it so the post-run completed inventory still has ten.
-        run_result = cleanup_workflow_runs_to_cap(repo, keep=MAX_RETAINED_WORKFLOW_RUNS - 1)
+        run_result = cleanup_workflow_runs_to_cap(
+            repo,
+            keep=MAX_RETAINED_WORKFLOW_RUNS - 1,
+            pinned_run_ids=pinned_run_ids,
+        )
         sys.stdout.write(
             "maintenance-cleanup=passed mode=branches-and-runs-only "
             f"branches_seen={branches_seen} removed_branches={removed_branches} "
@@ -1255,10 +1469,23 @@ def main() -> int:
         repo, open_heads, open_pr_numbers, default_branch, branch_cutoff
     )
     completed_runs, removed_runs, stale_runs_pending = _cleanup_stale_completed_runs(
-        repo, run_cutoff
+        repo,
+        run_cutoff,
+        pinned_run_ids=pinned_run_ids,
     )
-    protected_shas = _protected_package_shas(repo, protected_shas, completed_runs, run_cutoff)
-    package_result = cleanup_pbd_package_versions(repo, protected_shas, run_cutoff)
+    protected_shas = _protected_package_shas(
+        repo,
+        protected_shas,
+        completed_runs,
+        run_cutoff,
+        pinned_run_ids=pinned_run_ids,
+    )
+    package_result = cleanup_pbd_package_versions(
+        repo,
+        protected_shas,
+        run_cutoff,
+        pinned_image_tags=pinned_container_image_tags,
+    )
     sys.stdout.write(
         "maintenance-cleanup=passed "
         f"branches_seen={branches_seen} "
